@@ -1,0 +1,83 @@
+"""Every fixed phrase the backend says, in English, Tamil and Hindi.
+
+Used by:
+- the fallback explanation (when Gemini has no key, is slow or fails)
+- the bedside question "Are you in pain? Blink twice for yes" (text from CONTRACT.md)
+
+All five facial reason codes are spoken as one word, "grimacing", because a
+caregiver needs "the face shows pain", not a list of muscles.
+"""
+
+PROMPT_TEXT: dict[str, str] = {
+    "en": "Are you in pain? Blink twice for yes.",
+    "ta": "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள்.",
+    "hi": "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।",
+}
+
+# One label per spoken cue. "face" covers every facial reason code.
+CUE_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "face": "grimacing",
+        "restlessness": "restlessness",
+        "guarding": "guarding one body area",
+        "rocking": "rocking",
+        "groaning": "groaning",
+        "crying": "crying",
+        "screaming": "screaming",
+        "heavy_breathing": "heavy breathing",
+    },
+    "ta": {
+        "face": "முகம் சுளித்தல்",
+        "restlessness": "அமைதியின்மை",
+        "guarding": "உடலின் ஒரு பகுதியைக் கையால் பிடித்தல்",
+        "rocking": "முன்னும் பின்னும் ஆடுதல்",
+        "groaning": "முனகல்",
+        "crying": "அழுகை",
+        "screaming": "அலறல்",
+        "heavy_breathing": "மூச்சுத் திணறல்",
+    },
+    "hi": {
+        "face": "चेहरा सिकोड़ना",
+        "restlessness": "बेचैनी",
+        "guarding": "शरीर के एक हिस्से को हाथ से पकड़ना",
+        "rocking": "आगे-पीछे हिलना",
+        "groaning": "कराहना",
+        "crying": "रोना",
+        "screaming": "चीखना",
+        "heavy_breathing": "तेज़ साँस लेना",
+    },
+}
+
+# Said when the event carries no reason codes (the score alone was high).
+NO_CUES: dict[str, str] = {
+    "en": "a high pain score",
+    "ta": "அதிக வலி மதிப்பெண்",
+    "hi": "उच्च दर्द स्कोर",
+}
+
+AND: dict[str, str] = {"en": "and", "ta": "மற்றும்", "hi": "और"}
+
+CONFIRMATION: dict[str, dict[str, str]] = {
+    "en": {
+        "yes": "Patient confirmed by blinking.",
+        "no": "Patient answered no.",
+        "no_response": "No blink response.",
+    },
+    "ta": {
+        "yes": "நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.",
+        "no": "நோயாளி இல்லை என்று பதிலளித்தார்.",
+        "no_response": "கண் சிமிட்டல் பதில் இல்லை.",
+    },
+    "hi": {
+        "yes": "मरीज़ ने पलकें झपकाकर पुष्टि की।",
+        "no": "मरीज़ ने ना में जवाब दिया।",
+        "no_response": "पलक झपकाकर कोई जवाब नहीं मिला।",
+    },
+}
+
+# {cues}, {duration} and {confirmation} are filled in by explain.template_explanation.
+SENTENCE: dict[str, str] = {
+    "en": "Possible pain: {cues} for {duration} seconds. {confirmation}",
+    "ta": "சாத்தியமான வலி: {duration} விநாடிகள் {cues}. {confirmation}",
+    "hi": "संभावित दर्द: {duration} सेकंड से {cues}। {confirmation}",
+}

@@ -1,0 +1,32 @@
+# Render Blueprint for the backend. In Render: New -> Blueprint, pick this repo,
+# and set the Blueprint path to backend/render.yaml. Keys marked sync: false are
+# typed into the Render dashboard, never stored in git.
+services:
+  - type: web
+    name: painsense-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        value: JBFqnCBsd6RMkjVDRZzb
+      - key: ELEVENLABS_MODEL
+        value: eleven_flash_v2_5
+      # Upload the service-account JSON as a Render "Secret File" named firebase.json;
+      # Render mounts secret files at /etc/secrets/. Leave empty for in-memory storage.
+      - key: FIREBASE_CREDENTIALS
+        sync: false
+      # Set to your Vercel URLs, e.g. https://painsense-dashboard.vercel.app,https://painsense-bedside.vercel.app
+      - key: CORS_ORIGINS
+        sync: false

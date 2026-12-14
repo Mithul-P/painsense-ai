@@ -1,0 +1,155 @@
+"""Pydantic models that mirror shared/CONTRACT.md exactly.
+
+All models forbid unknown fields, matching `additionalProperties: false` in
+shared/contract.schema.json, so a wrong message gets a 422 instead of being
+silently accepted.
+"""
+
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
+
+Language = Literal["en", "ta", "hi"]
+Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
+Confirmation = Literal["yes", "no", "no_response"]
+AlertStatus = Literal["open", "acked"]
+ReasonCode = Literal[
+    "brow_lowering",
+    "eye_tightening",
+    "nose_wrinkle",
+    "lip_raise",
+    "mouth_open_tense",
+    "restlessness",
+    "guarding",
+    "rocking",
+    "groaning",
+    "crying",
+    "screaming",
+    "heavy_breathing",
+]
+
+FACE_REASONS: frozenset[str] = frozenset(
+    {"brow_lowering", "eye_tightening", "nose_wrinkle", "lip_raise", "mouth_open_tense"}
+)
+
+
+def format_ts(value: datetime) -> str:
+    """ISO 8601 UTC with milliseconds and a Z, e.g. 2026-12-15T21:04:05.123Z."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    value = value.astimezone(timezone.utc)
+    return value.strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z"
+
+
+def _to_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+Timestamp = Annotated[datetime, AfterValidator(_to_utc), PlainSerializer(format_ts, return_type=str)]
+Score = Annotated[float, Field(ge=0, le=10)]
+Unit = Annotated[float, Field(ge=0, le=1)]
+
+
+class ContractModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Patient(ContractModel):
+    patient_id: Annotated[str, Field(pattern=r"^[a-z0-9-]{1,32}$")]
+    name: Annotated[str, Field(min_length=1)]
+    bed: str
+    language: Language
+    condition: Condition
+
+
+class Signals(ContractModel):
+    face: Unit
+    body: Unit
+    sound: Unit
+
+
+class Tick(ContractModel):
+    type: Literal["tick"] = "tick"
+    patient_id: str
+    ts: Timestamp
+    score: Score
+    signals: Signals
+    reasons: list[ReasonCode]
+
+
+class PainEvent(ContractModel):
+    patient_id: str
+    ts: Timestamp
+    score: Score
+    signals: Signals
+    reasons: list[ReasonCode]
+    duration_s: Annotated[float, Field(ge=0)]
+    confirmed: Confirmation
+
+
+class Alert(ContractModel):
+    alert_id: str
+    patient_id: str
+    created_at: Timestamp
+    score: Score
+    signals: Signals
+    reasons: list[ReasonCode]
+    duration_s: Annotated[float, Field(ge=0)]
+    confirmed: Confirmation
+    explanation: str
+    explanation_local: str
+    language: Language
+    audio_url: str | None
+    status: AlertStatus
+    acked_at: Timestamp | None
+    acked_by: str | None
+
+
+class AckRequest(ContractModel):
+    acked_by: Annotated[str, Field(min_length=1)]
+
+
+class Health(ContractModel):
+    ok: bool
+    gemini: bool
+    elevenlabs: bool
+    firebase: bool
+
+
+# --- WebSocket messages: backend -> dashboard ---------------------------------
+
+
+class SnapshotMessage(ContractModel):
+    type: Literal["snapshot"] = "snapshot"
+    patients: list[Patient]
+    open_alerts: list[Alert]
+
+
+class AlertMessage(ContractModel):
+    type: Literal["alert"] = "alert"
+    alert: Alert
+
+
+class AlertAckMessage(ContractModel):
+    type: Literal["alert_ack"] = "alert_ack"
+    alert_id: str
+    acked_at: Timestamp
+    acked_by: str
+
+
+class BedsideStatusMessage(ContractModel):
+    type: Literal["bedside_status"] = "bedside_status"
+    patient_id: str
+    online: bool
+    ts: Timestamp
+
+
+# A tick is forwarded to dashboards unchanged, so Tick is also a dashboard message.
+DashboardMessage = SnapshotMessage | Tick | AlertMessage | AlertAckMessage | BedsideStatusMessage
