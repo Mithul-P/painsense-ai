@@ -30,7 +30,7 @@ The message formats are defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md)
 | **Vite + TypeScript** (no UI framework) | Builds and serves the page | The page has almost no UI, just a video preview, a score and a status line. It does heavy per-frame work, so skipping React keeps every frame fast. TypeScript catches mistakes in the message formats before they reach the server. Vite starts in under a second and handles the model files easily. |
 | **MediaPipe Face Landmarker** (`@mediapipe/tasks-vision`) | 478 face points plus 52 *blendshapes*: named muscle movements scored 0–1, such as `browDownLeft`, `eyeSquintLeft`, `noseSneerLeft`, `eyeBlinkLeft` | The blendshapes map almost directly onto the facial movements doctors use to recognise pain (brow lowering, eye tightening, nose wrinkling, upper-lip raise). It runs in real time in a phone browser on the GPU, with no server. |
 | **MediaPipe Pose Landmarker** | 33 body points | Movement between frames gives *restlessness*. A hand staying on one body area gives *guarding*. Both are part of the PAINAD scale. |
-| **YAMNet** (TensorFlow.js) | Labels 1-second audio clips with 521 sound classes | It already knows "Groan", "Whimper", "Crying, sobbing", "Screaming", "Gasp" and "Wheeze", so no audio model has to be trained. It is small (about 4 MB) and runs in the browser, so audio stays on the phone. |
+| **YAMNet** (TensorFlow.js) | Labels 1-second audio clips with 521 sound classes | It already knows "Groan", "Whimper", "Crying, sobbing", "Screaming", "Gasp" and "Wheeze", so no audio model has to be trained. It is about 15 MB, downloaded once and cached, and runs in the browser, so audio stays on the phone. |
 | **Web Audio API, getUserMedia** | Camera and mic access | Built into every phone browser. Camera access requires HTTPS, which Vercel provides. |
 
 **Fusion engine:** a scoring scheme based on **PAINAD** (Pain Assessment in Advanced Dementia), the scale nurses already use. Version 1 is a weighted rule:
@@ -38,6 +38,8 @@ The message formats are defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md)
 ```
 score = 10 × (0.45 × face + 0.25 × body + 0.30 × sound), smoothed over ~5 s
 ```
+
+**Face out of view:** when no face is detected (the patient turned away, or a blanket covers it), `face` is reported as 0 and the weights are shared between the remaining signals: `score = 10 × (0.25 body + 0.30 sound) / 0.55`. Without this, body and sound together could never pass 5.5, so a patient facing the wall could never raise an alert. The blink check can't see the eyes then either, so such alerts arrive as `no_response`.
 
 Rules come first because every alert can be explained ("brow lowering + groaning for 40 s"), and nurses trust an explanation more than a bare number. The trained classifier (Part 5) replaces the fixed weights later.
 
@@ -82,7 +84,7 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 | Part | Host | Why |
 |---|---|---|
 | bedside, dashboard | **Vercel** | Free HTTPS (the camera needs it) and deploys on every push |
-| backend | **Render** | Free Python hosting that supports WebSockets |
+| backend | **Render** | Free Python hosting that supports WebSockets. The Blueprint file is `backend/render.yaml`; set that path when creating the Blueprint on Render. |
 
 ## Part 5: Training ("Adaption")
 

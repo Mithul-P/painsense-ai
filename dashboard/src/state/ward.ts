@@ -13,8 +13,8 @@ export interface PatientLive {
   patient: Patient
   /** Most recent tick, or null if none received since the page opened. */
   lastTick: TickMessage | null
-  /** true/false from bedside_status (a tick also implies online);
-   *  null = unknown, because the snapshot does not include it. */
+  /** true/false from the snapshot's bedsides list or bedside_status (a tick also
+   *  implies online); null = not known yet (no snapshot entry received). */
   online: boolean | null
   /** Scores from received ticks, oldest first, trimmed to HISTORY_MS. */
   history: ScorePoint[]
@@ -81,9 +81,25 @@ export function wardReducer(state: WardState, action: WardAction): WardState {
       // kept for patients that are still listed, so a reconnect does not
       // wipe the chart.
       const patients: Record<string, PatientLive> = {}
+      const bedsides = new Map((action.bedsides ?? []).map((b) => [b.patient_id, b]))
       for (const p of action.patients) {
         const prev = state.patients[p.patient_id]
-        patients[p.patient_id] = prev ? { ...prev, patient: p, placeholder: undefined } : emptyLive(p)
+        let live = prev ? { ...prev, patient: p, placeholder: undefined } : emptyLive(p)
+        // The snapshot says whether the phone is online and gives its latest
+        // reading, so a reloaded page shows every card's state at once.
+        const entry = bedsides.get(p.patient_id)
+        if (entry) {
+          live = { ...live, online: entry.online }
+          const t = entry.last_tick ? Date.parse(entry.last_tick.ts) : NaN
+          if (entry.last_tick && (!live.lastTick || Date.parse(live.lastTick.ts) < t)) {
+            live = {
+              ...live,
+              lastTick: entry.last_tick,
+              history: Number.isFinite(t) ? appendHistory(live.history, { t, score: entry.last_tick.score }) : live.history,
+            }
+          }
+        }
+        patients[p.patient_id] = live
       }
       const alerts: Record<string, Alert> = {}
       // Keep acked alerts we already know (for the "recently acknowledged" list),
@@ -136,6 +152,20 @@ export function wardReducer(state: WardState, action: WardAction): WardState {
             acked_by: action.acked_by,
           },
         },
+      }
+    }
+
+    case 'patient': {
+      // Added or replaced patient: update the card, or add a new one at the end.
+      const id = action.patient.patient_id
+      const prev = state.patients[id]
+      return {
+        ...state,
+        patients: {
+          ...state.patients,
+          [id]: prev ? { ...prev, patient: action.patient, placeholder: undefined } : emptyLive(action.patient),
+        },
+        order: prev ? state.order : [...state.order, id],
       }
     }
 

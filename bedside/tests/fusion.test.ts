@@ -11,6 +11,16 @@ describe("fuseScore", () => {
     expect(fuseScore({ face: 0.72, body: 0.35, sound: 0.8 })).toBeCloseTo(10 * (0.45 * 0.72 + 0.25 * 0.35 + 0.3 * 0.8));
   });
 
+  it("shares the face weight between body and sound when no face is in view", () => {
+    const w = { face: 0.45, body: 0.25, sound: 0.3 };
+    expect(fuseScore({ face: 0, body: 1, sound: 1 }, w, false)).toBeCloseTo(10);
+    expect(fuseScore({ face: 0, body: 0.5, sound: 0.8 }, w, false)).toBeCloseTo((10 * (0.25 * 0.5 + 0.3 * 0.8)) / 0.55);
+    // Strong body + sound can now pass the alert threshold of 6 without a face.
+    expect(fuseScore({ face: 0, body: 0.6, sound: 0.7 }, w, false)).toBeGreaterThanOrEqual(6);
+    // With a face in view, a face of 0 still counts as calm.
+    expect(fuseScore({ face: 0, body: 0.6, sound: 0.7 }, w, true)).toBeLessThan(6);
+  });
+
   it("clamps out-of-range and non-finite signals", () => {
     expect(fuseScore({ face: 2, body: -1, sound: NaN })).toBeCloseTo(4.5);
   });

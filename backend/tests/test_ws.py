@@ -76,13 +76,59 @@ def test_unknown_bedside_is_closed(client):
     assert exc.value.code == 4404
 
 
-def test_dashboard_learns_bedsides_already_online(client):
-    with client.websocket_connect("/ws/bedside/bed-02"):
+def test_snapshot_lists_every_bedside(client):
+    with client.websocket_connect("/ws/dashboard") as dash:
+        snap = dash.receive_json()
+    assert {b["patient_id"] for b in snap["bedsides"]} == {p["patient_id"] for p in snap["patients"]}
+    assert all(b["online"] is False and b["last_tick"] is None for b in snap["bedsides"])
+
+
+def test_snapshot_shows_online_bedside_and_last_tick(client, tick):
+    with client.websocket_connect("/ws/bedside/bed-01") as bed:
+        bed.send_json(tick)
+        # The bedside socket sends nothing back, so wait for the tick via a dashboard first.
+        with client.websocket_connect("/ws/dashboard") as watcher:
+            watcher.receive_json()
+            bed.send_json(tick)
+            assert watcher.receive_json() == tick
         with client.websocket_connect("/ws/dashboard") as dash:
-            assert dash.receive_json()["type"] == "snapshot"
-            status = dash.receive_json()
-            validate(status, "ws_dashboard_message")
-            assert status["patient_id"] == "bed-02" and status["online"] is True
+            snap = dash.receive_json()
+    validate(snap, "ws_dashboard_message")
+    entry = next(b for b in snap["bedsides"] if b["patient_id"] == "bed-01")
+    assert entry == {"patient_id": "bed-01", "online": True, "last_tick": tick}
+
+
+def test_last_tick_survives_bedside_going_offline(client, tick):
+    with client.websocket_connect("/ws/dashboard") as watcher:
+        watcher.receive_json()
+        with client.websocket_connect("/ws/bedside/bed-01") as bed:
+            watcher.receive_json()  # online
+            bed.send_json(tick)
+            assert watcher.receive_json() == tick
+    with client.websocket_connect("/ws/dashboard") as dash:
+        snap = dash.receive_json()
+    entry = next(b for b in snap["bedsides"] if b["patient_id"] == "bed-01")
+    assert entry["online"] is False and entry["last_tick"] == tick
+
+
+def test_new_patient_is_broadcast(client):
+    patient = {"patient_id": "bed-09", "name": "Test Person", "bed": "Ward 9 · Bed 9", "language": "en", "condition": "other"}
+    with client.websocket_connect("/ws/dashboard") as dash:
+        dash.receive_json()
+        assert client.post("/api/patients", json=patient).status_code == 201
+        msg = dash.receive_json()
+    validate(msg, "ws_dashboard_message")
+    assert msg == {"type": "patient", "patient": patient}
+
+
+def test_repeated_reasons_are_rejected(client, tick):
+    with client.websocket_connect("/ws/dashboard") as dash:
+        dash.receive_json()
+        with client.websocket_connect("/ws/bedside/bed-01") as bed:
+            dash.receive_json()  # online
+            bed.send_json({**tick, "reasons": ["groaning", "groaning"]})
+            bed.send_json(tick)
+            assert dash.receive_json() == tick
 
 
 def test_second_phone_same_bed_keeps_it_online(client):

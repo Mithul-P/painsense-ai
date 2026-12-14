@@ -106,7 +106,7 @@ Every message from the backend goes through one pure function, `wardReducer`. Gi
 | `src/index.css` | Tailwind and the design tokens: dark and light colour sets, fonts, easing, the single entrance animation, and the focus ring. |
 | `src/App.tsx` | Page layout: header, mock banner, ward or patient page, and the alert column. Also sets the tab title and the theme. |
 | `src/types.ts` | The contract as TypeScript types, with `snake_case` field names exactly as on the wire. |
-| `src/state/ward.ts` | `wardReducer` for `snapshot`, `tick`, `alert`, `alert_ack` and `bedside_status`. Keeps the last 10 minutes of scores per patient. Selectors: open alerts oldest first, recently acked, and bedside connectivity (online / no signal for 5 s or more / offline / not seen yet). |
+| `src/state/ward.ts` | `wardReducer` for `snapshot` (including each bedside's online state and last tick), `tick`, `alert`, `alert_ack`, `patient` and `bedside_status`. Keeps the last 10 minutes of scores per patient. Selectors: open alerts oldest first, recently acked, and bedside connectivity (online / no signal for 5 s or more / offline / not seen yet). |
 | `src/api/backend.ts` | The `Backend` interface that both the real and the mock backend implement. |
 | `src/api/socket.ts` | WebSocket client: reconnects forever with backoff of 1, 2, 4, 8, then 15 s maximum, ±20% jitter so many screens don't reconnect at once, and resets after a successful connection. It ignores malformed frames. |
 | `src/api/rest.ts` | `fetch` wrappers for patients, alerts, ack and health. Shows FastAPI's `{ detail }` message on errors. |
@@ -178,12 +178,7 @@ The look follows [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsk
 
 These are things the contract does not say, and how the dashboard handles them for now:
 
-- **No display bands in the contract.** The calm/watch/pain thresholds (4 and 6) are the dashboard's own choice; 6 matches the alert rule.
-- **The snapshot has no bedside online status and no last tick.** After a reload, every card shows "Bedside not seen yet" until the first tick or `bedside_status` arrives. Adding `online` (and maybe `last_tick`) per patient to the snapshot would fix this.
-- **No message for a new patient.** `POST /api/patients` doesn't broadcast anything. If a tick arrives for an unknown `patient_id`, the dashboard shows a placeholder card named by its id until the next snapshot. A `patient_added` message, or including patients in a reconnect, would fill in the name.
-- **The snapshot has no recently acknowledged alerts,** so after a reload "Recently acknowledged" starts empty. The patient page still loads the full history over REST.
-- **Re-acking an already acked alert** is not specified (200 with the existing alert, or 409?). The dashboard handles either: it shows the error message, or applies the returned alert.
-- **`GET /api/audio/{id}.mp3`** is implied by `audio_url` but not listed in the REST table.
-- **Schema strictness:** the `ws_dashboard_message` variants for snapshot, alert, alert_ack and bedside_status don't set `additionalProperties: false`, unlike tick and alert.
+- **Fixed in the contract since:** display bands, bedside online state and last tick in the snapshot, a `patient` message for new patients, re-ack behaviour (200 with the first ack), the audio endpoint, and strict WebSocket message schemas. The dashboard now uses the snapshot's `bedsides` list and the `patient` message.
+- **Still open: the snapshot has no recently acknowledged alerts,** so after a reload "Recently acknowledged" starts empty. The patient page still loads the full history over REST.
 
-Not yet tested against the real backend: the live WebSocket, REST, CORS, ElevenLabs `audio_url` playback, and the reconnect behaviour against a restarting server. All of it is covered with fakes and the mock backend only.
+Checked against the real backend: the live WebSocket, REST, CORS, alerts arriving and acknowledging. Not yet checked: ElevenLabs `audio_url` playback (needs a key) and reconnecting while the server restarts.

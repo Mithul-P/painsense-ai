@@ -35,6 +35,9 @@ export const CONFIG = {
     calibrationMs: 20_000,
     // Minimum number of face frames needed for a usable baseline.
     calibrationMinFrames: 60,
+    // If no face has been calibrated this long after Start, watch anyway using body and sound
+    // only. Calibration keeps going and finishes whenever a face comes into view.
+    watchWithoutFaceAfterMs: 30_000,
     // A cue reaches 1.0 when the blendshape rises this much above the patient's neutral value.
     fullScaleDelta: 0.5,
     // Changes smaller than this are treated as noise.

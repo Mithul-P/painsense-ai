@@ -9,7 +9,8 @@ If code and this file disagree, the code is wrong. To change a message, change t
 - JSON everywhere, with `snake_case` field names.
 - Times are ISO 8601 UTC strings, e.g. `"2026-12-15T21:04:05.123Z"`.
 - `score` is a number from 0 to 10 (one decimal place). Signal values are numbers from 0 to 1.
-- IDs are strings. `patient_id` is short and readable (`"bed-01"`); `alert_id` is a UUID made by the backend.
+- IDs are strings. `patient_id` is short and readable: lowercase letters, digits and `-`, 1–32 characters (`"bed-01"`). The same rule applies wherever a `patient_id` appears. `alert_id` is a UUID made by the backend.
+- `reasons` lists never repeat a code.
 - `language` is one of `"en"`, `"ta"` (Tamil), `"hi"` (Hindi).
 - Every WebSocket message has a `type` field that says which message it is.
 
@@ -67,7 +68,11 @@ A short, fixed list, so Gemini and the dashboard always receive the same words:
   "reasons": ["brow_lowering", "groaning"]
 }
 ```
-The backend does not store ticks. It forwards each one to dashboards so the live gauge moves.
+The backend does not store ticks. It forwards each one to dashboards so the live gauge moves, and remembers only the latest tick per patient for the dashboard snapshot.
+
+Rules:
+- The `patient_id` in the tick must equal the one in the URL. A tick that doesn't, or that fails validation, is dropped (logged, no error sent back).
+- An unknown `patient_id` in the URL: the backend accepts the socket, then closes it with code **4404**.
 
 ### `POST /api/events`: pain event, sent once the blink check is finished
 ```json
@@ -81,6 +86,8 @@ The backend does not store ticks. It forwards each one to dashboards so the live
   "confirmed": "yes"
 }
 ```
+`duration_s` is the number of seconds from the moment the smoothed score first reached the alert threshold (6) until the event is sent, so it includes the blink check.
+
 Response `201`: the created **Alert** (see below).
 
 ### `GET /api/tts/prompt?patient_id=bed-01`: the question the phone speaks
@@ -98,8 +105,17 @@ Without an ElevenLabs key it returns `204 No Content`, and the bedside page uses
 ### WebSocket `ws://<backend>/ws/dashboard`
 On connect, the backend sends a snapshot:
 ```json
-{ "type": "snapshot", "patients": [Patient], "open_alerts": [Alert] }
+{
+  "type": "snapshot",
+  "patients": [Patient],
+  "open_alerts": [Alert],
+  "bedsides": [
+    { "patient_id": "bed-01", "online": true, "last_tick": Tick },
+    { "patient_id": "bed-02", "online": false, "last_tick": null }
+  ]
+}
 ```
+`bedsides` has one entry per patient. `last_tick` is the latest tick the backend has seen for that patient since it started, or `null`. A reloaded dashboard can therefore show every card's status and score at once.
 After that it sends:
 
 **tick** (forwarded unchanged from the bedside):
@@ -115,6 +131,11 @@ After that it sends:
 **alert_ack** (someone acknowledged an alert):
 ```json
 { "type": "alert_ack", "alert_id": "6f1c…", "acked_at": "2026-12-15T21:05:02.000Z", "acked_by": "Nurse Priya" }
+```
+
+**patient** (a patient was added, or replaced, through `POST /api/patients`):
+```json
+{ "type": "patient", "patient": Patient }
 ```
 
 **bedside_status** (a bedside phone connected or disconnected):
@@ -151,10 +172,19 @@ After that it sends:
 | Method & path | Body | Returns |
 |---|---|---|
 | `GET /api/patients` | none | `[Patient]` |
-| `POST /api/patients` | `Patient` | `201 Patient` |
+| `POST /api/patients` | `Patient` | `201 Patient`. An existing `patient_id` is replaced. Either way a `patient` message is broadcast. |
 | `GET /api/alerts?patient_id=bed-01&limit=50` | none | `[Alert]`, newest first (`patient_id` optional) |
-| `POST /api/alerts/{alert_id}/ack` | `{ "acked_by": "Nurse Priya" }` | `200 Alert` (`status: "acked"`), and an `alert_ack` broadcast |
+| `POST /api/alerts/{alert_id}/ack` | `{ "acked_by": "Nurse Priya" }` | `200 Alert` (`status: "acked"`), and an `alert_ack` broadcast. Acking an already-acked alert returns `200` with the first ack unchanged and broadcasts nothing. |
+| `GET /api/audio/{alert_id}.mp3` | none | `audio/mpeg`, the alert's voice clip (the target of `audio_url`); `404` if there is none |
 | `GET /api/health` | none | `{ "ok": true, "gemini": bool, "elevenlabs": bool, "firebase": bool }` |
+
+## Score bands (for display)
+
+| Band | Score | Meaning |
+|---|---|---|
+| calm | below 4 | no sign of pain |
+| watch | 4 to below 6 | some cues; keep an eye on it |
+| pain | 6 and above | at or over the alert threshold |
 
 ## Errors
 Non-2xx responses use FastAPI's standard shape: `{ "detail": "message" }`. `404` means an unknown patient or alert; `422` means the body doesn't match this contract.

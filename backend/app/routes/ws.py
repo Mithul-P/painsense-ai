@@ -47,7 +47,9 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
             if tick.patient_id != patient_id:
                 log.warning("Bedside %s sent a tick for %s, ignored", patient_id, tick.patient_id)
                 continue
-            # Forward the phone's own JSON so dashboards see it exactly as sent.
+            # Forward the phone's own JSON so dashboards see it exactly as sent,
+            # and keep it as this patient's latest reading for future snapshots.
+            manager.remember_tick(patient_id, data)
             await manager.broadcast(data)
     except WebSocketDisconnect:
         pass
@@ -63,14 +65,13 @@ async def dashboard_ws(websocket: WebSocket):
     manager = state.manager
     await websocket.accept()
 
-    snapshot = SnapshotMessage(patients=await state.repo.list_patients(), open_alerts=await state.repo.open_alerts())
+    patients = await state.repo.list_patients()
+    snapshot = SnapshotMessage(
+        patients=patients,
+        open_alerts=await state.repo.open_alerts(),
+        bedsides=manager.bedside_entries([p.patient_id for p in patients]),
+    )
     await websocket.send_json(snapshot.model_dump(mode="json"))
-    # The snapshot has no "who is online" field, so phones already connected are
-    # announced with ordinary bedside_status messages right after it.
-    now = utc_now()
-    for patient_id in manager.online_patients():
-        status = BedsideStatusMessage(patient_id=patient_id, online=True, ts=now)
-        await websocket.send_json(status.model_dump(mode="json"))
 
     manager.add_dashboard(websocket)
     try:

@@ -8,12 +8,20 @@ import { clamp01, mean, round, TimeWindow } from "./util";
 
 type Weights = { face: number; body: number; sound: number };
 
-/** Raw (unsmoothed) score: 10 x (0.45 face + 0.25 body + 0.30 sound), between 0 and 10. */
-export function fuseScore(signals: Signals, weights: Weights = CONFIG.fusion.weights): number {
-  const s =
-    weights.face * clamp01(signals.face) +
-    weights.body * clamp01(signals.body) +
-    weights.sound * clamp01(signals.sound);
+/** Raw (unsmoothed) score: 10 x (0.45 face + 0.25 body + 0.30 sound), between 0 and 10.
+ *
+ *  When no face is in view (`faceVisible` false: patient turned away, face covered), the face
+ *  weight is shared out between body and sound: 10 x (0.25 body + 0.30 sound) / 0.55.
+ *  Otherwise body and sound could never pass 5.5, and no alert could ever fire. */
+export function fuseScore(
+  signals: Signals,
+  weights: Weights = CONFIG.fusion.weights,
+  faceVisible = true,
+): number {
+  const bodySound = weights.body * clamp01(signals.body) + weights.sound * clamp01(signals.sound);
+  const s = faceVisible
+    ? weights.face * clamp01(signals.face) + bodySound
+    : bodySound / (weights.body + weights.sound || 1);
   return Math.min(10, Math.max(0, 10 * s));
 }
 
