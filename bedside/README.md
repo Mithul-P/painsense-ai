@@ -1,0 +1,229 @@
+# PainSense bedside page
+
+The web page that runs on the phone by the patient's bed. It watches the patient's **face**, **body** and **sound**, turns them into a **pain score from 0 to 10**, and when the score stays high it **asks the patient to blink twice** and **sends an alert** to the backend.
+
+Video and audio are analysed inside the browser and never leave the phone. Only numbers and short reason labels are sent, in the formats defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md).
+
+---
+
+## Quick start (laptop)
+
+```powershell
+cd bedside
+npm install
+copy .env.example .env      # optional; the default backend is http://localhost:8000
+npm run dev
+```
+
+Open **http://localhost:5174/?patient=bed-01&debug=1**, tap **Start monitoring** and allow the camera and microphone.
+
+- Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Calibrating…").
+- With `debug=1` you see the face mesh (blue) and body skeleton (yellow) over the video, raw cue values, and a **Test alert** button that runs the ask → blink → send flow immediately.
+- Frown hard, squeeze your eyes, wrinkle your nose: the **Face** bar and the score rise. Sway side to side: **Body** rises. Groan or cry: **Sound** rises.
+
+No backend yet? Run the built-in stand-in in a second terminal:
+
+```powershell
+npm run mock-backend
+```
+
+It listens on port 8000, accepts ticks and pain events, and prints each one, saying whether it matches the contract.
+
+### URL options
+
+| Option | Meaning | Default |
+|---|---|---|
+| `?patient=bed-02` | Which patient this phone watches. The patient's language comes from `GET /api/patients`, or from the bundled copy of `shared/mock/patients.json` when the backend is down. | `bed-01` |
+| `?debug=1` | Landmark overlay, raw cue numbers, Test alert button | off |
+| `?camera=back` | Use the phone's back camera (the video is then not mirrored) | front camera |
+
+## Running on a phone
+
+Phone browsers only allow the camera on **https** pages, so there is an https mode with a self-signed certificate:
+
+```powershell
+npm run dev:https
+```
+
+1. The phone and the laptop must be on the **same Wi-Fi**.
+2. Vite prints a `Network: https://192.168.x.x:5174/` address. Open it on the phone, add `?patient=bed-01`.
+3. The phone warns that the certificate is not trusted (it was made on your laptop). Choose **Advanced → Proceed**.
+4. Tap **Start monitoring** and allow camera and microphone.
+
+**How the phone reaches the backend:** an https page may not call an http address (browsers block this as "mixed content"). So when the page is on https and `VITE_BACKEND_URL` is http, the page talks to its own address instead, and the Vite dev server forwards `/api/...` and `/ws/...` to `VITE_BACKEND_URL`. You don't need to change anything; just keep the backend running on the laptop.
+
+**Deployed (Vercel):** set `VITE_BACKEND_URL` to the backend's **https** address (e.g. the Render URL). The Vercel site has no forwarding proxy.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on http://localhost:5174 |
+| `npm run dev:https` | Same, over https and on your local network, for phones |
+| `npm run build` | Type-checks everything, then builds the static site into `dist/` |
+| `npm test` | Runs the unit tests and the contract tests once |
+| `npm run mock-backend` | Fake backend on port 8000 that validates every message |
+
+---
+
+## How it works
+
+```
+camera ─→ Face Landmarker ─→ 52 blendshapes ─→ change from neutral face ─→ face  0–1 ─┐
+camera ─→ Pose Landmarker ─→ 33 body points ─→ restless / guarding / rocking ─→ body 0–1 ─┼─→ score = 10 × (0.45 face + 0.25 body + 0.30 sound)
+mic    ─→ 16 kHz mono ─→ YAMNet ─→ groan / cry / scream / gasp ─→ sound 0–1 ────────────┘         │  averaged over 5 s
+                                                                                                   ├─ every 1 s: tick → ws /ws/bedside/{id}
+                                                                                                   └─ ≥ 6 for 10 s → ask → count blinks → POST /api/events
+```
+
+1. **Every video frame** (about 30 per second) goes to the face model; every second frame also goes to the pose model.
+2. **Four times a second** the page averages the last second of cues into the three signals, computes the raw score, and averages the last 5 seconds of raw scores into the **smoothed score** you see.
+3. **Once a second** it sends that score as a `tick` over the WebSocket, so the caregiver dashboard's gauge moves.
+4. When the smoothed score stays **≥ 6 for 10 seconds**, it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language, watches for **two deliberate blinks within 8 seconds**, then sends one `pain_event` with `confirmed: "yes"` or `"no_response"`. No answer still sends the alert, because some patients cannot respond. Then there are **no new alerts for 5 minutes**.
+
+If the backend is down the page says **"backend offline"**, keeps scoring, reconnects by itself (waits 1 s, 2 s, 4 s … up to 30 s), and retries an unsent alert up to 5 times.
+
+### Face: what counts as a pain face
+
+MediaPipe's Face Landmarker gives 52 *blendshapes*: named facial movements, each scored 0–1. Five of them match the movements clinical pain scales look for:
+
+| Reason code | Blendshapes used | Clinical meaning |
+|---|---|---|
+| `brow_lowering` | `browDownLeft/Right` | Brows pulled down and together |
+| `eye_tightening` | `eyeSquintLeft/Right`, or 60 % of `eyeBlinkLeft/Right` | Eyes narrowed or squeezed shut |
+| `nose_wrinkle` | `noseSneerLeft/Right` | Nose wrinkled |
+| `lip_raise` | `mouthUpperUpLeft/Right` | Upper lip raised |
+| `mouth_open_tense` | `jawOpen` combined with `mouthStretch` / `mouthLowerDown` / `mouthUpperUp` | Mouth open *and* tense (not just talking or yawning) |
+
+**Per-patient baseline:** some faces look frowning even at rest. For the first 20 seconds (and at least 60 frames) with a face in view, the page records the patient's average neutral value for each cue. After that a cue only counts by **how far it rises above that neutral value**: a rise of 0.05 is ignored as noise, and a rise of 0.55 counts as 1.0 (full strength).
+
+The **face signal** is a mix of the strongest cue (60 %) and the weighted average of all five (40 %). That way one very clear cue counts, but several cues together count more.
+
+### Body: restlessness, guarding, rocking
+
+From MediaPipe Pose's 33 points (distances are measured in *shoulder widths*, so it works at any distance from the camera):
+
+| Reason code | How it is measured |
+|---|---|
+| `restlessness` | Average speed of head, shoulders, arms and hips over the last 3 s. Below 0.08 shoulder-widths/s is camera jitter; 1.0 shoulder-widths/s is fully restless. |
+| `guarding` | A wrist held still (under 0.35 shoulder-widths/s) within 0.45 shoulder widths of the head, chest, belly or a hip, for most of the last 3 s. |
+| `rocking` | The shoulders' mid-point over the last 6 s, with slow drift removed, checked for a repeating back-and-forth movement at 0.3–1.5 Hz (one sway every 0.7–3 s). Strength = how regular it is × how big it is (0.15 shoulder widths = full). |
+
+The **body signal** is combined from the three the same way as the face signal.
+
+### Sound: YAMNet
+
+[YAMNet](https://www.kaggle.com/models/google/yamnet/tfJs/tfjs) is Google's sound classifier, trained on AudioSet. It labels about 1 second of 16 kHz audio with scores for 521 sound classes.
+
+- **Model URL:** `https://tfhub.dev/google/tfjs-model/yamnet/tfjs/1`, loaded with `tf.loadGraphModel(url, { fromTFHub: true })`. TF Hub now redirects to Kaggle Models (`https://www.kaggle.com/models/google/yamnet/tfJs/tfjs/1`), which serves the files with browser access (CORS) allowed. The model is about 15 MB and is downloaded once, then cached by the browser.
+- **Class map:** [`yamnet_class_map.csv`](https://raw.githubusercontent.com/tensorflow/models/master/research/audioset/yamnet/yamnet_class_map.csv) in the TensorFlow models repository. The class numbers we use are in [`src/soundScore.ts`](src/soundScore.ts):
+
+| Reason code | YAMNet classes (index) |
+|---|---|
+| `groaning` | Groan (33), Whimper (21), Wail, moan (22) |
+| `crying` | Crying, sobbing (19), Baby cry, infant cry (20) |
+| `screaming` | Screaming (11), Shout (6), Yell (9) |
+| `heavy_breathing` | Gasp (39), Wheeze (37), Breathing (36) |
+
+The microphone runs at the phone's own rate (usually 48 kHz). An AudioWorklet collects the samples, and [`resample()`](src/soundScore.ts) shrinks them to 16 kHz mono by averaging each group of input samples, which also filters out frequencies too high for 16 kHz. Every 0.5 s the newest 1 s of audio is classified. Each reason takes its highest class score. YAMNet rarely gives real-world sounds scores near 1, so a class score of 0.5 already counts as full strength. The **sound signal** is the highest of the four reasons.
+
+Noise suppression and automatic gain are turned **off** on the microphone, because they are designed to remove exactly the groans and gasps we listen for.
+
+### Blink to confirm
+
+A normal blink closes the eyes for about 0.1 s. A **deliberate blink** here means both `eyeBlinkLeft` and `eyeBlinkRight` are at or above 0.5 for **at least 0.2 s** and **at most 2 s** (longer means dozing off, not answering). Eyes count as open again only when both drop below 0.35. This gap stops a flickering value from counting one blink twice.
+
+The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, ElevenLabs). If that returns `204`, fails, or takes over 4 s, the browser's own voice (`speechSynthesis`) reads the contract's text in `en-IN`, `ta-IN` or `hi-IN`. Not every phone has a Tamil voice installed. The question is always shown in large text on screen as well.
+
+---
+
+## Thresholds (all in [`src/config.ts`](src/config.ts))
+
+| Setting | Value | What it means |
+|---|---|---|
+| `fusion.weights` | face 0.45, body 0.25, sound 0.30 | How much each source counts in the score (from `docs/ARCHITECTURE.md`) |
+| `fusion.smoothingWindowMs` | 5000 | The shown score is the average of the last 5 s, so one grimace or cough doesn't spike it |
+| `fusion.signalWindowMs` | 1000 | Each signal is the average of the last 1 s of frames |
+| `fusion.reasonThreshold` | 0.4 | A cue at this strength or above is listed as a reason |
+| `alert.scoreThreshold` | 6 | Score that starts the alert countdown |
+| `alert.sustainMs` | 10 000 | The score must stay ≥ 6 this long before alerting |
+| `alert.cooldownMs` | 300 000 | 5 minutes without a new alert after one is sent |
+| `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
+| `face.deadZone` / `fullScaleDelta` | 0.05 / 0.5 | Rise above neutral that is ignored / that counts as full |
+| `body.windowMs` / `rockingWindowMs` | 3000 / 6000 | History used for restlessness and guarding / for rocking |
+| `body.restlessNoiseSpeed` / `restlessFullSpeed` | 0.08 / 1.0 | Speed (shoulder widths per second) treated as jitter / as fully restless |
+| `body.guardDistance` / `guardMaxSpeed` / `guardFullFraction` | 0.45 / 0.35 / 0.8 | How close and how still a hand must be, and for what share of the window |
+| `body.rockingMinHz`–`rockingMaxHz`, `rockingMinAmplitude`/`FullAmplitude` | 0.3–1.5 Hz, 0.03/0.15 | Speed and size of movement that counts as rocking |
+| `body.poseEveryNFrames` | 2 | Pose runs on every second frame to save the phone's GPU |
+| `sound.fullScore` | 0.5 | YAMNet class score that counts as full strength |
+| `sound.hopMs` | 500 | How often a new 1 s window is classified |
+| `blink.closedThreshold` / `openThreshold` | 0.5 / 0.35 | Eye-closed and eye-open levels |
+| `blink.minClosedMs` / `maxClosedMs` | 200 / 2000 | How long a deliberate blink lasts |
+| `blink.blinksForYes` / `listenMs` | 2 / 8000 | Two blinks within 8 s mean "yes" |
+| `network.tickEveryMs` | 1000 | One tick per second |
+| `network.reconnectMinMs` / `reconnectMaxMs` | 1000 / 30 000 | WebSocket reconnect waits (doubling, with a little randomness) |
+| `network.promptTimeoutMs` | 4000 | Time to wait for the backend's voice before using the browser's |
+| `network.eventRetries` | 5 | Extra attempts to send a pain event |
+
+A quick sanity check on the numbers: with no face signal at all, body and sound together can only reach 10 × (0.25 + 0.30) = **5.5**. An alert therefore always needs some facial pain cue, which keeps false alarms down. Remember this when testing with the camera pointed away.
+
+---
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | The page layout: header, video with overlay canvas, score, status, bars, ask banner, start screen |
+| `src/main.ts` | Wires everything together: start-up, camera and mic, the per-frame loop, the 4×/s scoring loop, ticks, and the ask → blink → send flow |
+| `src/config.ts` | **Every threshold and timing**, in one place |
+| `src/types.ts` | TypeScript versions of the contract's messages and the reason-code lists |
+| `src/fusion.ts` | The score formula, reason picking, the 5 s smoother, and the cue-combining rule. Pure functions |
+| `src/alertRule.ts` | "≥ 6 for 10 s, then 5 min cooldown" |
+| `src/blink.ts` | Deliberate-blink counter and the yes / no-response decision |
+| `src/faceScore.ts` | Blendshapes → five face cues; the neutral-face baseline |
+| `src/bodyScore.ts` | Pose points → restlessness, guarding, rocking |
+| `src/soundScore.ts` | YAMNet class map → four sound cues; the 16 kHz resampler |
+| `src/vision.ts` | Loads MediaPipe Face and Pose Landmarkers (GPU, with CPU fallback) |
+| `src/sound.ts` | Microphone capture (AudioWorklet), resampling, running YAMNet every 0.5 s |
+| `src/overlay.ts` | Draws landmarks for `?debug=1` |
+| `src/prompt.ts` | Plays the backend's voice prompt, or speaks the contract text with the browser's voice |
+| `src/net.ts` | Backend address, patient list, WebSocket with reconnect, pain-event POST with retries |
+| `src/messages.ts` | Builds `tick` and `pain_event` objects exactly as the contract says (rounded, clamped) |
+| `src/wakeLock.ts` | Keeps the phone screen on (Screen Wake Lock API) |
+| `src/style.css` | Blue and yellow look, large score, responsive layout for phone and laptop |
+| `src/data/patients.json` | Copy of `shared/mock/patients.json`, used when the backend is unreachable |
+| `scripts/mock-backend.mjs` | Fake backend for working without the real one |
+| `tests/*.test.ts` | Unit tests (see below) |
+| `vite.config.ts` | Port 5174, the https mode, and the `/api` + `/ws` proxy |
+| `.env.example` | `VITE_BACKEND_URL` |
+
+## Why these tools
+
+| Tool | Why |
+|---|---|
+| **Vite + TypeScript, no UI framework** | The page has very little UI but heavy per-frame work. Plain DOM updates avoid a framework's re-render cost on every frame. TypeScript catches contract mistakes (wrong field name, wrong type) before anything is sent. Vite starts instantly and builds a static site that Vercel can host. |
+| **@mediapipe/tasks-vision** | Face Landmarker gives 478 face points *and* 52 named blendshapes, which map almost directly onto the facial movements in clinical pain scales. Pose Landmarker gives 33 body points. Both run in real time in a phone browser on the GPU, with no server. The WebAssembly runtime is loaded from jsDelivr at the same version as the npm package (1.4.0), and the models from Google's model storage. |
+| **TensorFlow.js + YAMNet** | YAMNet already recognises groaning, whimpering, crying, screaming and gasping, so no audio model had to be trained. TF.js runs it in the browser on WebGL, so audio never leaves the phone. |
+| **AudioWorklet** | Gets raw microphone samples on a separate audio thread, without the glitches of the old ScriptProcessor. |
+| **Screen Wake Lock API** | Stops the phone screen from sleeping (which would pause the camera) without any app install. |
+| **Vitest** | Runs the tests with the same TypeScript and module setup as Vite, with no extra configuration. |
+| **Ajv (+ ajv-formats)** | Validates our messages against `shared/contract.schema.json` (JSON Schema 2020-12), including the date-time format of `ts`. |
+| **@vitejs/plugin-basic-ssl** | One-line https for the dev server, needed for the camera on phones. |
+| **ws** (dev only) | WebSocket server for the mock backend. |
+
+## Tests
+
+`npm test` runs 46 tests:
+
+- **fusion**: the formula, clamping, reason order, the 5 s smoother, and that a single 1 s spike cannot reach 6.
+- **alert rule**: fires at exactly 10 s, not at 9.75 s; a dip restarts the count; the 5 min cooldown; can fire again after.
+- **blink counter**: fed synthetic 30 fps `eyeBlink` sequences. Normal blinks are ignored, deliberate ones counted, long closures and one-eye winks ignored, flicker not double-counted; two blinks in 8 s give `yes`, otherwise `no_response`.
+- **face, body, sound scoring**: baseline calibration; a naturally frowning face does not score; synthetic poses for stillness, flailing, swaying and hand-on-belly; YAMNet class mapping; resampling accuracy.
+- **contract**: `tick` and `pain_event` objects (and the bundled patient list) are validated against `shared/contract.schema.json`, read from disk at test time. A change to the shared contract shows up here immediately.
+
+## Known limits
+
+- Tested with a laptop browser and a synthetic camera stream. Real phones (GPU speed, front vs back camera, Tamil/Hindi voices) still need checking on the device.
+- If the patient's face is never visible, calibration never finishes. Since body and sound alone can reach at most 5.5, there are then no alerts.
+- The browser keeps running only while the page is open. On most phones, switching apps or locking the screen pauses the camera.
+- MediaPipe's WebAssembly and models, and YAMNet, are downloaded from Google/jsDelivr on first use, so the first start needs internet.
