@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
-from ..models import AckRequest, Alert, Health, PainEvent, Patient
+from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
 from ..services import phrases
 
 router = APIRouter(prefix="/api")
@@ -33,7 +33,11 @@ async def list_patients(request: Request) -> list[Patient]:
     summary="Add a patient (an existing patient_id is replaced)",
 )
 async def create_patient(patient: Patient, request: Request) -> Patient:
-    return await _state(request).repo.save_patient(patient)
+    s = _state(request)
+    saved = await s.repo.save_patient(patient)
+    # Tell open dashboards at once, so a new bed appears without a reload.
+    await s.manager.broadcast(PatientMessage(patient=saved))
+    return saved
 
 
 @router.post(

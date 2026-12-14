@@ -55,7 +55,7 @@ Useful options: `simulate.py --patient bed-02 --loops 5 --interval 0.5 --confirm
 |---|---|
 | `app/main.py` | Creates the FastAPI app. On startup it picks storage, switches Gemini/ElevenLabs on if their keys exist, and logs what is on and what is in fallback mode. It also sets up CORS (which websites may call the API). |
 | `app/config.py` | Reads settings from environment variables or `backend/.env` (pydantic-settings). Every setting has a safe default. |
-| `app/models.py` | Pydantic models that mirror the contract: `Patient`, `Signals`, `Tick`, `PainEvent`, `Alert`, `AckRequest`, `Health` and the five dashboard WebSocket messages. Reason codes, languages, conditions and confirmations are fixed lists (`Literal`), and unknown fields are rejected, so anything off-contract gets a `422`. Timestamps are always sent as `2026-12-15T21:04:05.123Z`. |
+| `app/models.py` | Pydantic models that mirror the contract: `Patient`, `Signals`, `Tick`, `PainEvent`, `Alert`, `AckRequest`, `Health` and the six dashboard WebSocket messages (snapshot with its `BedsideEntry` list, alert, alert_ack, patient, bedside_status, plus forwarded ticks). Reason codes, languages, conditions and confirmations are fixed lists (`Literal`), and unknown fields are rejected, so anything off-contract gets a `422`. Timestamps are always sent as `2026-12-15T21:04:05.123Z`. |
 | `app/routes/api.py` | The REST endpoints: patients, events, alerts, ack, bedside voice prompt, alert audio and health. |
 | `app/routes/ws.py` | The two WebSockets: `/ws/bedside/{patient_id}` (phones) and `/ws/dashboard` (caregiver screens). |
 | `app/connections.py` | `ConnectionManager`: remembers which dashboards and phones are connected, and sends to all dashboards at once. A dashboard that vanished is dropped quietly, so it can't block the others. |
@@ -130,7 +130,7 @@ If Gemini and ElevenLabs both hang, the alert still goes out in under ~3 s, with
 ## WebSockets
 
 - **`/ws/bedside/{patient_id}`**: the phone sends one tick per second. Each tick is validated and forwarded unchanged to every dashboard. Bad ticks (wrong format, or a different `patient_id` from the URL) are logged and skipped; the connection stays open. Unknown patients are closed with code `4404`. The first phone for a bed broadcasts `bedside_status online: true`; when the last one leaves, `online: false`.
-- **`/ws/dashboard`**: on connect, it sends `snapshot` (all patients and open alerts), then one `bedside_status online: true` for each phone already connected, then live `tick`, `alert`, `alert_ack` and `bedside_status` messages.
+- **`/ws/dashboard`**: on connect, it sends `snapshot`: all patients, open alerts, and `bedsides`, which says for every patient whether a phone is online and gives the latest tick seen (kept in memory by `connections.py`). After that come live `tick`, `alert`, `alert_ack`, `patient` and `bedside_status` messages.
 
 ## Fallbacks
 
@@ -168,11 +168,11 @@ Render's free tier sleeps after about 15 idle minutes, and the first request aft
 |---|---|
 | `GET /api/health` | `{ok, gemini, elevenlabs, firebase}` |
 | `GET /api/patients` | `[Patient]` |
-| `POST /api/patients` | `201 Patient` (an existing `patient_id` is replaced) |
+| `POST /api/patients` | `201 Patient` (an existing `patient_id` is replaced); broadcasts a `patient` message |
 | `POST /api/events` | `201 Alert`, and an `alert` broadcast |
 | `GET /api/alerts?patient_id=&limit=50` | `[Alert]`, newest first |
 | `POST /api/alerts/{alert_id}/ack` | `200 Alert`, and an `alert_ack` broadcast (a second ack keeps the first) |
 | `GET /api/tts/prompt?patient_id=` | `audio/mpeg`, or `204` without ElevenLabs |
 | `GET /api/audio/{alert_id}.mp3` | `audio/mpeg`, or `404` |
 | `WS /ws/bedside/{patient_id}` | in: ticks |
-| `WS /ws/dashboard` | out: snapshot, tick, alert, alert_ack, bedside_status |
+| `WS /ws/dashboard` | out: snapshot (with `bedsides`), tick, alert, alert_ack, patient, bedside_status |

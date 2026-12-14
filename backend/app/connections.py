@@ -23,6 +23,8 @@ class ConnectionManager:
     def __init__(self) -> None:
         self.dashboards: set[WebSocket] = set()
         self.bedsides: dict[str, set[WebSocket]] = {}
+        # Latest tick JSON per patient, kept in memory for the dashboard snapshot.
+        self.last_ticks: dict[str, dict] = {}
 
     # --- dashboards ---------------------------------------------------------
 
@@ -57,6 +59,16 @@ class ConnectionManager:
 
     def online_patients(self) -> list[str]:
         return list(self.bedsides)
+
+    def remember_tick(self, patient_id: str, tick: dict) -> None:
+        self.last_ticks[patient_id] = tick
+
+    def bedside_entries(self, patient_ids: list[str]) -> list[dict]:
+        """One entry per patient for the snapshot: online now? latest tick seen?"""
+        return [
+            {"patient_id": pid, "online": pid in self.bedsides, "last_tick": self.last_ticks.get(pid)}
+            for pid in patient_ids
+        ]
 
     # --- sending ------------------------------------------------------------
 

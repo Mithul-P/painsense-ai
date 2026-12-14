@@ -61,8 +61,20 @@ class ContractModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+PatientId = Annotated[str, Field(pattern=r"^[a-z0-9-]{1,32}$")]
+
+
+def _unique(codes: list[str]) -> list[str]:
+    if len(set(codes)) != len(codes):
+        raise ValueError("reasons must not repeat a code")
+    return codes
+
+
+Reasons = Annotated[list[ReasonCode], AfterValidator(_unique)]
+
+
 class Patient(ContractModel):
-    patient_id: Annotated[str, Field(pattern=r"^[a-z0-9-]{1,32}$")]
+    patient_id: PatientId
     name: Annotated[str, Field(min_length=1)]
     bed: str
     language: Language
@@ -77,30 +89,30 @@ class Signals(ContractModel):
 
 class Tick(ContractModel):
     type: Literal["tick"] = "tick"
-    patient_id: str
+    patient_id: PatientId
     ts: Timestamp
     score: Score
     signals: Signals
-    reasons: list[ReasonCode]
+    reasons: Reasons
 
 
 class PainEvent(ContractModel):
-    patient_id: str
+    patient_id: PatientId
     ts: Timestamp
     score: Score
     signals: Signals
-    reasons: list[ReasonCode]
+    reasons: Reasons
     duration_s: Annotated[float, Field(ge=0)]
     confirmed: Confirmation
 
 
 class Alert(ContractModel):
     alert_id: str
-    patient_id: str
+    patient_id: PatientId
     created_at: Timestamp
     score: Score
     signals: Signals
-    reasons: list[ReasonCode]
+    reasons: Reasons
     duration_s: Annotated[float, Field(ge=0)]
     confirmed: Confirmation
     explanation: str
@@ -126,10 +138,22 @@ class Health(ContractModel):
 # --- WebSocket messages: backend -> dashboard ---------------------------------
 
 
+class BedsideEntry(ContractModel):
+    patient_id: PatientId
+    online: bool
+    last_tick: Tick | None
+
+
 class SnapshotMessage(ContractModel):
     type: Literal["snapshot"] = "snapshot"
     patients: list[Patient]
     open_alerts: list[Alert]
+    bedsides: list[BedsideEntry]
+
+
+class PatientMessage(ContractModel):
+    type: Literal["patient"] = "patient"
+    patient: Patient
 
 
 class AlertMessage(ContractModel):
@@ -146,10 +170,10 @@ class AlertAckMessage(ContractModel):
 
 class BedsideStatusMessage(ContractModel):
     type: Literal["bedside_status"] = "bedside_status"
-    patient_id: str
+    patient_id: PatientId
     online: bool
     ts: Timestamp
 
 
 # A tick is forwarded to dashboards unchanged, so Tick is also a dashboard message.
-DashboardMessage = SnapshotMessage | Tick | AlertMessage | AlertAckMessage | BedsideStatusMessage
+DashboardMessage = SnapshotMessage | Tick | AlertMessage | AlertAckMessage | PatientMessage | BedsideStatusMessage
