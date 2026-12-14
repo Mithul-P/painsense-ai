@@ -1,0 +1,186 @@
+import type { Alert, DashboardMessage, Patient, TickMessage } from '../types'
+
+// The whole live picture of the ward, built only from WebSocket messages
+// (plus the REST ack response, which is turned into an alert_ack message).
+
+export interface ScorePoint {
+  /** epoch ms of the tick */
+  t: number
+  score: number
+}
+
+export interface PatientLive {
+  patient: Patient
+  /** Most recent tick, or null if none received since the page opened. */
+  lastTick: TickMessage | null
+  /** true/false from bedside_status (a tick also implies online);
+   *  null = unknown, because the snapshot does not include it. */
+  online: boolean | null
+  /** Scores from received ticks, oldest first, trimmed to HISTORY_MS. */
+  history: ScorePoint[]
+  /** true when a tick arrived for a patient that was not in the snapshot. */
+  placeholder?: boolean
+}
+
+export interface WardState {
+  patients: Record<string, PatientLive>
+  /** Patient ids in display order (snapshot order, newcomers appended). */
+  order: string[]
+  /** Every alert seen this session, open or acked, by alert_id. */
+  alerts: Record<string, Alert>
+  /** Set once the first snapshot arrives. */
+  ready: boolean
+}
+
+export const HISTORY_MS = 10 * 60 * 1000
+
+export const initialWardState: WardState = {
+  patients: {},
+  order: [],
+  alerts: {},
+  ready: false,
+}
+
+export type WardAction = DashboardMessage | { type: 'reset' }
+
+function placeholderPatient(patient_id: string): Patient {
+  return { patient_id, name: patient_id, bed: 'Not registered', language: 'en', condition: 'other' }
+}
+
+function emptyLive(patient: Patient, placeholder = false): PatientLive {
+  return { patient, lastTick: null, online: null, history: [], ...(placeholder ? { placeholder } : {}) }
+}
+
+function ensurePatient(state: WardState, patient_id: string): WardState {
+  if (state.patients[patient_id]) return state
+  return {
+    ...state,
+    patients: { ...state.patients, [patient_id]: emptyLive(placeholderPatient(patient_id), true) },
+    order: [...state.order, patient_id],
+  }
+}
+
+function appendHistory(history: ScorePoint[], point: ScorePoint): ScorePoint[] {
+  const cutoff = point.t - HISTORY_MS
+  const next = history.length && history[history.length - 1].t > point.t
+    ? [...history, point].sort((a, b) => a.t - b.t) // out-of-order tick
+    : [...history, point]
+  let drop = 0
+  while (drop < next.length && next[drop].t < cutoff) drop++
+  return drop ? next.slice(drop) : next
+}
+
+export function wardReducer(state: WardState, action: WardAction): WardState {
+  switch (action.type) {
+    case 'reset':
+      return initialWardState
+
+    case 'snapshot': {
+      // The snapshot is the source of truth for who is on the ward and which
+      // alerts are open. Live data we already hold (history, last tick) is
+      // kept for patients that are still listed, so a reconnect does not
+      // wipe the chart.
+      const patients: Record<string, PatientLive> = {}
+      for (const p of action.patients) {
+        const prev = state.patients[p.patient_id]
+        patients[p.patient_id] = prev ? { ...prev, patient: p, placeholder: undefined } : emptyLive(p)
+      }
+      const alerts: Record<string, Alert> = {}
+      // Keep acked alerts we already know (for the "recently acknowledged" list),
+      // drop previously-open ones the server no longer reports as open.
+      for (const a of Object.values(state.alerts)) if (a.status === 'acked') alerts[a.alert_id] = a
+      for (const a of action.open_alerts) alerts[a.alert_id] = a
+      return {
+        patients,
+        order: action.patients.map((p) => p.patient_id),
+        alerts,
+        ready: true,
+      }
+    }
+
+    case 'tick': {
+      const s = ensurePatient(state, action.patient_id)
+      const prev = s.patients[action.patient_id]
+      const t = Date.parse(action.ts)
+      const isNewer = !prev.lastTick || Date.parse(prev.lastTick.ts) <= t
+      return {
+        ...s,
+        patients: {
+          ...s.patients,
+          [action.patient_id]: {
+            ...prev,
+            lastTick: isNewer ? action : prev.lastTick,
+            online: isNewer ? true : prev.online,
+            history: Number.isFinite(t) ? appendHistory(prev.history, { t, score: action.score }) : prev.history,
+          },
+        },
+      }
+    }
+
+    case 'alert': {
+      const s = ensurePatient(state, action.alert.patient_id)
+      return { ...s, alerts: { ...s.alerts, [action.alert.alert_id]: action.alert } }
+    }
+
+    case 'alert_ack': {
+      const existing = state.alerts[action.alert_id]
+      if (!existing) return state
+      return {
+        ...state,
+        alerts: {
+          ...state.alerts,
+          [action.alert_id]: {
+            ...existing,
+            status: 'acked',
+            acked_at: action.acked_at,
+            acked_by: action.acked_by,
+          },
+        },
+      }
+    }
+
+    case 'bedside_status': {
+      const s = ensurePatient(state, action.patient_id)
+      const prev = s.patients[action.patient_id]
+      return {
+        ...s,
+        patients: { ...s.patients, [action.patient_id]: { ...prev, online: action.online } },
+      }
+    }
+
+    default:
+      return state
+  }
+}
+
+// ---- selectors ----
+
+/** Open alerts, oldest first: the one waiting longest is handled first. */
+export function openAlerts(state: WardState): Alert[] {
+  return Object.values(state.alerts)
+    .filter((a) => a.status === 'open')
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+}
+
+/** Acknowledged alerts, newest acknowledgement first. */
+export function recentlyAcked(state: WardState, limit = 5): Alert[] {
+  return Object.values(state.alerts)
+    .filter((a) => a.status === 'acked')
+    .sort((a, b) => Date.parse(b.acked_at ?? b.created_at) - Date.parse(a.acked_at ?? a.created_at))
+    .slice(0, limit)
+}
+
+export function openAlertFor(state: WardState, patient_id: string): Alert | undefined {
+  return openAlerts(state).find((a) => a.patient_id === patient_id)
+}
+
+/** A bedside that sent nothing for this long is shown as "no signal". */
+export const STALE_MS = 5000
+
+export type Connectivity = 'online' | 'stale' | 'offline' | 'unknown'
+
+export function connectivity(p: PatientLive, now: number): Connectivity {
+  if (p.online === false) return 'offline'
+  if (!p.lastTick) return p.online ? 'online' : 'unknown'
+  return now - Date.parse(p.lastTick.ts) > STALE_MS ? 'stale' : 'online'
+}

@@ -1,0 +1,113 @@
+// TypeScript mirror of shared/CONTRACT.md. Field names stay snake_case so a
+// message from the backend can be used as-is, with no renaming layer that
+// could drift from the contract.
+
+export type Language = 'en' | 'ta' | 'hi'
+export type Condition = 'stroke' | 'dementia' | 'autism' | 'icu' | 'other'
+export type Confirmation = 'yes' | 'no' | 'no_response'
+export type AlertStatus = 'open' | 'acked'
+
+export type ReasonCode =
+  | 'brow_lowering'
+  | 'eye_tightening'
+  | 'nose_wrinkle'
+  | 'lip_raise'
+  | 'mouth_open_tense'
+  | 'restlessness'
+  | 'guarding'
+  | 'rocking'
+  | 'groaning'
+  | 'crying'
+  | 'screaming'
+  | 'heavy_breathing'
+
+/** ISO 8601 UTC timestamp, e.g. "2026-12-15T21:04:05.123Z". */
+export type Timestamp = string
+
+export interface Patient {
+  patient_id: string
+  name: string
+  bed: string
+  language: Language
+  condition: Condition
+}
+
+export interface Signals {
+  face: number
+  body: number
+  sound: number
+}
+
+export interface Alert {
+  alert_id: string
+  patient_id: string
+  created_at: Timestamp
+  score: number
+  signals: Signals
+  reasons: ReasonCode[]
+  duration_s: number
+  confirmed: Confirmation
+  explanation: string
+  explanation_local: string
+  language: Language
+  audio_url: string | null
+  status: AlertStatus
+  acked_at: Timestamp | null
+  acked_by: string | null
+}
+
+// ---- WebSocket /ws/dashboard messages ----
+
+export interface SnapshotMessage {
+  type: 'snapshot'
+  patients: Patient[]
+  open_alerts: Alert[]
+}
+
+export interface TickMessage {
+  type: 'tick'
+  patient_id: string
+  ts: Timestamp
+  score: number
+  signals: Signals
+  reasons: ReasonCode[]
+}
+
+export interface AlertMessage {
+  type: 'alert'
+  alert: Alert
+}
+
+export interface AlertAckMessage {
+  type: 'alert_ack'
+  alert_id: string
+  acked_at: Timestamp
+  acked_by: string
+}
+
+export interface BedsideStatusMessage {
+  type: 'bedside_status'
+  patient_id: string
+  online: boolean
+  ts: Timestamp
+}
+
+export type DashboardMessage =
+  | SnapshotMessage
+  | TickMessage
+  | AlertMessage
+  | AlertAckMessage
+  | BedsideStatusMessage
+
+// ---- REST ----
+
+export interface AckRequest {
+  acked_by: string
+}
+
+export interface HealthResponse {
+  ok: boolean
+  gemini: boolean
+  elevenlabs: boolean
+  firebase: boolean
+}
