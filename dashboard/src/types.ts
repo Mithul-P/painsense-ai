@@ -58,10 +58,24 @@ export interface Alert {
 
 // ---- WebSocket /ws/dashboard messages ----
 
+/** One entry per patient in the snapshot: is a phone online, and its latest tick. */
+export interface BedsideEntry {
+  patient_id: string
+  online: boolean
+  last_tick: TickMessage | null
+}
+
 export interface SnapshotMessage {
   type: 'snapshot'
   patients: Patient[]
   open_alerts: Alert[]
+  bedsides: BedsideEntry[]
+}
+
+/** A patient was added or replaced through POST /api/patients. */
+export interface PatientMessage {
+  type: 'patient'
+  patient: Patient
 }
 
 export interface TickMessage {
@@ -97,6 +111,7 @@ export type DashboardMessage =
   | TickMessage
   | AlertMessage
   | AlertAckMessage
+  | PatientMessage
   | BedsideStatusMessage
 
 // ---- REST ----

@@ -326,6 +326,11 @@ export class MockBackend implements Backend {
       type: 'snapshot',
       patients: SEED_PATIENTS,
       open_alerts: this.alerts.filter((a) => a.status === 'open'),
+      bedsides: this.sims.map((s) => ({
+        patient_id: s.patient.patient_id,
+        online: !s.offlineUntil,
+        last_tick: null, // the backfill below sends recent ticks right after
+      })),
     })
     for (const m of this.backfill()) onMessage(m)
     const timer = setInterval(() => {

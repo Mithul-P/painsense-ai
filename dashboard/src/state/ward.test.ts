@@ -40,7 +40,7 @@ function tick(patient_id: string, ts: string, score: number): TickMessage {
 }
 
 const snap = (state = initialWardState, patients = [P1, P2], open_alerts: Alert[] = []) =>
-  wardReducer(state, { type: 'snapshot', patients, open_alerts })
+  wardReducer(state, { type: 'snapshot', patients, open_alerts, bedsides: [] })
 
 describe('wardReducer: snapshot', () => {
   it('loads patients in order and open alerts, and marks ready', () => {
@@ -169,5 +169,57 @@ describe('connectivity', () => {
     expect(connectivity(s.patients['bed-01'], now + 6000)).toBe('stale')
     s = wardReducer(s, { type: 'bedside_status', patient_id: 'bed-01', online: false, ts: '2026-12-15T21:04:10Z' })
     expect(connectivity(s.patients['bed-01'], now)).toBe('offline')
+  })
+})
+
+describe('wardReducer: snapshot bedsides', () => {
+  it('sets online state and last reading from the snapshot', () => {
+    const last = tick('bed-01', '2026-12-15T21:04:00Z', 6.4)
+    const s = wardReducer(initialWardState, {
+      type: 'snapshot',
+      patients: [P1, P2],
+      open_alerts: [],
+      bedsides: [
+        { patient_id: 'bed-01', online: true, last_tick: last },
+        { patient_id: 'bed-02', online: false, last_tick: null },
+      ],
+    })
+    expect(s.patients['bed-01'].online).toBe(true)
+    expect(s.patients['bed-01'].lastTick).toEqual(last)
+    expect(s.patients['bed-01'].history).toEqual([{ t: Date.parse(last.ts), score: 6.4 }])
+    expect(s.patients['bed-02'].online).toBe(false)
+    expect(s.patients['bed-02'].lastTick).toBeNull()
+  })
+
+  it('keeps a newer tick already held over an older snapshot tick', () => {
+    let s = snap(undefined, [P1])
+    const newer = tick('bed-01', '2026-12-15T21:05:00Z', 2)
+    s = wardReducer(s, newer)
+    s = wardReducer(s, {
+      type: 'snapshot',
+      patients: [P1],
+      open_alerts: [],
+      bedsides: [{ patient_id: 'bed-01', online: true, last_tick: tick('bed-01', '2026-12-15T21:04:00Z', 7) }],
+    })
+    expect(s.patients['bed-01'].lastTick).toEqual(newer)
+  })
+})
+
+describe('wardReducer: patient', () => {
+  it('adds a new patient card at the end', () => {
+    const s = wardReducer(snap(undefined, [P1]), { type: 'patient', patient: P2 })
+    expect(s.order).toEqual(['bed-01', 'bed-02'])
+    expect(s.patients['bed-02'].patient).toEqual(P2)
+  })
+
+  it('replaces a placeholder card with the real patient', () => {
+    let s = snap(undefined, [P1])
+    s = wardReducer(s, tick('bed-02', '2026-12-15T21:04:00Z', 1))
+    expect(s.patients['bed-02'].placeholder).toBe(true)
+    s = wardReducer(s, { type: 'patient', patient: P2 })
+    expect(s.patients['bed-02'].placeholder).toBeUndefined()
+    expect(s.patients['bed-02'].patient.name).toBe(P2.name)
+    expect(s.patients['bed-02'].lastTick).not.toBeNull()
+    expect(s.order).toEqual(['bed-01', 'bed-02'])
   })
 })
