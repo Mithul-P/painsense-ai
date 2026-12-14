@@ -165,7 +165,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `network.promptTimeoutMs` | 4000 | Time to wait for the backend's voice before using the browser's |
 | `network.eventRetries` | 5 | Extra attempts to send a pain event |
 
-A quick sanity check on the numbers: with no face signal at all, body and sound together can only reach 10 × (0.25 + 0.30) = **5.5**. An alert therefore always needs some facial pain cue, which keeps false alarms down. Remember this when testing with the camera pointed away.
+**No face in view:** when no face is detected (the patient turned away, or the face is covered), the face weight is shared out between body and sound: `score = 10 × (0.25 body + 0.30 sound) / 0.55`. Without this, body and sound could never pass 5.5, and a patient facing the wall could never raise an alert. The blink check can't see the eyes then either, so such alerts arrive as `no_response`. The status line shows "no face in view, using body and sound".
 
 ---
 
@@ -224,6 +224,6 @@ A quick sanity check on the numbers: with no face signal at all, body and sound 
 ## Known limits
 
 - Tested with a laptop browser and a synthetic camera stream. Real phones (GPU speed, front vs back camera, Tamil/Hindi voices) still need checking on the device.
-- If the patient's face is never visible, calibration never finishes. Since body and sound alone can reach at most 5.5, there are then no alerts.
+- If no face is calibrated 30 s after Start (`watchWithoutFaceAfterMs`), the page starts watching on body and sound alone. Calibration still finishes later, whenever a face comes into view.
 - The browser keeps running only while the page is open. On most phones, switching apps or locking the screen pauses the camera.
 - MediaPipe's WebAssembly and models, and YAMNet, are downloaded from Google/jsDelivr on first use, so the first start needs internet.

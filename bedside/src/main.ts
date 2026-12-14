@@ -70,6 +70,10 @@ const alertRule = new AlertRule();
 const blinks = new BlinkCounter();
 let listeningForBlinks = false;
 
+let monitoringStartedAt = 0;
+/** Ready to watch: face calibrated, or waited long enough without a face (body + sound only). */
+const readyToWatch = (now: number) =>
+  baseline.calibrated || now - monitoringStartedAt >= CONFIG.face.watchWithoutFaceAfterMs;
 let current = { score: 0, signals: { face: 0, body: 0, sound: 0 } as Signals, reasons: [] as ReasonCode[], cues: {} as Cues };
 // The strongest moment of the current high-score episode, and every reason seen during it.
 let episode: { peakScore: number; peakSignals: Signals; reasons: Set<ReasonCode> } | null = null;
@@ -163,6 +167,7 @@ async function start(): Promise<void> {
 
   ui.start.hidden = true;
   phase = "calibrating";
+  monitoringStartedAt = performance.now();
   const overlay = DEBUG ? new Overlay($<HTMLCanvasElement>("overlay")) : null;
   // A timer, not requestAnimationFrame: animation frames stop completely when the page is
   // covered or hidden, timers only slow down, so monitoring keeps going.
@@ -206,7 +211,9 @@ function scoreLoop(): void {
   const faceFrames = faceCueHistory.values();
   const faceCues: Cues = {};
   for (const k of FACE_REASONS) faceCues[k] = mean(faceFrames.map((f) => f[k]));
-  const face = faceFrames.length ? faceSignal(faceCues) : 0;
+  // No face frames in the window = no face in view; fusion then leans on body and sound.
+  const faceVisible = faceFrames.length > 0;
+  const face = faceVisible ? faceSignal(faceCues) : 0;
 
   const bodyCues = body.cues(now);
   const bodySig = body.signal(now);
@@ -218,10 +225,10 @@ function scoreLoop(): void {
 
   const signals = { face, body: bodySig, sound: soundSig };
   const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
-  const score = smoother.push(now, fuseScore(signals));
+  const score = smoother.push(now, fuseScore(signals, undefined, faceVisible));
   current = { score, signals, reasons: pickReasons(cues), cues };
 
-  if (phase === "calibrating" && baseline.calibrated) phase = "watching";
+  if (phase === "calibrating" && readyToWatch(now)) phase = "watching";
   if (phase === "watching") {
     const update = alertRule.update(score, now);
     if (update.state === "building" || update.state === "fired") {
@@ -271,7 +278,7 @@ async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof epis
   setTimeout(() => (ui.ask.hidden = true), 3000);
 
   // Back to watching (or to calibrating, if a test alert interrupted calibration).
-  phase = baseline.calibrated ? "watching" : "calibrating";
+  phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
   alertShownAt = performance.now();
   statusNote = "sending…";
   renderStatus();
@@ -328,6 +335,8 @@ function renderStatus(): void {
       break;
     case "watching":
       text = alertRule.episodeStart !== null ? "Watching · high score, checking…" : "Watching";
+      // Tell the caregiver why the face bar stays at 0: no face is in view or none calibrated yet.
+      if (!lastFace?.faceLandmarks?.length || !baseline.calibrated) text += " · no face in view, using body and sound";
       break;
     case "asking":
       text = "Asking the patient…";
