@@ -1,0 +1,83 @@
+"""WebSocket endpoints from shared/CONTRACT.md.
+
+/ws/bedside/{patient_id}: the phone sends a tick every second. Each tick is
+    checked against the contract and forwarded unchanged to every dashboard.
+    Connecting and disconnecting broadcast bedside_status online/offline.
+/ws/dashboard: a caregiver screen. Gets a snapshot first, then live messages.
+"""
+
+import json
+import logging
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+
+from ..models import BedsideStatusMessage, SnapshotMessage, Tick, utc_now
+
+log = logging.getLogger("painsense.ws")
+
+router = APIRouter()
+
+# Custom close code: the patient_id in the URL is not a known patient.
+CLOSE_UNKNOWN_PATIENT = 4404
+
+
+@router.websocket("/ws/bedside/{patient_id}")
+async def bedside_ws(websocket: WebSocket, patient_id: str):
+    state = websocket.app.state
+    manager = state.manager
+    await websocket.accept()  # accept first, so the phone sees the close code below
+    if await state.repo.get_patient(patient_id) is None:
+        await websocket.close(code=CLOSE_UNKNOWN_PATIENT, reason=f"Unknown patient: {patient_id}")
+        return
+
+    if manager.add_bedside(patient_id, websocket):
+        await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=True, ts=utc_now()))
+    log.info("Bedside %s connected", patient_id)
+
+    try:
+        while True:
+            text = await websocket.receive_text()
+            try:
+                data = json.loads(text)
+                tick = Tick.model_validate(data)
+            except (json.JSONDecodeError, ValidationError) as exc:
+                log.warning("Bedside %s sent an invalid tick, ignored: %s", patient_id, str(exc)[:200])
+                continue
+            if tick.patient_id != patient_id:
+                log.warning("Bedside %s sent a tick for %s, ignored", patient_id, tick.patient_id)
+                continue
+            # Forward the phone's own JSON so dashboards see it exactly as sent.
+            await manager.broadcast(data)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if manager.remove_bedside(patient_id, websocket):
+            await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=False, ts=utc_now()))
+        log.info("Bedside %s disconnected", patient_id)
+
+
+@router.websocket("/ws/dashboard")
+async def dashboard_ws(websocket: WebSocket):
+    state = websocket.app.state
+    manager = state.manager
+    await websocket.accept()
+
+    snapshot = SnapshotMessage(patients=await state.repo.list_patients(), open_alerts=await state.repo.open_alerts())
+    await websocket.send_json(snapshot.model_dump(mode="json"))
+    # The snapshot has no "who is online" field, so phones already connected are
+    # announced with ordinary bedside_status messages right after it.
+    now = utc_now()
+    for patient_id in manager.online_patients():
+        status = BedsideStatusMessage(patient_id=patient_id, online=True, ts=now)
+        await websocket.send_json(status.model_dump(mode="json"))
+
+    manager.add_dashboard(websocket)
+    try:
+        while True:
+            # Dashboards send nothing in v1; reading just notices when they leave.
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        manager.remove_dashboard(websocket)

@@ -1,0 +1,96 @@
+"""REST endpoints from shared/CONTRACT.md sections 1 and 3."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.responses import FileResponse
+
+from ..models import AckRequest, Alert, Health, PainEvent, Patient
+from ..services import phrases
+
+router = APIRouter(prefix="/api")
+
+
+def _state(request: Request):
+    return request.app.state
+
+
+@router.get("/health", response_model=Health, summary="Which services are switched on")
+async def health(request: Request) -> Health:
+    s = _state(request)
+    return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=s.repo.persistent)
+
+
+@router.get("/patients", response_model=list[Patient], summary="All patients")
+async def list_patients(request: Request) -> list[Patient]:
+    return await _state(request).repo.list_patients()
+
+
+@router.post(
+    "/patients",
+    response_model=Patient,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a patient (an existing patient_id is replaced)",
+)
+async def create_patient(patient: Patient, request: Request) -> Patient:
+    return await _state(request).repo.save_patient(patient)
+
+
+@router.post(
+    "/events",
+    response_model=Alert,
+    status_code=status.HTTP_201_CREATED,
+    summary="Pain event from the bedside: creates an Alert and pushes it to dashboards",
+)
+async def create_event(event: PainEvent, request: Request) -> Alert:
+    s = _state(request)
+    patient = await s.repo.get_patient(event.patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail=f"Unknown patient: {event.patient_id}")
+    return await s.alerts.create(event, patient)
+
+
+@router.get("/alerts", response_model=list[Alert], summary="Alerts, newest first")
+async def list_alerts(
+    request: Request,
+    patient_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+) -> list[Alert]:
+    return await _state(request).repo.list_alerts(patient_id=patient_id, limit=limit)
+
+
+@router.post("/alerts/{alert_id}/ack", response_model=Alert, summary="Acknowledge an alert")
+async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
+    s = _state(request)
+    alert = await s.repo.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail=f"Unknown alert: {alert_id}")
+    return await s.alerts.acknowledge(alert, body.acked_by)
+
+
+@router.get(
+    "/tts/prompt",
+    summary="Bedside question as MP3 in the patient's language (204 = no voice, use speechSynthesis)",
+    responses={200: {"content": {"audio/mpeg": {}}}, 204: {"description": "No ElevenLabs voice available"}},
+)
+async def tts_prompt(patient_id: str, request: Request):
+    s = _state(request)
+    patient = await s.repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")
+    path = await s.voice.prompt_audio(patient.language, phrases.PROMPT_TEXT[patient.language])
+    if path is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return FileResponse(path, media_type="audio/mpeg")
+
+
+@router.get(
+    "/audio/{alert_id}.mp3",
+    summary="Voice clip for one alert",
+    responses={200: {"content": {"audio/mpeg": {}}}},
+)
+async def alert_audio(alert_id: str, request: Request):
+    path = _state(request).voice.alert_path(alert_id)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail=f"No audio for alert: {alert_id}")
+    return FileResponse(path, media_type="audio/mpeg")

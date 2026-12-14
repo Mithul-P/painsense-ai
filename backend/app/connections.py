@@ -1,0 +1,83 @@
+"""Keeps track of open WebSockets and sends messages to them.
+
+- Dashboards: every caregiver screen. Each gets every tick, alert, ack and status.
+- Bedsides: phones, grouped by patient_id. A patient counts as online while at
+  least one phone for that bed is connected.
+
+A dashboard that has gone away (closed tab, lost Wi-Fi) makes send fail. Such
+sockets are dropped quietly, so one dead screen never stops the others.
+"""
+
+import asyncio
+import logging
+
+from fastapi import WebSocket
+from pydantic import BaseModel
+
+log = logging.getLogger("painsense.ws")
+
+SEND_TIMEOUT_S = 2.0
+
+
+class ConnectionManager:
+    def __init__(self) -> None:
+        self.dashboards: set[WebSocket] = set()
+        self.bedsides: dict[str, set[WebSocket]] = {}
+
+    # --- dashboards ---------------------------------------------------------
+
+    def add_dashboard(self, ws: WebSocket) -> None:
+        self.dashboards.add(ws)
+        log.info("Dashboard connected (%d open)", len(self.dashboards))
+
+    def remove_dashboard(self, ws: WebSocket) -> None:
+        if ws in self.dashboards:
+            self.dashboards.discard(ws)
+            log.info("Dashboard disconnected (%d open)", len(self.dashboards))
+
+    # --- bedsides -----------------------------------------------------------
+
+    def add_bedside(self, patient_id: str, ws: WebSocket) -> bool:
+        """Returns True if this patient just came online (first phone)."""
+        sockets = self.bedsides.setdefault(patient_id, set())
+        first = not sockets
+        sockets.add(ws)
+        return first
+
+    def remove_bedside(self, patient_id: str, ws: WebSocket) -> bool:
+        """Returns True if this patient just went offline (last phone left)."""
+        sockets = self.bedsides.get(patient_id)
+        if not sockets or ws not in sockets:
+            return False
+        sockets.discard(ws)
+        if not sockets:
+            del self.bedsides[patient_id]
+            return True
+        return False
+
+    def online_patients(self) -> list[str]:
+        return list(self.bedsides)
+
+    # --- sending ------------------------------------------------------------
+
+    @staticmethod
+    def to_json(message: BaseModel | dict) -> dict:
+        return message.model_dump(mode="json") if isinstance(message, BaseModel) else message
+
+    async def send(self, ws: WebSocket, message: BaseModel | dict) -> bool:
+        try:
+            await asyncio.wait_for(ws.send_json(self.to_json(message)), timeout=SEND_TIMEOUT_S)
+            return True
+        except Exception as exc:
+            log.info("Dropping dashboard after failed send (%s)", type(exc).__name__)
+            self.remove_dashboard(ws)
+            return False
+
+    async def broadcast(self, message: BaseModel | dict) -> int:
+        """Send to every dashboard at once. Returns how many received it."""
+        data = self.to_json(message)
+        targets = list(self.dashboards)
+        if not targets:
+            return 0
+        results = await asyncio.gather(*(self.send(ws, data) for ws in targets))
+        return sum(results)
