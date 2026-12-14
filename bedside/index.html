@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B2A6F" />
+    <title>PainSense · Bedside</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">PainSense</div>
+      <div class="patient" id="patient">Loading patient…</div>
+      <div class="pill offline" id="backend">backend offline</div>
+    </header>
+
+    <main class="layout">
+      <section class="camera">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+        <div class="privacy">Video and sound stay on this phone</div>
+      </section>
+
+      <section class="panel">
+        <div class="score-box">
+          <div class="score" id="score">–</div>
+          <div class="score-label">pain score / 10</div>
+        </div>
+        <div class="status" id="status">Tap Start to begin</div>
+        <div class="progress" id="calib"><div></div></div>
+
+        <div class="bars">
+          <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
+          <div class="bar"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
+          <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
+        </div>
+        <div class="reasons" id="reasons"></div>
+        <button class="test-alert" id="test-alert" hidden>Test alert (debug)</button>
+        <pre class="debug" id="debug" hidden></pre>
+      </section>
+    </main>
+
+    <div class="ask" id="ask" hidden>
+      <div class="ask-text" id="ask-text"></div>
+      <div class="blinks"><span id="blink1"></span><span id="blink2"></span></div>
+    </div>
+
+    <div class="start" id="start">
+      <h1>PainSense bedside</h1>
+      <p>Place the phone so the patient's face and upper body are in view.<br />
+        The first 20 seconds learn the patient's relaxed face.</p>
+      <button id="start-btn">Start monitoring</button>
+      <p class="small" id="start-note"></p>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -24,6 +24,12 @@ export const CONFIG = {
     cooldownMs: 5 * 60_000,
   },
 
+  vision: {
+    // How often a new video frame is checked (~30 per second). Frames are only processed when the
+    // camera has produced a new one.
+    frameIntervalMs: 33,
+  },
+
   face: {
     // The first ~20 s with a visible face are used to learn the patient's neutral face.
     calibrationMs: 20_000,
