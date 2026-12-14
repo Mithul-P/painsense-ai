@@ -1,0 +1,9 @@
+[
+  { "type": "tick", "patient_id": "bed-01", "ts": "2026-12-15T21:04:00.000Z", "score": 1.2, "signals": { "face": 0.10, "body": 0.08, "sound": 0.05 }, "reasons": [] },
+  { "type": "tick", "patient_id": "bed-01", "ts": "2026-12-15T21:04:01.000Z", "score": 3.8, "signals": { "face": 0.55, "body": 0.20, "sound": 0.20 }, "reasons": ["brow_lowering"] },
+  { "type": "tick", "patient_id": "bed-01", "ts": "2026-12-15T21:04:02.000Z", "score": 6.4, "signals": { "face": 0.72, "body": 0.35, "sound": 0.80 }, "reasons": ["brow_lowering", "groaning"] },
+  { "type": "tick", "patient_id": "bed-01", "ts": "2026-12-15T21:04:03.000Z", "score": 7.1, "signals": { "face": 0.78, "body": 0.40, "sound": 0.85 }, "reasons": ["brow_lowering", "eye_tightening", "groaning"] },
+  { "type": "tick", "patient_id": "bed-02", "ts": "2026-12-15T21:04:00.000Z", "score": 0.6, "signals": { "face": 0.05, "body": 0.05, "sound": 0.02 }, "reasons": [] },
+  { "type": "tick", "patient_id": "bed-03", "ts": "2026-12-15T21:04:00.000Z", "score": 4.5, "signals": { "face": 0.30, "body": 0.70, "sound": 0.40 }, "reasons": ["restlessness", "rocking"] },
+  { "type": "tick", "patient_id": "bed-04", "ts": "2026-12-15T21:04:00.000Z", "score": 2.0, "signals": { "face": 0.25, "body": 0.10, "sound": 0.10 }, "reasons": [] }
+]

@@ -1,0 +1,28 @@
+# Secrets: API keys live only in local .env files, never in git
+.env
+.env.*
+!.env.example
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Node (bedside, dashboard)
+node_modules/
+dist/
+*.local
+
+# Python (backend)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Generated audio and model files
+backend/audio_cache/
+*.tflite.tmp
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

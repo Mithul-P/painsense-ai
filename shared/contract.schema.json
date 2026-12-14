@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "painsense/contract.schema.json",
+  "title": "PainSense message contract",
+  "description": "Machine-checkable version of shared/CONTRACT.md. Keep the two in sync.",
+  "$defs": {
+    "timestamp": { "type": "string", "format": "date-time" },
+    "language": { "enum": ["en", "ta", "hi"] },
+    "score": { "type": "number", "minimum": 0, "maximum": 10 },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+    "reason": {
+      "enum": [
+        "brow_lowering", "eye_tightening", "nose_wrinkle", "lip_raise", "mouth_open_tense",
+        "restlessness", "guarding", "rocking",
+        "groaning", "crying", "screaming", "heavy_breathing"
+      ]
+    },
+    "confirmed": { "enum": ["yes", "no", "no_response"] },
+    "signals": {
+      "type": "object",
+      "required": ["face", "body", "sound"],
+      "properties": {
+        "face": { "$ref": "#/$defs/unit" },
+        "body": { "$ref": "#/$defs/unit" },
+        "sound": { "$ref": "#/$defs/unit" }
+      },
+      "additionalProperties": false
+    },
+    "patient": {
+      "type": "object",
+      "required": ["patient_id", "name", "bed", "language", "condition"],
+      "properties": {
+        "patient_id": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "bed": { "type": "string" },
+        "language": { "$ref": "#/$defs/language" },
+        "condition": { "enum": ["stroke", "dementia", "autism", "icu", "other"] }
+      },
+      "additionalProperties": false
+    },
+    "tick": {
+      "type": "object",
+      "required": ["type", "patient_id", "ts", "score", "signals", "reasons"],
+      "properties": {
+        "type": { "const": "tick" },
+        "patient_id": { "type": "string" },
+        "ts": { "$ref": "#/$defs/timestamp" },
+        "score": { "$ref": "#/$defs/score" },
+        "signals": { "$ref": "#/$defs/signals" },
+        "reasons": { "type": "array", "items": { "$ref": "#/$defs/reason" } }
+      },
+      "additionalProperties": false
+    },
+    "pain_event": {
+      "type": "object",
+      "required": ["patient_id", "ts", "score", "signals", "reasons", "duration_s", "confirmed"],
+      "properties": {
+        "patient_id": { "type": "string" },
+        "ts": { "$ref": "#/$defs/timestamp" },
+        "score": { "$ref": "#/$defs/score" },
+        "signals": { "$ref": "#/$defs/signals" },
+        "reasons": { "type": "array", "items": { "$ref": "#/$defs/reason" } },
+        "duration_s": { "type": "number", "minimum": 0 },
+        "confirmed": { "$ref": "#/$defs/confirmed" }
+      },
+      "additionalProperties": false
+    },
+    "alert": {
+      "type": "object",
+      "required": [
+        "alert_id", "patient_id", "created_at", "score", "signals", "reasons", "duration_s",
+        "confirmed", "explanation", "explanation_local", "language", "audio_url", "status",
+        "acked_at", "acked_by"
+      ],
+      "properties": {
+        "alert_id": { "type": "string" },
+        "patient_id": { "type": "string" },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "score": { "$ref": "#/$defs/score" },
+        "signals": { "$ref": "#/$defs/signals" },
+        "reasons": { "type": "array", "items": { "$ref": "#/$defs/reason" } },
+        "duration_s": { "type": "number", "minimum": 0 },
+        "confirmed": { "$ref": "#/$defs/confirmed" },
+        "explanation": { "type": "string" },
+        "explanation_local": { "type": "string" },
+        "language": { "$ref": "#/$defs/language" },
+        "audio_url": { "type": ["string", "null"] },
+        "status": { "enum": ["open", "acked"] },
+        "acked_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "acked_by": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "ack_request": {
+      "type": "object",
+      "required": ["acked_by"],
+      "properties": { "acked_by": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "ws_dashboard_message": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "patients", "open_alerts"],
+          "properties": {
+            "type": { "const": "snapshot" },
+            "patients": { "type": "array", "items": { "$ref": "#/$defs/patient" } },
+            "open_alerts": { "type": "array", "items": { "$ref": "#/$defs/alert" } }
+          }
+        },
+        { "$ref": "#/$defs/tick" },
+        {
+          "type": "object",
+          "required": ["type", "alert"],
+          "properties": { "type": { "const": "alert" }, "alert": { "$ref": "#/$defs/alert" } }
+        },
+        {
+          "type": "object",
+          "required": ["type", "alert_id", "acked_at", "acked_by"],
+          "properties": {
+            "type": { "const": "alert_ack" },
+            "alert_id": { "type": "string" },
+            "acked_at": { "$ref": "#/$defs/timestamp" },
+            "acked_by": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "patient_id", "online", "ts"],
+          "properties": {
+            "type": { "const": "bedside_status" },
+            "patient_id": { "type": "string" },
+            "online": { "type": "boolean" },
+            "ts": { "$ref": "#/$defs/timestamp" }
+          }
+        }
+      ]
+    }
+  }
+}

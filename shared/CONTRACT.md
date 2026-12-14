@@ -1,0 +1,173 @@
+# PainSense message contract
+
+This file is the single source of truth for every message between **bedside**, **backend** and **dashboard**.
+If code and this file disagree, the code is wrong. To change a message, change this file and
+[`contract.schema.json`](contract.schema.json) first, in the same commit.
+
+## General rules
+
+- JSON everywhere, with `snake_case` field names.
+- Times are ISO 8601 UTC strings, e.g. `"2026-12-15T21:04:05.123Z"`.
+- `score` is a number from 0 to 10 (one decimal place). Signal values are numbers from 0 to 1.
+- IDs are strings. `patient_id` is short and readable (`"bed-01"`); `alert_id` is a UUID made by the backend.
+- `language` is one of `"en"`, `"ta"` (Tamil), `"hi"` (Hindi).
+- Every WebSocket message has a `type` field that says which message it is.
+
+## Shared objects
+
+### Patient
+```json
+{
+  "patient_id": "bed-01",
+  "name": "Lakshmi R",
+  "bed": "Ward 3 · Bed 1",
+  "language": "ta",
+  "condition": "dementia"
+}
+```
+`condition` is one of `"stroke"`, `"dementia"`, `"autism"`, `"icu"`, `"other"`.
+
+### Signals
+```json
+{ "face": 0.72, "body": 0.35, "sound": 0.80 }
+```
+Each value is the 0–1 strength of pain cues from that source over the last second.
+
+### Reason codes
+A short, fixed list, so Gemini and the dashboard always receive the same words:
+
+| code | meaning |
+|---|---|
+| `brow_lowering` | Brows pulled down |
+| `eye_tightening` | Eyes squeezed / narrowed |
+| `nose_wrinkle` | Nose wrinkled |
+| `lip_raise` | Upper lip raised |
+| `mouth_open_tense` | Mouth open and tense |
+| `restlessness` | A lot of body movement |
+| `guarding` | Hand held on one body area |
+| `rocking` | Repeated rocking movement |
+| `groaning` | Groaning or moaning |
+| `crying` | Crying or whimpering |
+| `screaming` | Screaming or shouting |
+| `heavy_breathing` | Gasping or wheezing |
+
+### Confirmation
+`"yes"` (patient blinked twice), `"no"` (patient said no; reserved, not used in v1) or `"no_response"`.
+
+## 1. Bedside → backend
+
+### WebSocket `ws://<backend>/ws/bedside/{patient_id}`: live tick, once per second
+```json
+{
+  "type": "tick",
+  "patient_id": "bed-01",
+  "ts": "2026-12-15T21:04:05.123Z",
+  "score": 6.4,
+  "signals": { "face": 0.72, "body": 0.35, "sound": 0.80 },
+  "reasons": ["brow_lowering", "groaning"]
+}
+```
+The backend does not store ticks. It forwards each one to dashboards so the live gauge moves.
+
+### `POST /api/events`: pain event, sent once the blink check is finished
+```json
+{
+  "patient_id": "bed-01",
+  "ts": "2026-12-15T21:04:15.000Z",
+  "score": 7.1,
+  "signals": { "face": 0.78, "body": 0.40, "sound": 0.85 },
+  "reasons": ["brow_lowering", "eye_tightening", "groaning"],
+  "duration_s": 12,
+  "confirmed": "yes"
+}
+```
+Response `201`: the created **Alert** (see below).
+
+### `GET /api/tts/prompt?patient_id=bed-01`: the question the phone speaks
+Returns `audio/mpeg`: "Are you in pain? Blink twice for yes", in the patient's language. The backend caches it per language.
+Without an ElevenLabs key it returns `204 No Content`, and the bedside page uses the browser's `speechSynthesis` with this text:
+
+| language | text |
+|---|---|
+| en | Are you in pain? Blink twice for yes. |
+| ta | உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். |
+| hi | क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। |
+
+## 2. Backend → dashboard
+
+### WebSocket `ws://<backend>/ws/dashboard`
+On connect, the backend sends a snapshot:
+```json
+{ "type": "snapshot", "patients": [Patient], "open_alerts": [Alert] }
+```
+After that it sends:
+
+**tick** (forwarded unchanged from the bedside):
+```json
+{ "type": "tick", "patient_id": "bed-01", "ts": "...", "score": 6.4, "signals": {...}, "reasons": [...] }
+```
+
+**alert** (a new alert was created):
+```json
+{ "type": "alert", "alert": Alert }
+```
+
+**alert_ack** (someone acknowledged an alert):
+```json
+{ "type": "alert_ack", "alert_id": "6f1c…", "acked_at": "2026-12-15T21:05:02.000Z", "acked_by": "Nurse Priya" }
+```
+
+**bedside_status** (a bedside phone connected or disconnected):
+```json
+{ "type": "bedside_status", "patient_id": "bed-01", "online": true, "ts": "..." }
+```
+
+### Alert
+```json
+{
+  "alert_id": "6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11",
+  "patient_id": "bed-01",
+  "created_at": "2026-12-15T21:04:15.400Z",
+  "score": 7.1,
+  "signals": { "face": 0.78, "body": 0.40, "sound": 0.85 },
+  "reasons": ["brow_lowering", "eye_tightening", "groaning"],
+  "duration_s": 12,
+  "confirmed": "yes",
+  "explanation": "Possible pain: grimacing and groaning for 12 seconds. Patient confirmed by blinking.",
+  "explanation_local": "சாத்தியமான வலி: 12 விநாடிகள் முகம் சுளித்தல் மற்றும் முனகல். நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.",
+  "language": "ta",
+  "audio_url": "/api/audio/6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11.mp3",
+  "status": "open",
+  "acked_at": null,
+  "acked_by": null
+}
+```
+- `explanation` is always English. `explanation_local` is in the patient's `language`, or the same English text when `language` is `"en"`.
+- `audio_url` is relative to the backend, or `null` when there is no ElevenLabs key. The dashboard then speaks `explanation` with `speechSynthesis`.
+- `status` is `"open"` or `"acked"`.
+
+## 3. Dashboard → backend (REST)
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /api/patients` | none | `[Patient]` |
+| `POST /api/patients` | `Patient` | `201 Patient` |
+| `GET /api/alerts?patient_id=bed-01&limit=50` | none | `[Alert]`, newest first (`patient_id` optional) |
+| `POST /api/alerts/{alert_id}/ack` | `{ "acked_by": "Nurse Priya" }` | `200 Alert` (`status: "acked"`), and an `alert_ack` broadcast |
+| `GET /api/health` | none | `{ "ok": true, "gemini": bool, "elevenlabs": bool, "firebase": bool }` |
+
+## Errors
+Non-2xx responses use FastAPI's standard shape: `{ "detail": "message" }`. `404` means an unknown patient or alert; `422` means the body doesn't match this contract.
+
+## Configuration
+
+| Part | Variable | Example |
+|---|---|---|
+| bedside | `VITE_BACKEND_URL` | `http://localhost:8000` |
+| dashboard | `VITE_BACKEND_URL` | `http://localhost:8000` |
+| backend | `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `FIREBASE_CREDENTIALS` (path to service-account JSON), `CORS_ORIGINS` | see `backend/.env.example` |
+
+WebSocket URLs are made from `VITE_BACKEND_URL` by replacing `http` with `ws` (`https` becomes `wss`).
+
+## Mock data
+[`mock/`](mock/) has sample patients, ticks and alerts, so each part can be built and tested before the others exist.
