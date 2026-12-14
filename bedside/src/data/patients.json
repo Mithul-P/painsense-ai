@@ -1,0 +1,6 @@
+[
+  { "patient_id": "bed-01", "name": "Lakshmi R", "bed": "Ward 3 · Bed 1", "language": "ta", "condition": "dementia" },
+  { "patient_id": "bed-02", "name": "Ramesh K", "bed": "Ward 3 · Bed 2", "language": "hi", "condition": "stroke" },
+  { "patient_id": "bed-03", "name": "Arjun S", "bed": "Ward 5 · Bed 4", "language": "en", "condition": "autism" },
+  { "patient_id": "bed-04", "name": "Meena V", "bed": "ICU · Bed 2", "language": "ta", "condition": "icu" }
+]
