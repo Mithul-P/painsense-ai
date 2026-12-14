@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* Design tokens. Components use only these semantic names (bg-card,
+   text-secondary, bg-attention ...), never raw colours, so the dark and
+   light themes are just two sets of values below.
+
+   Colour rules (from the unslop guide, adapted to blue + yellow):
+   - one neutral graphite ramp for every surface, border and text
+   - blue is the single accent: the primary action, selection, live state
+   - yellow is reserved for attention: open alerts and the pain band only
+   - three text roles: primary, secondary, muted */
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  --color-page: var(--c-page);
+  --color-bar: var(--c-bar);
+  --color-card: var(--c-card);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+
+  --color-primary: var(--c-text);
+  --color-secondary: var(--c-text-2);
+  --color-muted: var(--c-text-3);
+
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-text: var(--c-accent-text);
+
+  --color-attention: var(--c-attention);
+  --color-on-attention: var(--c-on-attention);
+  --color-attention-text: var(--c-attention-text);
+  --color-attention-soft: var(--c-attention-soft);
+
+  --color-calm: var(--c-calm);
+  --color-watch: var(--c-watch);
+  --color-pain: var(--c-attention);
+  --color-offline: var(--c-offline);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root,
+.dark {
+  color-scheme: dark;
+  --c-page: #141415;
+  --c-bar: #0f0f10;
+  --c-card: #19191b;
+  --c-raised: #232325;
+  --c-line: rgb(237 237 237 / 0.08);
+  --c-line-strong: rgb(237 237 237 / 0.16);
+
+  --c-text: #ededed;
+  --c-text-2: #a1a1a6;
+  --c-text-3: #85858b;
+
+  --c-accent: #2563eb;
+  --c-accent-hover: #1d4ed8;
+  --c-on-accent: #ffffff;
+  --c-accent-text: #7aa7ff;
+
+  --c-attention: #f5c518;
+  --c-on-attention: #1a1400;
+  --c-attention-text: #f5c518;
+  --c-attention-soft: rgb(245 197 24 / 0.08);
+
+  --c-calm: #8b9bb8;
+  --c-watch: #5b9cff;
+  --c-offline: #85858b;
+}
+
+.light {
+  color-scheme: light;
+  --c-page: #f4f4f5;
+  --c-bar: #ffffff;
+  --c-card: #ffffff;
+  --c-raised: #f4f4f5;
+  --c-line: rgb(23 23 23 / 0.09);
+  --c-line-strong: rgb(23 23 23 / 0.18);
+
+  --c-text: #171717;
+  --c-text-2: #525252;
+  --c-text-3: #6b6b6b;
+
+  --c-accent: #1d4ed8;
+  --c-accent-hover: #1e40af;
+  --c-on-accent: #ffffff;
+  --c-accent-text: #1d4ed8;
+
+  --c-attention: #f5c518;
+  --c-on-attention: #1a1400;
+  --c-attention-text: #8a5a00;
+  --c-attention-soft: rgb(245 197 24 / 0.14);
+
+  --c-calm: #5b6b88;
+  --c-watch: #1d4ed8;
+  --c-offline: #6b6b6b;
+}
+
+html {
+  background: var(--c-page);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text);
+  background: var(--c-page);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 0;
+}
+
+/* Keyboard focus: always visible, always inside the palette. */
+:focus-visible {
+  outline: 2px solid var(--c-accent-text);
+  outline-offset: 2px;
+}
+
+/* One entrance only: a new alert rises 8px and fades in once. No loops. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.animate-enter {
+  animation: enter 360ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
