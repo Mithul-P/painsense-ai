@@ -1,0 +1,108 @@
+// Every tunable number of the bedside page lives here, so they can be reviewed and changed in one place.
+// Times are in milliseconds unless the name says otherwise. Signal values are 0-1.
+
+export const CONFIG = {
+  fusion: {
+    // score = 10 x (face x 0.45 + body x 0.25 + sound x 0.30), from docs/ARCHITECTURE.md
+    weights: { face: 0.45, body: 0.25, sound: 0.3 },
+    // How often the score is recomputed (the screen updates at this rate).
+    updateEveryMs: 250,
+    // The raw score is averaged over this window before it is shown, sent or used for alerts.
+    smoothingWindowMs: 5000,
+    // Each signal is the average of the last second of per-frame values.
+    signalWindowMs: 1000,
+    // A reason code is reported when its cue is at or above this strength.
+    reasonThreshold: 0.4,
+  },
+
+  alert: {
+    // Smoothed score at or above this...
+    scoreThreshold: 6,
+    // ...for this long fires the blink check and then the alert.
+    sustainMs: 10_000,
+    // After an alert, no new alert for this long (per patient, i.e. per phone).
+    cooldownMs: 5 * 60_000,
+  },
+
+  face: {
+    // The first ~20 s with a visible face are used to learn the patient's neutral face.
+    calibrationMs: 20_000,
+    // Minimum number of face frames needed for a usable baseline.
+    calibrationMinFrames: 60,
+    // A cue reaches 1.0 when the blendshape rises this much above the patient's neutral value.
+    fullScaleDelta: 0.5,
+    // Changes smaller than this are treated as noise.
+    deadZone: 0.05,
+    // How much each cue counts in the face signal (normalized to sum 1).
+    cueWeights: {
+      brow_lowering: 0.25,
+      eye_tightening: 0.25,
+      nose_wrinkle: 0.2,
+      lip_raise: 0.15,
+      mouth_open_tense: 0.15,
+    },
+  },
+
+  body: {
+    // Movement history used for restlessness and guarding.
+    windowMs: 3000,
+    // Torso history used to look for rocking.
+    rockingWindowMs: 6000,
+    // Upper-body movement speed (in shoulder widths per second) that counts as fully restless.
+    restlessFullSpeed: 1.0,
+    // Speeds below this are camera/landmark jitter.
+    restlessNoiseSpeed: 0.08,
+    // A wrist closer than this (in shoulder widths) to a torso point is "on" that area.
+    guardDistance: 0.45,
+    // ...and must not be moving faster than this (shoulder widths per second).
+    guardMaxSpeed: 0.35,
+    // Fraction of the window the wrist must stay on the same area to count fully.
+    guardFullFraction: 0.8,
+    // Rocking frequency band (Hz) and the side-to-side or forward amplitude (shoulder widths)
+    // that counts as full rocking.
+    rockingMinHz: 0.3,
+    rockingMaxHz: 1.5,
+    rockingFullAmplitude: 0.15,
+    rockingMinAmplitude: 0.03,
+    // Only every Nth video frame goes to the pose model, to save the phone's GPU.
+    poseEveryNFrames: 2,
+  },
+
+  sound: {
+    // YAMNet works on 16 kHz mono audio.
+    sampleRate: 16_000,
+    // Classify this much audio at a time (YAMNet frames are 0.96 s).
+    windowSamples: 16_000,
+    // Start a new window this often.
+    hopMs: 500,
+    // A class score at this level or above counts fully (YAMNet scores for real events are
+    // often well below 1, so the raw score is divided by this and capped at 1).
+    fullScore: 0.5,
+  },
+
+  blink: {
+    // Both eyeBlink blendshapes at or above this means the eyes are closed...
+    closedThreshold: 0.5,
+    // ...and both below this means they are open again (the gap avoids flicker).
+    openThreshold: 0.35,
+    // A deliberate blink keeps the eyes closed at least this long (a normal blink is ~0.1 s).
+    minClosedMs: 200,
+    // Eyes closed longer than this is not a blink (dozing off), so it is ignored.
+    maxClosedMs: 2000,
+    // Blinks needed for "yes" and the time allowed to make them.
+    blinksForYes: 2,
+    listenMs: 8000,
+  },
+
+  network: {
+    tickEveryMs: 1000,
+    reconnectMinMs: 1000,
+    reconnectMaxMs: 30_000,
+    // The prompt request gives up after this long and the browser voice is used instead.
+    promptTimeoutMs: 4000,
+    // A pain event that fails to send is retried this many times.
+    eventRetries: 5,
+  },
+} as const;
+
+export type Config = typeof CONFIG;
