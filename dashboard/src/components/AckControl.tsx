@@ -6,12 +6,13 @@ export const NURSE_KEY = 'painsense.nurseName'
 interface Props {
   onAck: (ackedBy: string) => Promise<unknown>
   patientName: string
+  caregiverName?: string
 }
 
 // Acknowledge button. The first time, it asks for the nurse's name and
 // remembers it on this device (localStorage), so after that one click is
 // enough. "Change" lets a new shift put in their own name.
-export function AckControl({ onAck, patientName }: Props) {
+export function AckControl({ onAck, patientName, caregiverName }: Props) {
   const [name, setName] = useLocalStorage<string>(NURSE_KEY, '')
   const [asking, setAsking] = useState(false)
   const [draft, setDraft] = useState(name)
@@ -31,6 +32,7 @@ export function AckControl({ onAck, patientName }: Props) {
   }
 
   const start = () => {
+    if (caregiverName) return void send(caregiverName)
     if (name.trim()) return void send(name.trim())
     setDraft('')
     setAsking(true)
@@ -80,7 +82,8 @@ export function AckControl({ onAck, patientName }: Props) {
       <button type="button" onClick={start} disabled={busy} className={`${button} w-full`} aria-label={`Acknowledge alert for ${patientName}`}>
         {busy ? 'Acknowledging…' : 'Acknowledge'}
       </button>
-      {name && !busy && (
+      {caregiverName && !busy && <p className="text-[13px] text-muted">As {caregiverName}</p>}
+      {!caregiverName && name && !busy && (
         <p className="text-[13px] text-muted">
           As {name} ·{' '}
           <button
