@@ -10,6 +10,8 @@ import asyncio
 import json
 import logging
 
+from anyio import CancelScope
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -36,14 +38,14 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
         await websocket.close(code=CLOSE_UNKNOWN_PATIENT, reason=f"Unknown patient: {patient_id}")
         return
 
-    if manager.add_bedside(patient_id, websocket):
-        await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=True, ts=utc_now()))
-    log.info("Bedside %s connected", patient_id)
-
     try:
+        if manager.add_bedside(patient_id, websocket):
+            await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=True, ts=utc_now()))
+        log.info("Bedside %s connected", patient_id)
         while True:
             try:
-                text = await asyncio.wait_for(websocket.receive_text(), timeout=30)
+                async with asyncio.timeout(30):
+                    text = await websocket.receive_text()
             except TimeoutError:
                 if not await ws_authorized(websocket, patient_id):
                     await websocket.close(code=4401)
@@ -68,9 +70,13 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
     except WebSocketDisconnect:
         pass
     finally:
-        if manager.remove_bedside(patient_id, websocket):
-            await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=False, ts=utc_now()))
-        log.info("Bedside %s disconnected", patient_id)
+        # TestClient and ASGI shutdown can cancel the connection task instead
+        # of delivering a disconnect message. Always remove the socket, and
+        # shield the bounded offline broadcast from that cancellation.
+        with CancelScope(shield=True):
+            if manager.remove_bedside(patient_id, websocket):
+                await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=False, ts=utc_now()))
+            log.info("Bedside %s disconnected", patient_id)
 
 
 @router.websocket("/ws/dashboard")
@@ -95,7 +101,8 @@ async def dashboard_ws(websocket: WebSocket):
         while True:
             # Dashboards send nothing in v1; reading just notices when they leave.
             try:
-                await asyncio.wait_for(websocket.receive_text(), timeout=15)
+                async with asyncio.timeout(15):
+                    await websocket.receive_text()
             except TimeoutError:
                 pass
             if not await ws_authorized(websocket):
