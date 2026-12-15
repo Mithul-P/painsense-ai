@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .auth import Accounts, origin_ok, principal, router as auth_router, ward_invite_code
+from .auth import Accounts, origin_ok, patient_may, principal, router as auth_router, ward_invite_code
 from .config import REPO_DIR, Settings, get_settings
 from .connections import ConnectionManager
 from .routes import api, ws
@@ -101,6 +101,8 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
                 user = await principal(request)
                 if not user:
                     return JSONResponse({"detail": "Sign in required"}, status_code=401)
+                if user["role"] == "patient" and not patient_may(request.method, path):
+                    return JSONResponse({"detail": "Only for nurses"}, status_code=403)
                 request.state.user = user
         response = await call_next(request)
         if path.startswith("/api/"):

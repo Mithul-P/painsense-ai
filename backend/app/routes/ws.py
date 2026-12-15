@@ -34,7 +34,7 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
     state = websocket.app.state
     manager = state.manager
     await websocket.accept()  # accept first, so the phone sees the close codes below
-    if not await ws_authorized(websocket):
+    if not await ws_authorized(websocket, patient_id):
         await websocket.close(code=CLOSE_SIGN_IN)
         return
     if await state.repo.get_patient(patient_id) is None:
@@ -54,7 +54,7 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
                 text = None
             if time.monotonic() - checked >= AUTH_CHECK_S:
                 checked = time.monotonic()
-                if not await ws_authorized(websocket):
+                if not await ws_authorized(websocket, patient_id):
                     await websocket.close(code=CLOSE_SIGN_IN)
                     break
             if text is None:

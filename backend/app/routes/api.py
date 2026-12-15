@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from ..auth import Login, email_key, own_patient_only
 from ..models import (
     AckRequest,
     Alert,
@@ -123,7 +124,45 @@ async def check_integration(request: Request, provider: Literal["gemini", "eleve
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
 async def list_patients(request: Request) -> list[Patient]:
-    return await _state(request).repo.list_patients()
+    patients = await _state(request).repo.list_patients()
+    user = getattr(request.state, "user", None)
+    if user and user["role"] == "patient":  # a patient's own phone knows about nobody else
+        return [p for p in patients if p.patient_id == user["patient_id"]]
+    return patients
+
+
+class PatientAccount(BaseModel):
+    email: str | None  # None: this patient has no sign-in
+
+
+async def _known_patient(patient_id: str, request: Request) -> Patient:
+    patient = await _state(request).repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")
+    return patient
+
+
+@router.get("/patients/{patient_id}/account", response_model=PatientAccount, summary="The patient's own sign-in, if there is one")
+async def patient_account(patient_id: str, request: Request) -> PatientAccount:
+    await _known_patient(patient_id, request)
+    return PatientAccount(email=await asyncio.to_thread(_state(request).accounts.patient_email, patient_id))
+
+
+@router.post("/patients/{patient_id}/account", response_model=PatientAccount, status_code=status.HTTP_201_CREATED, summary="Make a sign-in that opens only this patient's phone page")
+async def create_patient_account(patient_id: str, body: Login, request: Request) -> PatientAccount:
+    patient = await _known_patient(patient_id, request)
+    accounts = _state(request).accounts
+    if await asyncio.to_thread(accounts.patient_email, patient_id):
+        raise HTTPException(409, "This patient already has a sign-in")
+    user = await asyncio.to_thread(accounts.create, email_key(body.email), patient.name, body.password, patient_id)
+    return PatientAccount(email=user["email"])
+
+
+@router.delete("/patients/{patient_id}/account", response_model=PatientAccount, summary="Remove the patient's sign-in")
+async def remove_patient_account(patient_id: str, request: Request) -> PatientAccount:
+    await _known_patient(patient_id, request)
+    await asyncio.to_thread(_state(request).accounts.remove_patient, patient_id)
+    return PatientAccount(email=None)
 
 
 @router.post(
@@ -164,6 +203,7 @@ async def patient_handover(
     summary="Pain event from the bedside: creates an Alert and pushes it to dashboards",
 )
 async def create_event(event: PainEvent, request: Request) -> Alert:
+    own_patient_only(request, event.patient_id)
     s = _state(request)
     patient = await s.repo.get_patient(event.patient_id)
     if patient is None:
@@ -189,6 +229,8 @@ async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
 
 @router.post("/alerts/{alert_id}/confirmation", response_model=Alert, summary="The patient's answer to the question")
 async def confirm_alert(alert_id: str, body: ConfirmationRequest, request: Request) -> Alert:
+    if (user := getattr(request.state, "user", None)) and user["role"] == "patient":
+        own_patient_only(request, _found(await _state(request).repo.get_alert(alert_id), alert_id).patient_id)
     return _found(await _state(request).alerts.confirm(alert_id, body.confirmed), alert_id)
 
 
@@ -203,6 +245,7 @@ async def alert_outcome(alert_id: str, body: OutcomeRequest, request: Request) -
     responses={200: {"content": {"audio/mpeg": {}}}, 204: {"description": "No ElevenLabs voice available"}},
 )
 async def tts_prompt(patient_id: str, request: Request):
+    own_patient_only(request, patient_id)
     s = _state(request)
     patient = await s.repo.get_patient(patient_id)
     if patient is None:

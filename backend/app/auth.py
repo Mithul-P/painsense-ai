@@ -1,4 +1,5 @@
 """Invite-only shared-ward caregiver accounts and expiring server-side sessions.
+A nurse can also make one sign-in per patient, which opens only that patient's own phone page.
 Single-deployment demo, not a multi-tenant clinical identity provider.
 """
 import asyncio
@@ -38,6 +39,12 @@ class Register(Login):
     invite_code: str = Field(min_length=1, max_length=256)
 
 
+def public_user(row) -> dict:
+    """What a page may know about the signed-in account. `role` is "caregiver" or "patient"."""
+    patient_id = row["patient_id"]
+    return {"email": row["email"], "name": row["name"], "role": "patient" if patient_id else "caregiver", "patient_id": patient_id}
+
+
 def email_key(email: str) -> str:
     value = email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
@@ -62,21 +69,36 @@ class Accounts:
                 CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, name TEXT NOT NULL, salt BLOB NOT NULL, password BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, email TEXT NOT NULL, expires REAL NOT NULL);
             """)
+            # Older databases have no patient accounts yet.
+            if "patient_id" not in {row["name"] for row in db.execute("PRAGMA table_info(users)")}:
+                db.execute("ALTER TABLE users ADD COLUMN patient_id TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_patient ON users(patient_id) WHERE patient_id IS NOT NULL")
 
     def db(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         return db
 
-    def create(self, email: str, name: str, password: str):
+    def create(self, email: str, name: str, password: str, patient_id: str | None = None):
         salt = secrets.token_bytes(16)
         hashed = password_hash(password, salt)
         try:
             with self.db() as db:
-                db.execute("INSERT INTO users VALUES (?, ?, ?, ?)", (email, name, salt, hashed))
+                db.execute("INSERT INTO users(email, name, salt, password, patient_id) VALUES (?, ?, ?, ?, ?)", (email, name, salt, hashed, patient_id))
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Account already exists") from None
-        return {"email": email, "name": name}
+        return public_user({"email": email, "name": name, "patient_id": patient_id})
+
+    def patient_email(self, patient_id: str) -> str | None:
+        with self.db() as db:
+            row = db.execute("SELECT email FROM users WHERE patient_id=?", (patient_id,)).fetchone()
+        return row["email"] if row else None
+
+    def remove_patient(self, patient_id: str) -> None:
+        """Ends the patient's sign-in on every device."""
+        with self.db() as db:
+            db.execute("DELETE FROM sessions WHERE email IN (SELECT email FROM users WHERE patient_id=?)", (patient_id,))
+            db.execute("DELETE FROM users WHERE patient_id=?", (patient_id,))
 
     def verify(self, email: str, password: str):
         with self.db() as db:
@@ -84,7 +106,7 @@ class Accounts:
         calculated = password_hash(password, row["salt"] if row else b"\0" * 16)
         if row is None or not hmac.compare_digest(calculated, row["password"]):
             return None
-        return {"email": row["email"], "name": row["name"]}
+        return public_user(row)
 
     def issue(self, email: str):
         token = secrets.token_urlsafe(32)
@@ -98,12 +120,12 @@ class Accounts:
             return None
         now = time.time()
         with self.db() as db:
-            row = db.execute("SELECT u.email,u.name,s.expires FROM sessions s JOIN users u ON u.email=s.email WHERE s.token=? AND s.expires>?", (digest(token), now)).fetchone()
+            row = db.execute("SELECT u.email,u.name,u.patient_id,s.expires FROM sessions s JOIN users u ON u.email=s.email WHERE s.token=? AND s.expires>?", (digest(token), now)).fetchone()
             if row is None:
                 return None
             if row["expires"] < now + IDLE_S - RENEW_S:
                 db.execute("UPDATE sessions SET expires=? WHERE token=?", (now + IDLE_S, digest(token)))
-        return {"email": row["email"], "name": row["name"]}
+        return public_user(row)
 
     def revoke(self, token: str | None):
         if token:
@@ -136,10 +158,29 @@ async def principal(connection):
     return await asyncio.to_thread(connection.app.state.accounts.lookup, connection.cookies.get(COOKIE))
 
 
-async def ws_authorized(ws: WebSocket):
+async def ws_authorized(ws: WebSocket, patient_id: str | None = None):
+    """Nurses may open every connection, a patient only the one of their own bed (`patient_id`)."""
     if not ws.app.state.settings.auth_required:
         return True
-    return origin_ok(ws) and bool(await principal(ws))
+    if not origin_ok(ws):
+        return False
+    user = await principal(ws)
+    return bool(user) and (user["role"] == "caregiver" or (patient_id is not None and user["patient_id"] == patient_id))
+
+
+# All a patient's account may use. Everything else is for nurses, also what is added later.
+PATIENT_PATHS = re.compile(r"GET /api/(auth/me|patients|tts/prompt|audio/[^/]+-help\.mp3)|POST /api/(auth/logout|events|alerts/[^/]+/confirmation)")
+
+
+def patient_may(method: str, path: str) -> bool:
+    return PATIENT_PATHS.fullmatch(f"{method} {path}") is not None
+
+
+def own_patient_only(request: Request, patient_id: str) -> None:
+    """Stops a patient's account from touching another patient."""
+    user = getattr(request.state, "user", None)
+    if user and user["role"] == "patient" and user["patient_id"] != patient_id:
+        raise HTTPException(403, "This sign-in is for another patient")
 
 
 def throttle(request: Request):
@@ -195,7 +236,7 @@ async def login(body: Login, request: Request, response: Response):
 @router.get("/me")
 async def me(request: Request):
     if not request.app.state.settings.auth_required:
-        return {"email": "", "name": ""}  # sign-in is switched off: everyone may use the ward
+        return {"email": "", "name": "", "role": "caregiver", "patient_id": None}  # sign-in is switched off: everyone may use the ward
     user = await principal(request)
     if not user:
         raise HTTPException(401, "Sign in required")

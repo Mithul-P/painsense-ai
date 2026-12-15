@@ -104,5 +104,5 @@ def test_the_backend_makes_an_invite_code_when_none_is_set(tmp_path):
 
 def test_sign_in_can_be_switched_off(tmp_path):
     with TestClient(live_app(tmp_path, auth_required=False)) as c:
-        assert c.get("/api/auth/me").json() == {"email": "", "name": ""}
+        assert c.get("/api/auth/me").json() == {"email": "", "name": "", "role": "caregiver", "patient_id": None}
         assert len(c.get("/api/patients").json()) == 4

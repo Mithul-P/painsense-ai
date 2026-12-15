@@ -8,6 +8,7 @@ import { Field } from './Field'
 interface User {
   email: string
   name: string
+  role?: 'caregiver' | 'patient'
 }
 
 interface Props {
@@ -52,9 +53,28 @@ export function AuthGate({ onSample, children }: Props) {
       .catch(() => window.alert('Could not sign out. Check the connection and try again.'))
   }
 
+  if (user?.role === 'patient') return <PatientsPhone name={user.name} onSignOut={signOut} />
   if (user) return children(user.name, signOut)
   if (state === 'checking') return <main className="p-8 text-secondary">Opening the ward</main>
   return <SignIn offline={state === 'offline'} onUser={setUser} onSample={onSample} />
+}
+
+/** A patient's own sign-in is only for the phone page. The ward stays closed. */
+function PatientsPhone({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+  return (
+    <main className="grid min-h-screen place-items-center p-4">
+      <section className="flex w-full max-w-[460px] flex-col gap-5 rounded-3xl bg-card p-8 ring-1 ring-line">
+        <HeartPulse size={32} strokeWidth={1.75} className="text-accent-text" aria-hidden="true" />
+        <div>
+          <h1 className="text-2xl font-semibold">This sign-in is for {name}'s phone</h1>
+          <p className="mt-2 text-secondary">It opens the phone page at the bed. The ward page is for nurses only.</p>
+        </div>
+        <Button size="lg" onClick={onSignOut}>
+          Sign in as a nurse
+        </Button>
+      </section>
+    </main>
+  )
 }
 
 function SignIn({ offline, onUser, onSample }: { offline: boolean; onUser: (user: User) => void; onSample: () => void }) {

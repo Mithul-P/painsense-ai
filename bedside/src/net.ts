@@ -21,16 +21,26 @@ export async function fetchWithTimeout(url: string, init: RequestInit = {}, time
   }
 }
 
+export interface Session {
+  state: "in" | "out" | "offline";
+  name: string;
+  /** The patient's own sign-in: this phone may watch only that patient. */
+  isPatient: boolean;
+}
+
 /** Who is signed in on this phone. "in" with an empty name means the backend asks nobody to sign in. */
-export async function getSession(base: string): Promise<{ state: "in" | "out" | "offline"; name: string }> {
+export async function getSession(base: string): Promise<Session> {
   try {
     const res = await fetchWithTimeout(`${base}/api/auth/me`);
-    if (res.ok) return { state: "in", name: ((await res.json()) as { name: string }).name };
-    if (res.status === 401) return { state: "out", name: "" };
+    if (res.ok) {
+      const user = (await res.json()) as { name: string; role?: string };
+      return { state: "in", name: user.name, isPatient: user.role === "patient" };
+    }
+    if (res.status === 401) return { state: "out", name: "", isPatient: false };
   } catch {
     /* offline: fall through */
   }
-  return { state: "offline", name: "" };
+  return { state: "offline", name: "", isPatient: false };
 }
 
 /** Signs in. Returns what went wrong, or null when it worked. */

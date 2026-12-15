@@ -298,3 +298,16 @@ The pages always use their own address. WebSocket URLs are made from it by repla
 
 ## Mock data
 [`mock/`](mock/) has sample patients, ticks and alerts, so each part can be built and tested before the others exist.
+
+## The patient's own sign-in (optional)
+
+A nurse can give one patient's phone its own email and password. It opens only that patient's phone page.
+
+| Call | Who | What it does |
+|---|---|---|
+| `GET /api/patients/{patient_id}/account` | Nurse | `{"email": "..."}`, or `null` when there is none |
+| `POST /api/patients/{patient_id}/account` | Nurse | Makes it: `{"email", "password"}` (12 characters or more). One per patient |
+| `DELETE /api/patients/{patient_id}/account` | Nurse | Removes it and signs the phone out |
+
+`POST /api/auth/login` and `GET /api/auth/me` also return `role` (`"caregiver"` or `"patient"`) and `patient_id`.
+A patient's account may read its own patient, the question and the "help is coming" clip, send its own events and answers, and open its own `/ws/bedside/{patient_id}`. Everything else answers 403, or closes the WebSocket with 4401.
