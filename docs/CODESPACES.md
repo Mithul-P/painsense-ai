@@ -13,7 +13,7 @@ bash scripts/codespace-run.sh
 
 The setup requires Python 3.11 and a compatible Node version (the dev container selects Node 24). If the existing environment is missing them, use **Codespaces: Rebuild Container** in the VS Code command palette after saving any uncommitted work. The new dev container runs setup automatically.
 
-Open the **Ports** tab and use **Open in Browser** for 5173 (dashboard) and 5174 (bedside). For 8000, open the forwarded URL and append /docs or /api/health. Use the external HTTPS browser tab for camera and microphone permissions, not an embedded preview. Enable sound on the dashboard.
+Open the **Ports** tab and use **Open in Browser** for 5173 (dashboard) and 5174 (bedside). For 8000, open the forwarded URL and append /docs or /api/health. Use the external HTTPS browser tab for camera and microphone permissions, not an embedded preview. Turn on sound on the dashboard.
 
 The dashboard and bedside dev servers proxy /api and /ws to the local backend, avoiding browser cross-origin and mixed-content issues. The backend is not required to be public. If WebSockets or camera access fail, check port authentication and browser permissions, then try the local development procedure in the component READMEs.
 

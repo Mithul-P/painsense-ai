@@ -16,7 +16,7 @@ mic    ─→ YAMNet          ─→ sound 0–1 ─┘     │
                                               │                     ─→ /ws/dashboard → alert + voice
                                               │                                        "I'm on my way" → POST /api/alerts/{id}/ack
                                               │                                        "Real pain" / "False alarm" → POST /api/alerts/{id}/outcome
-                                              └─ at the same time: ask "Blink twice for yes", count blinks
+                                              └─ at the same time: ask the patient: two blinks = yes, eyes closed 2 s = no
                                                  ─→ POST /api/alerts/{id}/confirmation → the answer joins the alert
 ```
 
@@ -32,7 +32,7 @@ The message formats are defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md)
 | **MediaPipe Face Landmarker** (`@mediapipe/tasks-vision`) | 478 face points plus 52 *blendshapes*: named muscle movements scored 0–1, such as `browDownLeft`, `eyeSquintLeft`, `noseSneerLeft`, `eyeBlinkLeft` | The blendshapes map almost directly onto the facial movements doctors use to recognise pain (brow lowering, eye tightening, nose wrinkling, upper-lip raise). It runs in real time in a phone browser on the GPU, with no server. |
 | **MediaPipe Pose Landmarker** | 33 body points | Movement between frames gives *restlessness*. A hand staying on one body area gives *guarding*. Both are part of the PAINAD scale. |
 | **YAMNet** (TensorFlow.js) | Labels 1-second audio clips with 521 sound classes | It already knows "Groan", "Whimper", "Crying, sobbing", "Screaming", "Gasp" and "Wheeze", so no audio model has to be trained. It is about 15 MB, downloaded once and cached, and runs in the browser, so audio stays on the phone. |
-| **Web Audio API, getUserMedia** | Camera and mic access | Built into every phone browser. Camera access requires HTTPS, which Vercel provides. |
+| **Web Audio API, getUserMedia** | Camera and mic access | Built into every phone browser. Camera access requires HTTPS, which the host provides. |
 
 **Fusion engine:** a scoring scheme based on **PAINAD** (Pain Assessment in Advanced Dementia), the scale nurses already use. Version 1 is a weighted rule:
 
@@ -51,7 +51,7 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 
 **Alert rule:** the smoothed score must stay ≥ 6 for 10 seconds, or ≥ 8 for 5 seconds, so severe pain does not wait as long. A 5-minute cooldown per patient follows. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
 
-**Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then plays "Are you in pain? Blink twice for yes" in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
+**Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then asks "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no." in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
 
 **Never lose an alert:** the phone stores each alert, gives it an id and retries until the backend accepts it, also after a reload. The id makes retries safe: the same alert is never created twice. While an alert is stuck, the phone itself says "Please call a nurse".
 
@@ -75,7 +75,7 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 |---|---|
 | Gemini | Template sentence built from the reasons |
 | ElevenLabs | `audio_url: null`; the dashboard uses the browser's built-in voice |
-| Firebase | Data is kept in memory (lost on restart) |
+| Firebase | Data is kept on the same computer (SQLite) |
 
 ## Part 3: Dashboard (`dashboard/`)
 
@@ -91,14 +91,11 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 
 ## Part 4: Hosting
 
-| Part | Host | Why |
-|---|---|---|
-| bedside, dashboard | **Vercel** | Free HTTPS (the camera needs it) and deploys on every push |
-| backend | **Render** | Free Python hosting that supports WebSockets. The Blueprint file is `backend/render.yaml`; set that path when creating the Blueprint on Render. |
+One web service on **Render** serves the dashboard, the phone page and the API on one https address: the camera needs https, and the sign-in cookie needs one address. See [HOSTING.md](HOSTING.md).
 
 ## Part 5: Training ("Adaption")
 
-1. **Data:** short labelled clips, *pain* and *no pain*. Start with clips the team records itself; licensed datasets (for example UNBC-McMaster) come later.
+1. **Data:** numbers from adult volunteers who act (phone page with `?training=1`), and what nurses answered about real alerts (`backend/scripts/export_outcomes.py`). Licensed clips, for example UNBC-McMaster, come later.
 2. **Prepare:** run the same bedside extractors over each clip and save the face, body and sound features per second as a CSV.
 3. **Train:** a small classifier (logistic regression or a small gradient-boosted tree) on those features, which replaces the fixed fusion weights.
 4. **Test:** compare against nurses' PAINAD scores on clips the model has never seen.

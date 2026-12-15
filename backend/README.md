@@ -38,7 +38,7 @@ All tests run with no keys and no network: Gemini and ElevenLabs are replaced by
 
 ### Demo without a phone
 
-Two helper scripts, each in its own terminal while the server runs:
+Two helper scripts, each in its own terminal while the server runs. They do not sign in, so start the server with `$env:AUTH_REQUIRED = "false"`:
 
 ```powershell
 python scripts/watch_dashboard.py     # a text-only dashboard: prints every message it receives
@@ -65,14 +65,16 @@ Useful options: `simulate.py --patient bed-02 --loops 5 --interval 0.5 --confirm
 | `app/services/phrases.py` | **Every fixed phrase in English, Tamil and Hindi** in one place: the template words and the bedside question. Edit translations here. |
 | `app/services/voice.py` | ElevenLabs text-to-speech. Saves alert clips and the cached bedside question in `audio_cache/`. |
 | `app/storage/base.py` | The storage interface (`Repository`). Routes only use this. |
-| `app/storage/memory.py` | In-memory storage, seeded with the four patients from `shared/mock/patients.json`. |
+| `app/auth.py` | Nurse accounts, invite code and sessions. |
+| `app/storage/sqlite.py` | The default storage: `data/ward.sqlite3`. |
+| `app/storage/memory.py` | In-memory storage (`USE_MEMORY_STORAGE=true`), seeded with the four patients from `shared/mock/patients.json`. |
 | `app/storage/firestore.py` | Firestore storage (collections `patients` and `alerts`). Seeds the mock patients on first run if the database is empty. |
 | `scripts/simulate.py` | Fake bedside phones, for demos (see above). |
+| `scripts/export_outcomes.py` | Writes the nurses' *Real pain* and *False alarm* answers as training data, without names. |
 | `scripts/watch_dashboard.py` | Fake dashboard that prints messages, for demos and debugging. |
 | `tests/` | pytest suite: every endpoint, the WebSockets, the ack flow, fallbacks, the Gemini/ElevenLabs paths with fakes, the time budget, and checks against `shared/contract.schema.json`. |
 | `requirements.txt` / `requirements-dev.txt` | Exact library versions for the server / the server plus test tools. |
 | `.env.example` | Every setting, with empty keys. Copy to `.env` to fill in. |
-| `render.yaml` | Deployment recipe for Render. |
 | `pytest.ini` | Test settings: async tests on, a 30-second limit per test so a stuck WebSocket test can't hang forever. |
 | `audio_cache/` | Generated MP3s (gitignored, created automatically). |
 
@@ -165,15 +167,9 @@ Startup always logs which mode each service is in.
 
 Never commit `.env` or the service-account JSON. Both are in `.gitignore`.
 
-## Deploying on Render
+## Hosting
 
-1. Push the repo to GitHub.
-2. In Render: **New → Blueprint**, pick the repo, and set the Blueprint path to `backend/render.yaml`.
-3. Fill in the secret values Render asks for: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, and `CORS_ORIGINS` (your Vercel dashboard and bedside URLs, comma-separated).
-4. For Firestore: in the service's **Environment → Secret Files**, add `firebase.json` with the service-account JSON, and set `FIREBASE_CREDENTIALS=/etc/secrets/firebase.json`.
-5. After the deploy, open `https://<your-service>.onrender.com/api/health`.
-
-Render's free tier sleeps after about 15 idle minutes, and the first request after that takes ~30-60 s. Open `/api/health` a minute before a demo. Its disk is also temporary, so `audio_cache/` is rebuilt after each restart (that's fine; it is only a cache).
+See [`docs/HOSTING.md`](../docs/HOSTING.md). One container serves the API and both pages, with `SERVE_PAGES=true`.
 
 ## Endpoints
 
@@ -190,10 +186,8 @@ Render's free tier sleeps after about 15 idle minutes, and the first request aft
 | `WS /ws/bedside/{patient_id}` | in: ticks |
 | `WS /ws/dashboard` | out: snapshot (with `bedsides`), tick, alert, alert_ack, patient, bedside_status |
 
-## Operational diagnostics
+## Good to know
 
-`GET /api/status` reports registered patient count, connected bedside patient count, dashboard connections, open alerts, storage mode and whether Gemini/ElevenLabs keys are configured. A configured key is not a verified external connection. This demo is not clinically validated. Keep forwarded ports private and use synthetic patient data only.
+`GET /api/status` shows counts, the storage and which keys are set. A key that is set is not proven to work: press **Test** on the dashboard.
 
-Concurrent acknowledgements are serialized within a single backend process so a second caregiver cannot overwrite the first acknowledgement. Multi-worker production deployments would need a database transaction. Audio-cache write failures return the text-only/browser-voice fallback instead of blocking an alert.
-
-Run the regression checks with `pytest tests/test_reliability.py -q` from the backend directory.
+Two nurses who answer the same alert at once are handled one after the other, and the first one counts. This works inside one server process; several workers would need a database transaction.

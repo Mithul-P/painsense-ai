@@ -50,9 +50,11 @@ npm run dev:https
 3. The phone warns that the certificate is not trusted (it was made on your laptop). Choose **Advanced → Proceed**.
 4. Tap **Start monitoring** and allow camera and microphone.
 
-**How the phone reaches the backend:** an https page may not call an http address (browsers block this as "mixed content"). So when the page is on https and `VITE_BACKEND_URL` is http, the page talks to its own address instead, and the Vite dev server forwards `/api/...` and `/ws/...` to `VITE_BACKEND_URL`. You don't need to change anything; just keep the backend running on the laptop.
+**How the phone reaches the backend:** the page always talks to its own address, and the dev server forwards `/api` and `/ws` to the backend. An https page may not call an http address, and the sign-in cookie needs one address.
 
-**Deployed (Vercel):** set `VITE_BACKEND_URL` to the backend's **https** address (e.g. the Render URL). The Vercel site has no forwarding proxy.
+**Hosted:** the backend serves this page at `/bedside/` (`docs/HOSTING.md`).
+
+**Sign-in:** a nurse signs in before choosing the bed. Watching never stops because of it: a phone that is signed out keeps watching, keeps its alerts and asks for a sign-in.
 
 ## Commands
 
@@ -211,7 +213,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `scripts/mock-backend.mjs` | Fake backend for working without the real one |
 | `tests/*.test.ts` | Unit tests (see below) |
 | `vite.config.ts` | Port 5174, the https mode, and the `/api` + `/ws` proxy |
-| `.env.example` | `VITE_BACKEND_URL` |
+| `.env.example` | `VITE_BACKEND_URL`: where the dev server finds the backend |
 
 ## Why these tools
 
@@ -229,7 +231,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 68 tests:
+`npm test` runs 71 tests:
 
 - **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
 - **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a dip restarts the count; the 5 min cooldown; can fire again after.

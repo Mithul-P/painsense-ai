@@ -6,46 +6,50 @@ The demo page is built to show exactly that.
 
 ## Before the judges arrive (5 minutes)
 
-1. Open the project in VS Code and press **Ctrl+Shift+B** ("Run PainSense"). It starts the backend (8000), dashboard (5173) and bedside page (5174).
-2. Open **http://localhost:5173/#/demo** in a full-screen browser window, and check that the header says **Live**.
-3. Click **Enable sound** in the header, so voice alerts play.
-4. If you have keys, check that **Gemini** and **ElevenLabs** show **on** at the top of the demo page. If they say "no key: using fallback", the demo still works, using template sentences and the browser's own voice. See *Turning on Gemini and ElevenLabs* below.
-5. Optional, for the "real camera" moment: open **http://localhost:5174/?patient=bed-04&debug=1** in a second window and click **Start monitoring**. bed-04 is the ICU patient, so it doesn't clash with the demo patients.
+1. Start the backend (8000), the dashboard (5173) and the phone page (5174). The commands are in the [README](../README.md).
+2. Open **http://localhost:5173**, sign in, and go to **Demo** in the header. The header must say the ward is connected.
+3. Click **Turn on sound** in the header, so voice alerts play.
+4. If you have keys, check that **Gemini** and **ElevenLabs** show **on** at the top of the demo page. Without keys the demo still works, with our own sentences and the browser's voice. See *Turning on Gemini and ElevenLabs* below.
+5. For the "real camera" moment: open **http://localhost:5174/?patient=bed-04&debug=1** in a second window, sign in and click **Start watching**. bed-04 is the ICU patient, so it doesn't clash with the demo patients. **Send a test alert** starts the question without a real grimace.
 
-If the backend won't start, the demo page plays on built-in demo data instead and says so. You can present either way.
+If the backend won't start, press **Look around with sample patients** on the sign-in page. The demo page then plays inside the browser, and a bar at the top says so.
 
 ## The 3-minute script
 
 | Time | On screen | What to say | Judging area |
 |---|---|---|---|
-| 0:00 | Ward view | "Stroke, dementia, non-verbal autistic children, ICU patients: they feel pain but can't tell us. Today, nurses only find out on the next round. PainSense watches for them." | Problem understanding |
-| 0:20 | Demo → **1. Pain, noticed and confirmed** → Play | Read the caption as it changes: face cues, then the groan and restlessness, three signals fused into one score. Point at the face bars and the timeline. | Use of AI & tech |
-| 0:50 | Score holds above 6; phone asks in **Tamil** | "We don't alert on one bad second. The score has to hold for 10 seconds. Then the phone asks the patient, in her own language, to blink twice. Many stroke and ICU patients can't speak, but they can blink." | Innovation |
-| 1:05 | Alert appears on the right, yellow, and is read out | "The nurse gets the alert with the **reason**, in English and Tamil, spoken by ElevenLabs, in about a second and a half. We never make the nurse wait for an AI: the alert goes out at once with our own checked sentence, and a few seconds later Gemini rewrites the reason in better words. Watch it change; it says *Reason written by Gemini*." | Impact · Use of AI |
-| 1:20 | Click **Acknowledge** | "The moment the nurse acknowledges, the phone tells Lakshmi in Tamil, in ElevenLabs' voice: *help is coming, Nurse Priya is on the way*. The patient who couldn't speak knows she was heard. Then the score falls back to calm. That fall is how we measure whether care worked, our relief rate." | Impact · Innovation |
-| 1:35 | **Shift handover** card appears | "At the end of the shift, Gemini reads the night's alerts and writes the handover note, in English and Tamil: what happened, how fast staff came, what's still open." | Use of AI & tech |
-| 1:40 | **2. A grimace is not an alarm** → Play | "Systems that cry wolf get switched off. Ramesh winces once: the raw score jumps over 6, but there's no alarm. Reliability matters as much as sensitivity." | Technical feasibility · Impact |
-| 2:15 | **3. Face turned away** → Play | "Real patients don't face the camera. Arjun turns to the wall, rocking and crying. Body and sound still raise the alert, and it honestly says there was no blink response." | Technical feasibility |
-| 2:45 | Wrap up | "Any old phone, no extra hardware, video never leaves the phone, and every alert comes with a reason a nurse can check. Every nurse acknowledgement becomes training data, so the model keeps adapting." | All five |
+| 0:00 | Ward | "Stroke, dementia, non-verbal autistic children, ICU patients: they feel pain but can't tell us. Today, nurses find out on the next round. PainSense watches for them." | Problem understanding |
+| 0:20 | Demo → **1. Pain, noticed and confirmed** → Play | Let the caption speak: first the face, then the groan and the restlessness, joined into one score. Point at the bars and the timeline. | Use of AI & tech |
+| 0:45 | The score holds above 6, and a **red alert** appears on the right and is read out | "We don't alert on one bad second: the score has to hold for 10 seconds, or 5 if the pain looks severe. Then the nurse is called **at once**, with the bed and the **reason**, in English and Tamil. We never make a nurse wait for an AI: our own sentence goes first, and Gemini improves the words a few seconds later." | Impact · Use of AI |
+| 0:50 | The phone asks in **Tamil**; two blinks; the alert changes to *Patient confirmed by blinking* | "At the same time the phone asks the patient, in her own language: blink twice for yes, close your eyes for two seconds for no. Many patients who can't speak can still blink. The answer lands on the same alert. Even a *no* never cancels it." | Innovation |
+| 1:10 | Click **I'm on my way** | "Now the phone tells Lakshmi, in Tamil: *help is coming, Nurse Priya is on the way*. The patient who couldn't speak knows she was heard." | Impact · Innovation |
+| 1:25 | Click **Real pain** | "After the visit the nurse says whether it was real pain. That is how we know how far the alerts can be trusted, and it becomes training data." | Impact · Use of AI |
+| 1:35 | **Note for the next shift** | "At the end of the shift Gemini writes the handover note from the night's alerts. The patient's name is never sent to it." | Use of AI & tech |
+| 1:45 | **2. A grimace is not an alarm** → Play | "Systems that cry wolf get switched off. Ramesh winces once: the score jumps over 6, but there is no alarm." | Technical feasibility · Impact |
+| 2:15 | **3. Face turned away** → Play | "Real patients don't face the camera. Arjun turns to the wall, rocking and crying. Movement and sound still call the nurse, and the alert says honestly that he did not answer." | Technical feasibility |
+| 2:45 | Wrap up | "Any old phone, no extra hardware, video never leaves the phone, and every alert comes with a reason a nurse can check." | All five |
 
 **Tip:** while the score is rising, don't talk over the caption: let the judges read it. Each caption is labelled with the judging area it answers.
 
-## Numbers you can quote (measured on the demo)
+## Numbers you can quote
 
-- **First pain cue → alert sent:** about 20 s. That's 10 s of sustained pain by design, plus the blink check.
-- **Alert sent → on the caregiver's screen, with its ElevenLabs voice clip:** about 1.4–2 s (without keys, about 0.1–0.4 s). The voice clip is the slow part; it gets at most 2.8 s, after which the alert goes out without audio and the browser's own voice reads it.
-- **Gemini's better wording arrives:** about 1–5 s after the alert, in the background. If Gemini is busy (it sometimes answers "503 high demand"), the backend retries once; if that fails too, the template sentence simply stays.
-- **False alarms from a single grimace:** none. The smoothed score must hold at or above 6 for 10 s.
+- **Rule:** the score, averaged over 3 seconds, stays at 6 or more for 10 seconds, or at 8 or more for 5 seconds.
+- **Rule met → alert on the nurse's screen:** well under a second without voice. With ElevenLabs the voice clip gets at most 2.5 seconds; after that the alert goes out and the browser reads it.
+- **The question never delays the alert.** The patient has 8 seconds to answer after the question.
+- **False alarms from a single grimace:** none in the demo, by the rule above.
 
-About "< 10 sec pain to caregiver alert" on the slides: the honest version is **under 10 seconds from confirmed pain to the caregiver**. The blink check takes up to 8 s and the server adds less than half a second. The 10 s hold before that is a deliberate choice against false alarms. Say so if asked: judges respect a trade-off you can explain.
+About "less than 10 seconds from pain to the caregiver" on the slides: the honest version is **under 3 seconds from the moment the rule is met**. The 5 or 10 seconds before that are a choice against false alarms. Say so if asked: judges respect a trade-off you can explain.
+
+These numbers come from scripted demos. We have not tested on real patients. Say that too.
 
 ## Likely questions
 
-- **"Is this real or a mock-up?"** The scores, alert rule, backend, database, explanation, voice and dashboard are the working product. Only the camera input is scripted, so the demo is repeatable. The bedside page runs the same rules on a real camera; show it at :5174 if asked.
-- **"How do you know it's pain and not something else?"** Three independent signals must agree for 10 s, the patient can confirm by blinking, and every alert lists the observed cues, so the nurse can check them.
-- **"Privacy?"** Video and audio are processed on the phone. Only numbers and short reason codes leave it.
-- **"What do Gemini and ElevenLabs actually do?"** Gemini rewrites every alert's reason and writes the shift-handover note, translated into the patient's language. It runs in the background so an AI outage can never delay or block an alert, and any translation that comes back in the wrong script is replaced by our own reviewed one. ElevenLabs gives the system a voice in Tamil, Hindi and English: it asks the patient the blink question, reads the alert to the nurse, and tells the patient help is coming.
-- **"How will it get better?"** Nurse acknowledgements and outcomes become labelled training data for the adaptive model (Adaption, Part 5 of `ARCHITECTURE.md`).
+- **"Is this real or a mock-up?"** The scoring, the alert rule, the backend, the voice and the dashboard are the working product. On the demo page only the camera is scripted, so it goes the same way every time. The phone page runs the same rules on a real camera; show it at :5174.
+- **"How do you know it's pain and not something else?"** We don't claim to. We see signs that last, we ask the patient, and we show the nurse which signs, so the nurse decides. One signal alone can call the nurse only when it is strong.
+- **"What if the patient blinks by accident, or screws up the eyes in pain?"** A normal blink is too short to count. Eyes squeezed shut with the brows pulled down are not taken as a "no". If both answers are seen, "yes" wins.
+- **"Privacy?"** Video and sound are processed on the phone. Only numbers, short reason codes and alerts leave it. Gemini and ElevenLabs never get the patient's name. Nurses sign in.
+- **"What do Gemini and ElevenLabs actually do?"** Gemini rewrites each alert's reason and writes the shift note, in the patient's language too. It runs in the background, so an outage cannot delay an alert, and a translation in the wrong script is replaced by our own. ElevenLabs gives the system a voice in Tamil, Hindi and English: it asks the patient, reads the alert to the nurse, and tells the patient that help is coming.
+- **"And Adaption?"** For training after the demo. What nurses answered (real pain or false alarm) can be exported without names as training data. It never decides a live alert.
 
 ## Turning on Gemini and ElevenLabs
 
@@ -56,4 +60,4 @@ GEMINI_API_KEY=...
 ELEVENLABS_API_KEY=...
 ```
 
-Then restart the backend task. The demo page's service badges turn to **on**.
+Restart the backend, then press **Test** for each one under **AI services** at the bottom of the ward page.

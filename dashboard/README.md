@@ -2,7 +2,7 @@
 
 The caregiver's screen. It shows every bed on the ward with a live pain score, and when the bedside phone raises a pain alert it shows it, says it out loud, lets a nurse say "I'm on my way", and then asks what they found. It is built for a nurse who must notice an alert within 10 seconds, often at night, often without looking at the screen.
 
-It talks to the backend only through the messages in [`shared/CONTRACT.md`](../shared/CONTRACT.md). It can also run entirely on its own with simulated patients (mock mode), so it can be demoed without the backend or a bedside phone.
+It talks to the backend only through the messages in [`shared/CONTRACT.md`](../shared/CONTRACT.md). It can also run on its own with simulated patients, without the backend or a phone.
 
 ## Run it
 
@@ -21,16 +21,15 @@ npm install
 $env:VITE_USE_MOCK = 'true'; npm run dev
 ```
 
-Open http://localhost:5173. You get the four sample patients from `shared/mock/`. About 12 s after loading, a patient starts rising, holds above 6 for 10 s, and raises an alert, and then another patient does the same every 45 s. Click **Enable sound** once, because browsers block audio until you interact with the page, and you will hear each alert.
+Open http://localhost:5173. You get the four sample patients from `shared/mock/`. About 12 s after loading, a patient starts rising, holds above 6 for 10 s, and raises an alert, and then another patient does the same every 45 s. Click **Turn on sound** once, because browsers block audio until you interact with the page, and you will hear each alert.
 
-**Against the backend:**
+**With the backend** (on port 8000):
 
 ```powershell
-Copy-Item .env.example .env.local   # then edit VITE_BACKEND_URL if the backend is not on localhost:8000
 npm run dev
 ```
 
-If the backend can't be reached, the dashboard does not sit on an empty screen. After two failed connection attempts it switches to mock mode and shows a banner saying so, with a **Try the backend again** button.
+Nurses sign in first (`docs/LIVE_WARD.md`). If the backend can't be reached, the page says so and keeps trying. It never shows sample patients by itself: someone has to press **Look around with sample patients**.
 
 **Other commands:**
 
@@ -38,24 +37,24 @@ If the backend can't be reached, the dashboard does not sit on an empty screen. 
 |---|---|
 | `npm run dev` | Development server on port 5173 with instant reload |
 | `npm test` | Runs every test once (Vitest) |
-| `npm run build` | Type-checks everything, then builds static files into `dist/` (for Vercel) |
+| `npm run build` | Type-checks everything, then builds static files into `dist/`, which the backend serves when hosted (`docs/HOSTING.md`) |
 | `npm run preview` | Serves the built `dist/` locally, to check the production build |
 
 ### Configuration (`.env.example`)
 
 | Variable | Meaning |
 |---|---|
-| `VITE_BACKEND_URL` | Where FastAPI runs, e.g. `http://localhost:8000`. The WebSocket URL is made from it (`http` becomes `ws`, `https` becomes `wss`). |
-| `VITE_USE_MOCK` | `true` means never contact the backend and use simulated data. Anything else means connect to the backend and fall back to mock mode if it isn't there. |
+| `VITE_BACKEND_URL` | Only for the dev server: where it forwards `/api` and `/ws`. Default `http://127.0.0.1:8000`. Set it in the terminal, not in a file. The page itself always uses its own address, because the sign-in cookie needs that. |
+| `VITE_USE_MOCK` | `true` means never contact the backend and use simulated data. |
 
-Vite reads only variables that start with `VITE_`, and bakes them into the page at build time. Set them in Vercel's project settings for the deployed version.
+Vite bakes variables that start with `VITE_` into the page at build time.
 
 ## What you see
 
 - **Summary:** one sentence that answers "is anyone waiting?", how the other beds are, the average response time, how many alerts were real pain, and who is on duty. The nurse's name is set here once per shift, so nobody types while a patient waits.
-- **Needs help (left, or first on a phone):** every open alert, longest wait first. Each starts with the bed, because that is where to go, then the name, the time waited, the explanation in English and in the patient's language, and the patient's answer (*Asking the patient now*, *Patient confirmed by blinking*, *No response*). One large button, **I'm on my way**, tells every screen that someone is going. Below it is the evidence: how strongly face, body and sound showed pain, and the signs seen.
+- **Needs help (left, or first on a phone):** every open alert, longest wait first. Each starts with the bed, because that is where to go, then the name, the time waited, the explanation in English and in the patient's language, and the patient's answer (*Asking the patient now*, *Patient confirmed by blinking*, *Patient answered no. Please still check*, *No response*). One large button, **I'm on my way**, tells every screen that someone is going. Below it is the evidence: how strongly face, body and sound showed pain, and the signs seen.
 - **What did you find?** After a visit: **Real pain** or **False alarm**, one press.
-- **All beds:** one card per bed, in a fixed order: name, bed, condition, score on a calm/watch/pain scale, the last 10 minutes as a small line, the signs seen now, and whether the bedside phone is online. A card with an open alert gets a solid red top and frame.
+- **All beds:** search, **Alerts only** and **Add patient**, then one card per bed, in a fixed order: name, bed, condition, score on a calm/watch/pain scale, the last 10 minutes as a small line, the signs seen now, and whether the bedside phone is online. A card with an open alert gets a solid red top and frame.
 - **Patient page** (click a card, `#/patient/bed-01`): the current reading, the last 10 minutes as a chart with the alert level and alerts marked, and past alerts with the answer, the nurse, the response time and what was found. If another patient needs help, a red bar at the top says so.
 - **Header:** the connection (*Live*, *Connecting*, *Reconnecting in 4 s* or *Demo*), **Turn on sound** while the browser still needs a click, the voice toggle and the light/dark toggle. The browser tab title changes to `(2) Pain alert · PainSense ward`.
 
@@ -69,7 +68,7 @@ Vite reads only variables that start with `VITE_`, and bakes them into the page 
 
 ### Acknowledging
 
-The first time, **Acknowledge** asks for the nurse's name and remembers it on this device (`localStorage`). After that, one click acknowledges, with "As Nurse Priya · Change" underneath so the next shift can switch names. The dashboard calls `POST /api/alerts/{id}/ack` and updates the screen from the response at once, so it does not wait for the backend's `alert_ack` broadcast. Applying the same ack twice is harmless, so the broadcast that follows changes nothing. If the call fails, the error is shown and the button can be pressed again.
+**I'm on my way** uses the signed-in nurse's name. Without sign-in, it asks for a name the first time and remembers it on this device (`localStorage`). After that, one click acknowledges, with "As Nurse Priya · Change" underneath so the next shift can switch names. The dashboard calls `POST /api/alerts/{id}/ack` and updates the screen from the response at once, so it does not wait for the backend's `alert_ack` broadcast. Applying the same ack twice is harmless, so the broadcast that follows changes nothing. If the call fails, the error is shown and the button can be pressed again.
 
 ## How it's built
 
@@ -114,9 +113,11 @@ Every message from the backend goes through one pure function, `wardReducer`. Gi
 | `src/api/backend.ts` | The `Backend` interface that both the real and the mock backend implement. |
 | `src/api/socket.ts` | WebSocket client: reconnects forever with backoff of 1, 2, 4, 8, then 15 s maximum, ±20% jitter so many screens don't reconnect at once, and resets after a successful connection. It ignores malformed frames. |
 | `src/api/rest.ts` | `fetch` wrappers for patients, alerts, ack, outcome and health. Shows FastAPI's `{ detail }` message on errors. |
-| `src/api/live.ts` | The real backend: the socket plus REST. It reports "unreachable" after two failed first attempts, which triggers mock mode. |
+| `src/api/live.ts` | The real backend: the socket plus REST. |
+| `src/api/request.ts`, `src/components/AuthGate.tsx` | Sign-in, and the calls only the real backend has. |
+| `src/components/PatientRegistration.tsx`, `IntegrationPanel.tsx` | Add a patient. Test the AI keys. |
 | `src/mock/mockBackend.ts` | The simulated ward. It starts from `shared/mock/`, with sample times shifted to "now", backfills 3 minutes of readings so the chart isn't empty, then ticks every second. It raises an alert about every 45 s, taking patients in turn and following the real 10-second rule, adds the patient's answer 9 s later like the real bedside, and writes explanations in English plus Tamil or Hindi. Bed 4's phone drops offline for 8 s now and then. Acks and outcomes work and are broadcast. |
-| `src/hooks/useWard.ts` | Chooses mock or live, connects, loads past alerts, and runs the reducer. Exposes `ack()` and `recordOutcome()`. |
+| `src/hooks/useWard.ts` | Connects to the real backend or the sample patients, loads past alerts, and runs the reducer. Exposes `ack()` and `recordOutcome()`. |
 | `src/hooks/useAnnouncer.ts` | Chime, voice clip or browser voice, reminders, the autoplay unlock, and mute. |
 | `src/hooks/useNow.ts`, `useLocalStorage.ts`, `useHashRoute.ts` | A ticking clock for "time since" labels, settings that survive reloads (nurse name, theme, voice), and the two-screen hash route. |
 | `src/lib/reasons.ts` | Every reason code mapped to short English ("Brows pulled down") plus its source (face, body or sound). Unknown future codes are still shown, as words. |
