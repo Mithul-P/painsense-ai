@@ -12,7 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializ
 
 Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
-Confirmation = Literal["yes", "no", "no_response"]
+Confirmation = Literal["yes", "no", "no_response", "pending"]
 AlertStatus = Literal["open", "acked"]
 ReasonCode = Literal[
     "brow_lowering",
