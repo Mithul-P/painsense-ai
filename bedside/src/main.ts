@@ -33,7 +33,7 @@ import {
   type Signals,
 } from "./types";
 import { attachTrainingCapture } from "./trainingCapture";
-import { mean, TimeWindow } from "./util";
+import { atMost, mean, TimeWindow } from "./util";
 import { blendshapeMap, loadVision, type FaceLandmarkerResult, type PoseLandmarkerResult, type Vision } from "./vision";
 import { keepScreenAwake } from "./wakeLock";
 
@@ -337,6 +337,10 @@ async function start(): Promise<void> {
     vision = await loadVision();
   } catch (err) {
     stream.getTracks().forEach((t) => t.stop());
+    // Start again from nothing: a second microphone on top of this one would spoil the sound.
+    sound.stop();
+    audioCtx = null;
+    soundUnavailable = false;
     fail(`The AI could not be loaded (${(err as Error).message}). Check the internet connection and try again.`);
     return;
   }
@@ -430,11 +434,11 @@ function frameLoop(overlay: Overlay | null): void {
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
     const lm = lastPose.landmarks?.[0];
-    if (lm) lastPoseAt = now;
     // MediaPipe gives x and y each as 0-1 of the picture. Put both on one scale, or movement up and
     // down would count differently from movement sideways.
     const aspect = video.videoWidth / video.videoHeight || 1;
-    if (lm) body.feed(lm.map((p) => ({ ...p, x: p.x * aspect })), now);
+    // Without both shoulders in the picture nothing about the body can be measured.
+    if (lm && body.feed(lm.map((p) => ({ ...p, x: p.x * aspect })), now)) lastPoseAt = now;
   }
   overlay?.render(video, lastFace, lastPose);
 }
@@ -495,6 +499,30 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
   lastAlert = alert;
   outbox.alert(buildPainEvent(id, patientId, new Date(), ep.peakScore, ep.peakSignals, sortReasons([...ep.reasons]), duration, "pending"));
 
+  let answer: Answer = "no_response";
+  try {
+    answer = await askPatient();
+  } catch (err) {
+    console.error("Asking the patient failed", err); // the nurse was already called
+  } finally {
+    // Whatever happened above, go back to watching (or to calibrating, if a test alert interrupted
+    // it). A phone that stays in "asking" would never call a nurse again.
+    listeningForBlinks = false;
+    alertRule.forget();
+    phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
+  }
+  alert.answer = answer;
+  outbox.answer(id, answer);
+  ui.askText.textContent = REPLY_TEXT[language][answer];
+  ui.ask.classList.add("done");
+
+  if (helpWaiting) void showHelpComing(helpWaiting);
+  else hideAskSoon();
+  renderStatus();
+}
+
+/** Asks "Are you in pain?" on the screen and out loud, and waits for the blinks. */
+async function askPatient(): Promise<Answer> {
   ui.ask.lang = language;
   ui.ask.classList.remove("done");
   ui.askTime.classList.remove("on");
@@ -504,7 +532,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
   renderBlinks();
   renderStatus();
 
-  await playPrompt(audioCtx, BACKEND, patientId, language);
+  await atMost(playPrompt(audioCtx, BACKEND, patientId, language), CONFIG.network.promptMaxMs);
 
   // Wait up to 8 s for the answer, and stop as soon as it is clear.
   listeningForBlinks = true;
@@ -520,19 +548,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
       }
     }, 100);
   });
-  listeningForBlinks = false;
-
-  const answer = decideConfirmation(blinks, listenStart);
-  alert.answer = answer;
-  outbox.answer(id, answer);
-  ui.askText.textContent = REPLY_TEXT[language][answer];
-  ui.ask.classList.add("done");
-
-  // Back to watching (or to calibrating, if a test alert interrupted calibration).
-  phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
-  if (helpWaiting) void showHelpComing(helpWaiting);
-  else hideAskSoon();
-  renderStatus();
+  return decideConfirmation(blinks, listenStart);
 }
 
 /** Puts reason codes in the contract's fixed order. */
@@ -544,14 +560,19 @@ const BANDS = { calm: "Calm", watch: "Watch", pain: "Pain" } as const;
 const bandFor = (score: number): keyof typeof BANDS =>
   score >= CONFIG.alert.scoreThreshold ? "pain" : score >= 4 ? "watch" : "calm";
 
+/** True when the phone gets nothing from the camera and nothing from the microphone. */
+const nothingSensed = () => !available.face && !available.body && !available.sound;
+
 const faceInView = () => Boolean(lastFace?.faceLandmarks?.length);
 
 function render(now: number): void {
   const s = current.score;
   const band = bandFor(s);
-  ui.score.textContent = s.toFixed(1);
+  // With nothing to see or hear, "0.0 Calm" would be a false promise.
+  const blind = nothingSensed() && phase !== "loading";
+  ui.score.textContent = blind ? "–" : s.toFixed(1);
   ui.scoreBox.dataset.band = band;
-  ui.scoreBand.textContent = BANDS[band];
+  ui.scoreBand.textContent = blind ? "Not known" : BANDS[band];
   ui.scoreMark.style.left = `${s * 10}%`;
   for (const k of ["face", "body", "sound"] as const) {
     const pct = `${Math.round(current.signals[k] * 100)}%`;
@@ -612,11 +633,15 @@ function describe(now: number): { title: string; note: string; progress?: number
             : `${who} did not answer the question.`,
     };
   }
+  if (nothingSensed()) {
+    return { title: `Cannot see or hear ${who}`, note: "Check the camera, the light and the microphone." };
+  }
   const seesFace = faceInView() && baseline.calibrated;
+  const uses = !available.body ? "sound" : available.sound ? "movement and sound" : "movement";
   return {
     title: `Watching ${who}`,
     note: !seesFace
-      ? "The face is not in view, so it uses movement and sound."
+      ? `The face is not in view, so it uses ${uses}.`
       : bandFor(current.score) === "calm"
         ? "No signs of pain."
         : "Some signs of discomfort.",

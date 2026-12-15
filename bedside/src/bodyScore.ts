@@ -54,11 +54,12 @@ export class BodyAnalyzer {
     this.torsoHistory = new TimeWindow(cfg.rockingWindowMs);
   }
 
-  /** Feed one pose (33 landmarks, x and y on the same scale) seen at time `t` (ms). */
-  feed(pts: Point[], t: number): void {
+  /** Feed one pose (33 landmarks, x and y on the same scale) seen at time `t` (ms). False when the
+   *  shoulders are not in the picture, so that nothing can be measured. */
+  feed(pts: Point[], t: number): boolean {
     const ls = pts[POSE.leftShoulder];
     const rs = pts[POSE.rightShoulder];
-    if (!visible(ls) || !visible(rs)) return;
+    if (!visible(ls) || !visible(rs)) return false;
     const shoulderWidth = Math.max(dist(ls, rs), 0.02);
     const shoulders = mid(ls, rs);
     const hips = visible(pts[POSE.leftHip]) && visible(pts[POSE.rightHip]) ? mid(pts[POSE.leftHip], pts[POSE.rightHip]) : null;
@@ -90,6 +91,7 @@ export class BodyAnalyzer {
     };
     this.frames.push(t, frame);
     this.torsoHistory.push(t, { x: shoulders.x / shoulderWidth, y: shoulders.y / shoulderWidth });
+    return true;
   }
 
   private findGuardArea(pts: Point[], shoulders: Point, hips: Point | null, sw: number): Area | null {

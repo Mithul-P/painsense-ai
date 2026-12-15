@@ -85,4 +85,16 @@ describe("AlertRule (score >= 6 for 10 s, or >= 8 for 5 s, within 20 s, then 5 m
     expect(u.aboveForS).toBe(3);
     expect(rule.episodeStart).toBe(1000);
   });
+
+  it("does not count a break in the readings as pain, and keeps the quiet time after an alert", () => {
+    const rule = new AlertRule(6, 10_000, 300_000, 8, 5_000);
+    for (let t = 0; t <= 3_000; t += 250) rule.update(7, t);
+    rule.forget(); // a test alert asked the patient for 12 s
+    expect(rule.update(7, 15_000)).toMatchObject({ fired: false, aboveForS: 0 });
+    expect(run(new AlertRule(6, 10_000, 300_000, 8, 5_000), () => 7, 11_000)).toEqual([10_000]);
+    for (let t = 15_250; t <= 25_000; t += 250) rule.update(7, t);
+    expect(rule.inCooldown(25_250)).toBe(true);
+    rule.forget();
+    expect(rule.inCooldown(25_250)).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 // Asks "Are you in pain?" and how to answer, in the patient's language.
 // First choice: the backend's natural voice (ElevenLabs). Fallback: the browser's own voice.
 
-import { fetchPromptAudio } from "./net";
+import { fetchAudio, fetchPromptAudio } from "./net";
 import { PROMPT_TEXT } from "./text";
 import type { HelpComing, Language } from "./types";
 
@@ -48,9 +48,9 @@ export async function playHelpComing(ctx: AudioContext | null, base: string, m: 
   if (m.audio_url && ctx) {
     try {
       const url = /^https?:\/\//.test(m.audio_url) ? m.audio_url : base + m.audio_url;
-      const res = await fetch(url);
-      if (res.ok) {
-        await playClip(ctx, await res.arrayBuffer());
+      const audio = await fetchAudio(url);
+      if (audio) {
+        await playClip(ctx, audio);
         return "backend";
       }
     } catch (err) {

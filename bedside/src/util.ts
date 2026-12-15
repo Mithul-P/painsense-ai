@@ -5,6 +5,18 @@ export const round = (x: number, digits: number): number => {
   return Math.round(x * f) / f;
 };
 
+/** Waits for `work`, but never longer than `ms`. A failure counts as finished. */
+export function atMost(work: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    work.then(done, done);
+  });
+}
+
 /** A list of (time, value) samples that forgets anything older than `windowMs`. */
 export class TimeWindow<T> {
   private items: { t: number; v: T }[] = [];

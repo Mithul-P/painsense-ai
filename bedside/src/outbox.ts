@@ -38,7 +38,8 @@ export class Outbox {
   constructor(
     private base: string,
     private store: Store | null = browserStore(),
-    private send: (url: string, init: RequestInit) => Promise<Response> = fetchWithTimeout,
+    private send: (url: string, init: RequestInit) => Promise<Response> = (url, init) =>
+      fetchWithTimeout(url, init, CONFIG.network.eventTimeoutMs),
   ) {
     this.items = this.load();
     if (this.items.length) this.kick();

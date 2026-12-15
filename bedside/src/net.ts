@@ -63,20 +63,25 @@ export async function loadPatients(base: string): Promise<Patient[] | null> {
   return null;
 }
 
-/** The spoken question as audio bytes, or null when the backend has no voice (204) or is down. */
-export async function fetchPromptAudio(base: string, patientId: string): Promise<ArrayBuffer | null> {
+/** A voice clip as audio bytes, or null when there is none (204) or the backend is down. The time
+ *  limit covers the whole download, so a connection that stalls halfway cannot hold up the phone. */
+export async function fetchAudio(url: string, timeoutMs: number = CONFIG.network.promptTimeoutMs): Promise<ArrayBuffer | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetchWithTimeout(
-      `${base}/api/tts/prompt?patient_id=${encodeURIComponent(patientId)}`,
-      {},
-      CONFIG.network.promptTimeoutMs,
-    );
+    const res = await fetch(url, { signal: ctl.signal });
     if (res.status !== 200) return null;
     return await res.arrayBuffer();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
+
+/** The spoken question for this patient. */
+export const fetchPromptAudio = (base: string, patientId: string): Promise<ArrayBuffer | null> =>
+  fetchAudio(`${base}/api/tts/prompt?patient_id=${encodeURIComponent(patientId)}`);
 
 /** Next reconnect wait: doubles each time up to the max, with a little randomness so many
  *  phones don't all reconnect at the same instant after a backend restart. */

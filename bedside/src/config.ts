@@ -143,8 +143,9 @@ export const CONFIG = {
     // Eyes that stay closed longer are dozing off, not an answer.
     noMinClosedMs: 1500,
     noMaxClosedMs: 5000,
-    // Eyes squeezed shut with the brows pulled down are pain, not a "no".
-    noMaxBrow: 0.5,
+    // Eyes squeezed shut with the brows pulled down are pain, not a "no". (The strength of
+    // the brow cue, so it depends on face.fullScaleDelta: 0.7 is a rise of about 0.3.)
+    noMaxBrow: 0.7,
     // Blinks needed for "yes", and the time allowed to answer.
     blinksForYes: 2,
     listenMs: 8000,
@@ -156,6 +157,11 @@ export const CONFIG = {
     reconnectMaxMs: 30_000,
     // The prompt request gives up after this long and the browser voice is used instead.
     promptTimeoutMs: 4000,
+    // The whole question, clip or browser voice, normally ends within about 14 s. After this long the
+    // phone stops waiting for it: a stuck sound must never stop the watching.
+    promptMaxMs: 20_000,
+    // The nurse station may need a few seconds to take an alert (it makes the voice clip first).
+    eventTimeoutMs: 8000,
     // An alert that could not be delivered is retried until it is this old. After that, "possible
     // pain now" would no longer be true.
     alertMaxAgeMs: 60 * 60_000,

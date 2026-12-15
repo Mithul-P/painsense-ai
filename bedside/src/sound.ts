@@ -114,5 +114,7 @@ export class SoundAnalyzer {
   stop(): void {
     window.clearInterval(this.timer);
     void this.ctx?.close();
+    this.ctx = null;
+    this.filled = 0;
   }
 }

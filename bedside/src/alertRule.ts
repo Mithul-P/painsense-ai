@@ -56,6 +56,13 @@ export class AlertRule {
     return { state: "building", fired: false, aboveForS };
   }
 
+  /** Starts counting again from zero. The 5 minutes of quiet after an alert stay. For after a
+   *  break in the readings, which must not count as time in pain. */
+  forget(): void {
+    this.spans = [];
+    this.last = null;
+  }
+
   /** Milliseconds at or above `level` within the window, including the time since the last reading. */
   private totalMs(level: number, now: number): number {
     const start = now - this.windowMs;
