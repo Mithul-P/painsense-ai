@@ -39,15 +39,21 @@ describe("contract: tick", () => {
   });
 });
 
+const ID = "6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11";
+
 describe("contract: pain_event", () => {
+  it("a pending event is valid: the nurse is called before the patient has answered", () => {
+    expectValid("pain_event", buildPainEvent(ID, "bed-01", at, 7.1, { face: 0.78, body: 0.4, sound: 0.85 }, ["groaning"], 5, "pending"));
+    expectValid("pain_event", buildPainEvent(crypto.randomUUID(), "bed-01", at, 7.1, { face: 0, body: 0, sound: 0 }, [], 5, "pending"));
+  });
   it("a confirmed event is valid", () => {
     expectValid(
       "pain_event",
-      buildPainEvent("bed-01", at, 7.1, { face: 0.78, body: 0.4, sound: 0.85 }, ["brow_lowering", "eye_tightening", "groaning"], 12.4, "yes"),
+      buildPainEvent(ID, "bed-01", at, 7.1, { face: 0.78, body: 0.4, sound: 0.85 }, ["brow_lowering", "eye_tightening", "groaning"], 12.4, "yes"),
     );
   });
   it("a no_response event is valid and duration is whole seconds", () => {
-    const ev = buildPainEvent("bed-03", at, 6.0, { face: 0.5, body: 0.2, sound: 0.6 }, [], 18.6, "no_response");
+    const ev = buildPainEvent(ID, "bed-03", at, 6.0, { face: 0.5, body: 0.2, sound: 0.6 }, [], 18.6, "no_response");
     expect(ev.duration_s).toBe(19);
     expectValid("pain_event", ev);
   });

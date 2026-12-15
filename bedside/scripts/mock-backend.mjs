@@ -4,6 +4,7 @@
 // - GET  /api/patients          -> shared/mock/patients.json
 // - GET  /api/tts/prompt        -> 204 (no voice), so the page uses the browser's voice
 // - POST /api/events            -> checks the body against the contract, replies 201 with an Alert
+// - POST /api/alerts/{id}/confirmation -> checks the body and prints the patient's answer
 // - WS   /ws/bedside/{id}       -> checks every tick against the contract and prints it
 //
 // Every message is validated against shared/contract.schema.json; problems are printed in red.
@@ -37,6 +38,7 @@ const send = (res, status, body) => {
   res.end(body === undefined ? undefined : JSON.stringify(body));
 };
 
+const alerts = new Map();
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "OPTIONS") return send(res, 204);
@@ -44,6 +46,21 @@ const server = createServer((req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health")
     return send(res, 200, { ok: true, gemini: false, elevenlabs: false, firebase: false });
   if (req.method === "GET" && url.pathname === "/api/tts/prompt") return send(res, 204);
+  const answered = /^\/api\/alerts\/([^/]+)\/confirmation$/.exec(url.pathname);
+  if (req.method === "POST" && answered) {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const alert = alerts.get(answered[1]);
+      if (!alert) return send(res, 404, { detail: "unknown alert" });
+      const body = JSON.parse(raw);
+      if (!check("confirmation_request", body)) return send(res, 422, { detail: "does not match the contract" });
+      console.log(`\x1b[33mANSWER\x1b[0m ${answered[1]}: ${body.confirmed}`);
+      alert.confirmed = body.confirmed;
+      send(res, 200, alert);
+    });
+    return;
+  }
   if (req.method === "POST" && url.pathname === "/api/events") {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -59,8 +76,8 @@ const server = createServer((req, res) => {
       if (!ok) return send(res, 422, { detail: "pain_event does not match the contract" });
       const patient = patients.find((p) => p.patient_id === ev.patient_id);
       const text = `Possible pain (${ev.reasons.join(", ") || "no specific cue"}) for ${ev.duration_s} seconds.`;
-      return send(res, 201, {
-        alert_id: randomUUID(),
+      const alert = alerts.get(ev.event_id) ?? {
+        alert_id: ev.event_id ?? randomUUID(),
         patient_id: ev.patient_id,
         created_at: new Date().toISOString(),
         score: ev.score,
@@ -75,7 +92,11 @@ const server = createServer((req, res) => {
         status: "open",
         acked_at: null,
         acked_by: null,
-      });
+        outcome: null,
+        outcome_at: null,
+      };
+      alerts.set(alert.alert_id, alert);
+      return send(res, 201, alert);
     });
     return;
   }

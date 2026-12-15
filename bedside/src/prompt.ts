@@ -42,13 +42,17 @@ function speak(text: string, language: Language): Promise<void> {
     if (!("speechSynthesis" in window)) return resolve();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = SPEECH_LANG[language];
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
+    const voices = speechSynthesis.getVoices();
+    const voice = voices.find((v) => v.lang.toLowerCase().startsWith(language));
     if (voice) u.voice = voice;
+    // No voice for this language on the phone: the question is on the screen, so give the patient
+    // time to read it instead of waiting for speech that never comes.
+    else if (voices.length) return void setTimeout(resolve, 3000);
     u.rate = 0.9;
     const done = () => resolve();
     u.onend = done;
     u.onerror = done;
-    // Some browsers never fire onend (or have no voice for Tamil); don't wait forever.
+    // Some browsers never fire onend; don't wait forever.
     setTimeout(done, 8000);
     speechSynthesis.cancel();
     speechSynthesis.speak(u);

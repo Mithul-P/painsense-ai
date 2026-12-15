@@ -28,7 +28,9 @@ export interface Signals {
   sound: number;
 }
 
-export type Confirmation = "yes" | "no" | "no_response";
+/** The patient's answer. An alert starts as "pending" while they are still being asked. */
+export type Answer = "yes" | "no" | "no_response";
+export type Confirmation = Answer | "pending";
 
 export interface Patient {
   patient_id: string;
@@ -48,6 +50,8 @@ export interface Tick {
 }
 
 export interface PainEvent {
+  /** Made here. The alert gets the same id, and a repeated event never makes a second alert. */
+  event_id: string;
   patient_id: string;
   ts: string;
   score: number;

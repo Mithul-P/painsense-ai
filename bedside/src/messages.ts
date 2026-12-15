@@ -24,6 +24,7 @@ export function buildTick(patientId: string, at: Date, score: number, signals: S
 }
 
 export function buildPainEvent(
+  eventId: string,
   patientId: string,
   at: Date,
   score: number,
@@ -33,6 +34,7 @@ export function buildPainEvent(
   confirmed: Confirmation,
 ): PainEvent {
   return {
+    event_id: eventId,
     patient_id: patientId,
     ts: at.toISOString(),
     score: cleanScore(score),

@@ -3,7 +3,7 @@
 
 import { CONFIG } from "./config";
 import mockPatients from "./data/patients.json";
-import type { PainEvent, Patient, Tick } from "./types";
+import type { Patient, Tick } from "./types";
 
 /**
  * Where the backend is. Uses VITE_BACKEND_URL, except when the page is on https and the backend
@@ -20,7 +20,7 @@ export function resolveBackendUrl(envUrl: string | undefined, page: { protocol: 
 export const wsUrlFor = (base: string, patientId: string): string =>
   `${base.replace(/^http/, "ws")}/ws/bedside/${encodeURIComponent(patientId)}`;
 
-async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 4000): Promise<Response> {
+export async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 4000): Promise<Response> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -54,34 +54,6 @@ export async function fetchPromptAudio(base: string, patientId: string): Promise
   } catch {
     return null;
   }
-}
-
-/** Sends a pain event, retrying with growing waits. Resolves true once the backend accepted it. */
-export async function postPainEvent(base: string, event: PainEvent, onRetry?: (attempt: number) => void): Promise<boolean> {
-  let wait: number = CONFIG.network.reconnectMinMs;
-  for (let attempt = 0; attempt <= CONFIG.network.eventRetries; attempt++) {
-    try {
-      const res = await fetchWithTimeout(`${base}/api/events`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(event),
-      });
-      if (res.ok) return true;
-      // 4xx means the backend rejected the message itself; retrying won't help.
-      if (res.status >= 400 && res.status < 500) {
-        console.error("Pain event rejected", res.status, await res.text());
-        return false;
-      }
-    } catch {
-      /* network error: retry */
-    }
-    if (attempt < CONFIG.network.eventRetries) {
-      onRetry?.(attempt + 1);
-      await new Promise((r) => setTimeout(r, wait));
-      wait = Math.min(wait * 2, CONFIG.network.reconnectMaxMs);
-    }
-  }
-  return false;
 }
 
 /** Next reconnect wait: doubles each time up to the max, with a little randomness so many
