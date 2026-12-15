@@ -145,7 +145,8 @@
               "enum": [
                 "review",
                 "low",
-                "uncertain"
+                "uncertain",
+                "watch"
               ]
             },
             "coverage": {
@@ -295,6 +296,20 @@
             "string",
             "null"
           ]
+        },
+        "feedback": {
+          "enum": [
+            "supported",
+            "false_alarm",
+            "uncertain"
+          ]
+        },
+        "feedback_by": {
+          "type": "string"
+        },
+        "feedback_at": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "additionalProperties": false
