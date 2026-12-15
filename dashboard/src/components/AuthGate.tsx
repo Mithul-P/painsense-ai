@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { HeartPulse, ShieldCheck } from 'lucide-react'
 import { BACKEND_URL, USE_MOCK } from '../lib/config'
 
-export interface User { email: string; name: string }
+export interface User { email: string; name: string; role?: "patient" | "caregiver" }
 export async function apiRequest<T>(path: string, body?: object): Promise<T> {
   const res = await fetch(BACKEND_URL + path, {
     credentials: 'same-origin',
@@ -27,7 +27,7 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
   useEffect(() => {
     if (USE_MOCK) { setLoading(false); return }
     let active = true
-    apiRequest<User>('/api/auth/me').then(u => { if (active) setUser(u) }).catch(() => {}).finally(() => { if (active) setLoading(false) })
+    apiRequest<User>('/api/auth/me').then(u => { if (active && u.role !== "patient") setUser(u) }).catch(() => {}).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
   // Periodic session check also clears displayed records after session expiry.
@@ -35,7 +35,7 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
     if (!user || USE_MOCK) return
     const id = setInterval(() => {
       fetch(BACKEND_URL + '/api/auth/me', { credentials: 'same-origin' })
-        .then(r => { if (r.status === 401) setUser(null) }).catch(() => {})
+        .then(r => { if (r.status === 401 || r.status === 403) setUser(null) }).catch(() => {})
     }, 15000)
     return () => clearInterval(id)
   }, [user])
