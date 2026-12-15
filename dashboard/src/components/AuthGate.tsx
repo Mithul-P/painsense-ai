@@ -63,13 +63,13 @@ export function AuthGate({ children, theme, onToggleTheme }: { children: (user: 
       <div className="auth-card grid w-full max-w-[1080px] overflow-hidden rounded-3xl border border-line bg-card md:grid-cols-[1fr_1fr]">
         <section className="clinical-hero auth-story flex flex-col gap-6 p-8 md:p-12">
           <div className="flex items-center gap-3"><HeartPulse size={34} aria-hidden="true" /><strong className="text-xl">PainSense AI</strong></div>
-          <div className="mt-8"><p className="hero-kicker text-xs font-semibold uppercase tracking-widest">Caregiver portal</p><h1 className="mt-3 text-4xl font-semibold leading-tight">See the signs.\nRespond with care.</h1><p className="mt-4 leading-7">A thoughtful care workspace for patients whose discomfort may go unheard.</p></div>
+          <div className="mt-8"><p className="hero-kicker text-sm font-medium">Caregiver portal</p><h1 className="mt-3 text-4xl font-semibold leading-tight">Care for patients who cannot tell you where it hurts</h1><p className="mt-4 leading-7">Review observed signs and coordinate bedside care.</p></div>
           <div className="auth-story-features"><div><Activity size={21}/><span><strong>Observe with context</strong><small>Facial, movement and vocal signs</small></span></div><div><BellRing size={21}/><span><strong>Respond with clarity</strong><small>Prioritized care requests</small></span></div></div>
           <p className="mt-auto flex items-center gap-2 border-t border-white/20 pt-5 text-sm"><ShieldCheck size={20} /> Camera and microphone stay at the bedside</p>
         </section>
         <section className="auth-form p-7 md:p-12">
           <div className="mb-8 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-accent-text">Secure ward access</span><button type="button" onClick={onToggleTheme} className="theme-control" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span></button></div>
-          <h2 className="text-3xl font-semibold">{register ? 'Create caregiver account' : 'Welcome back'}</h2>
+          <h2 className="text-3xl font-semibold">{register ? 'Create caregiver account' : 'Sign in to your ward'}</h2>
           <p className="mt-2 text-sm text-secondary">{register ? 'Use the ward invitation code provided by your team.' : 'Sign in to access your ward.'}</p>
           <form className="mt-6 grid gap-4" onSubmit={submit} key={String(register)}>
             {register && <label className="grid gap-1 text-sm">Full name<input name="name" required minLength={2} maxLength={80} autoComplete="name" className={fieldClass} /></label>}
