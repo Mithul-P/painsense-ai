@@ -148,6 +148,28 @@ async def create_patient(patient: Patient, request: Request) -> Patient:
     return saved
 
 
+@router.get("/patients/{patient_id}/care-receipt", summary="Patient's own care request acknowledgement")
+async def care_receipt(patient_id: str, request: Request, alert_id: UUID | None = None):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    if await s.repo.get_patient(patient_id) is None:
+        raise HTTPException(404, "Patient not found")
+    if alert_id is not None:
+        alert = await s.repo.get_alert(str(alert_id))
+        if alert is not None and alert.patient_id != patient_id:
+            raise HTTPException(404, "Care request not found")
+    else:
+        alerts = await s.repo.list_alerts(patient_id=patient_id, limit=1)
+        alert = alerts[0] if alerts else None
+    if alert is None:
+        return None
+    # Minimal receipt, not the caregiver's clinical record or feedback.
+    return {key: value for key, value in alert.model_dump(mode="json").items()
+            if key in {"alert_id", "created_at", "status", "acked_at", "acked_by"}}
+
+
 @router.post("/patients/{patient_id}/account", status_code=201)
 async def provision_patient_account(patient_id: str, body: Login, request: Request):
     s = _state(request)
