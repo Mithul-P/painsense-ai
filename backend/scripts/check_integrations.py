@@ -4,6 +4,7 @@ Uses fictional test content, never patient records. Gemini and voice requests
 can consume a small amount of API quota. Never prints keys or raw error bodies.
 """
 import asyncio
+import argparse
 import sys
 from pathlib import Path
 from uuid import UUID
@@ -56,6 +57,8 @@ def error_detail(exc):
         return f"HTTP {code}: check API key and permissions"
     if code == 429:
         return "HTTP 429: quota/rate limit"
+    if code in (500, 502, 503, 504):
+        return f"HTTP {code}: temporary provider-side error; retry later"
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return "Request timed out"
     if isinstance(exc, httpx.RequestError):
@@ -134,8 +137,13 @@ async def main():
     s = Settings()
     print("PainSense AI — integration check (no secrets or patient data)", flush=True)
     print("Gemini and ElevenLabs tests may consume a small amount of quota.", flush=True)
-    results = await asyncio.gather(check_gemini(s), check_voice(s), check_adaption(s))
-    print(f"Verified provider groups: {sum(results)}/3")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider", choices=("gemini", "elevenlabs", "adaption", "all"), default="all")
+    args = parser.parse_args()
+    checks = {"gemini": check_gemini, "elevenlabs": check_voice, "adaption": check_adaption}
+    selected = list(checks.values()) if args.provider == "all" else [checks[args.provider]]
+    results = await asyncio.gather(*(check(s) for check in selected))
+    print(f"Verified provider groups: {sum(results)}/{len(results)}")
     return 0 if all(results) else 1
 
 
