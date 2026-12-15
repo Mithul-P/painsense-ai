@@ -139,8 +139,8 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
                 <tr>
                   <th className="px-4 py-3 font-normal">Raised</th>
                   <th className="px-4 py-3 font-normal">Score</th>
-                  <th className="px-4 py-3 font-normal">What was seen</th>
-                  <th className="px-4 py-3 font-normal">Blink check</th>
+                  <th className="px-4 py-3 font-normal">Observation or request</th>
+                  <th className="px-4 py-3 font-normal">Communication</th>
                   <th className="px-4 py-3 font-normal">Acknowledged by</th>
                   <th className="px-4 py-3 text-right font-normal">Response time</th>
                   <th className="px-4 py-3 font-normal">Caregiver feedback</th>
@@ -152,9 +152,9 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
                   return (
                     <tr key={a.alert_id} className="align-top">
                       <td className="px-4 py-3 font-mono whitespace-nowrap text-secondary tabular-nums">{clockTime(a.created_at)}</td>
-                      <td className="px-4 py-3 font-mono tabular-nums">{formatScore(a.score)}</td>
+                      <td className="px-4 py-3 font-mono tabular-nums">{a.source === "patient_request" ? "—" : formatScore(a.score)}</td>
                       <td className="max-w-[340px] px-4 py-3 text-primary">{a.explanation}</td>
-                      <td className="px-4 py-3 text-secondary">{a.confirmed === 'yes' ? 'Confirmed' : CONFIRMATION_LABEL[a.confirmed]}</td>
+                      <td className="px-4 py-3 text-secondary">{a.source === 'patient_request' ? 'Direct · '+(a.selection_method ?? 'touch') : a.confirmed === 'yes' ? 'Confirmed' : CONFIRMATION_LABEL[a.confirmed]}</td>
                       <td className="px-4 py-3">
                         {a.status === 'open' ? (
                           <span className="inline-flex h-6 items-center rounded-md bg-attention px-2 text-[13px] font-medium text-on-attention">
