@@ -1,3 +1,5 @@
+import { Activity, BellRing, HeartPulse, ShieldCheck, Users, Timer } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { AlertQueue } from './components/AlertQueue'
 import { Header } from './components/Header'
@@ -9,7 +11,8 @@ import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
 import { useWard } from './hooks/useWard'
 import { BACKEND_URL } from './lib/config'
-import { openAlerts, recentlyAcked } from './state/ward'
+import { formatDuration } from './lib/time'
+import { connectivity, openAlerts, recentlyAcked } from './state/ward'
 
 // The detail page carries the charting library; load it only when opened.
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
@@ -18,11 +21,15 @@ export default function App() {
   const { state, conn, mode, backend, ack, retryLive } = useWard()
   const now = useNow(1000)
   const { patientId } = useHashRoute()
-  const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'dark')
+  const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'light')
   const [soundOn, setSoundOn] = useLocalStorage<boolean>('painsense.sound', true)
 
   const open = useMemo(() => openAlerts(state), [state])
   const acked = useMemo(() => recentlyAcked(state), [state])
+  const patients = Object.values(state.patients)
+  const monitored = patients.filter((p) => connectivity(p, now) === 'online' && p.lastTick !== null).length
+  const elapsed = Object.values(state.alerts).filter((a) => a.status === 'acked' && a.acked_at).map((a) => Date.parse(a.acked_at!) - Date.parse(a.created_at)).filter((v) => Number.isFinite(v) && v >= 0)
+  const averageAck = elapsed.length ? formatDuration(elapsed.reduce((sum, v) => sum + v, 0) / elapsed.length) : '—'
   const patientFor = useCallback((id: string) => state.patients[id]?.patient, [state.patients])
   const audioSrc = useCallback((u: string) => backend.audioSrc(u), [backend])
 
@@ -54,7 +61,25 @@ export default function App() {
       />
       <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
 
-      <main id="main" className="mx-auto grid max-w-[1600px] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-8 lg:py-8">
+      <main id="main" className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        {!patientId && (
+          <>
+            <section aria-label="Care monitoring overview" className="clinical-hero relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-8">
+              <HeartPulse size={160} strokeWidth={0.7} className="pointer-events-none absolute -right-3 -bottom-9 hidden text-white opacity-10 sm:block" aria-hidden="true" />
+              <p className="hero-kicker mb-2 text-xs font-semibold tracking-widest uppercase">Caregiver workspace · {mode.kind === 'mock' ? 'Simulation' : 'Monitoring'}</p>
+              <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Care that notices.</h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">Identify possible discomfort in patients who cannot speak up, with facial, movement and sound cues.</p>
+              <p className="mt-5 flex items-center gap-2 text-xs"><ShieldCheck size={16} aria-hidden="true" /> Bedside video and audio stay on the device</p>
+            </section>
+            <section aria-label="Ward metrics" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <Metric icon={<Users size={19} />} label="Registered patients" value={state.ready ? String(patients.length) : '—'} detail="Patients in this ward" />
+              <Metric icon={<Activity size={19} />} label="Live readings" value={state.ready ? String(monitored) : '—'} detail="Devices sending recent cues" />
+              <Metric icon={<BellRing size={19} />} label="Open alerts" value={state.ready ? String(open.length) : '—'} detail="Awaiting acknowledgement" urgent={open.length > 0} />
+              <Metric icon={<Timer size={19} />} label="Average acknowledgement" value={averageAck} detail={elapsed.length ? `Across ${elapsed.length} session alerts` : 'No acknowledged alerts this session'} />
+            </section>
+          </>
+        )}
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="order-2 min-w-0 lg:order-1">
           {patientId ? (
             <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
@@ -67,7 +92,25 @@ export default function App() {
         <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
           <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
         </aside>
+        </div>
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line py-4 text-xs text-muted">
+          <span>PainSense AI · Hack Nexus · Caregiver decision support</span>
+          <span>Experimental cue score, not a diagnosis. A low score does not rule out pain.</span>
+        </footer>
       </main>
     </div>
+  )
+}
+
+function Metric({ icon, label, value, detail, urgent = false }: { icon: ReactNode; label: string; value: string; detail: string; urgent?: boolean }) {
+  return (
+    <article className="clinical-card min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-medium text-secondary">{label}</p>
+        <span aria-hidden="true" className={`shrink-0 rounded-xl p-2 ${urgent ? 'bg-attention-soft text-attention-text' : 'bg-raised text-accent-text'}`}>{icon}</span>
+      </div>
+      <p className={`mt-3 break-words text-2xl font-semibold tabular-nums sm:text-3xl ${urgent ? 'text-attention-text' : ''}`}>{value}</p>
+      <p className="mt-1 text-xs leading-5 text-muted">{detail}</p>
+    </article>
   )
 }
