@@ -1,4 +1,4 @@
-import { Moon, Sun, Volume2, VolumeX } from 'lucide-react'
+import { LogOut, Moon, Sun, Volume2, VolumeX } from 'lucide-react'
 import type { ConnectionState } from '../api/backend'
 import { demoHref, wardHref } from '../hooks/useHashRoute'
 import { Button } from './Button'
@@ -13,9 +13,12 @@ interface Props {
   onUnlock: () => void
   theme: 'dark' | 'light'
   onToggleTheme: () => void
+  /** The signed-in nurse, and how to sign out. */
+  nurse?: string
+  onSignOut?: () => void
 }
 
-export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnlock, theme, onToggleTheme }: Props) {
+export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnlock, theme, onToggleTheme, nurse, onSignOut }: Props) {
   const SoundIcon = soundOn ? Volume2 : VolumeX
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   return (
@@ -60,6 +63,13 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
         <Button kind="bar" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
           <ThemeIcon size={20} strokeWidth={1.75} aria-hidden="true" />
         </Button>
+
+        {nurse && (
+          <Button kind="bar" onClick={onSignOut} aria-label={`Sign out ${nurse}`}>
+            <LogOut size={20} strokeWidth={1.75} aria-hidden="true" />
+            <span className="hidden lg:inline">Sign out {nurse}</span>
+          </Button>
+        )}
       </div>
     </header>
   )

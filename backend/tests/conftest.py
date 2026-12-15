@@ -25,9 +25,14 @@ def validate(obj, definition: str) -> None:
 def make_settings(tmp_path: Path, **overrides) -> Settings:
     values = dict(
         gemini_api_key="",
+        adaption_api_key="",
         elevenlabs_api_key="",
         firebase_credentials="",
         audio_dir=tmp_path / "audio",
+        data_dir=tmp_path / "data",
+        auth_required=False,
+        demo_seed_patients=True,
+        use_memory_storage=True,
         cors_origins="http://localhost:5173",
     )
     values.update(overrides)

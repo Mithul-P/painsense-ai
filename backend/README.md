@@ -189,3 +189,11 @@ Render's free tier sleeps after about 15 idle minutes, and the first request aft
 | `GET /api/audio/{alert_id}.mp3` | `audio/mpeg`, or `404` |
 | `WS /ws/bedside/{patient_id}` | in: ticks |
 | `WS /ws/dashboard` | out: snapshot (with `bedsides`), tick, alert, alert_ack, patient, bedside_status |
+
+## Operational diagnostics
+
+`GET /api/status` reports registered patient count, connected bedside patient count, dashboard connections, open alerts, storage mode and whether Gemini/ElevenLabs keys are configured. A configured key is not a verified external connection. This demo is not clinically validated. Keep forwarded ports private and use synthetic patient data only.
+
+Concurrent acknowledgements are serialized within a single backend process so a second caregiver cannot overwrite the first acknowledgement. Multi-worker production deployments would need a database transaction. Audio-cache write failures return the text-only/browser-voice fallback instead of blocking an alert.
+
+Run the regression checks with `pytest tests/test_reliability.py -q` from the backend directory.

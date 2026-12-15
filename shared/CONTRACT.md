@@ -75,6 +75,7 @@ The backend does not store ticks. It forwards each one to dashboards so the live
 
 Rules:
 - The `patient_id` in the tick must equal the one in the URL. A tick that doesn't, or that fails validation, is dropped (logged, no error sent back).
+- Nobody signed in: the backend accepts the socket, then closes it with code **4401** (section 4).
 - An unknown `patient_id` in the URL: the backend accepts the socket, then closes it with code **4404**.
 
 ### `POST /api/events`: pain event, sent as soon as the alert rule fires
@@ -238,14 +239,39 @@ An alert is sent at once with the template sentence (`explanation_source: "templ
   "patient_id": "bed-01",
   "generated_at": "2026-12-16T07:00:00.000Z",
   "hours": 12,
-  "summary": "Lakshmi had 2 pain alerts overnight, both confirmed by blinking; nurses responded in about 1 minute and her score settled after care each time.",
+  "summary": "The patient had 2 pain alerts overnight, both confirmed by blinking. A nurse answered in about 1 minute each time.",
   "summary_local": "…",
   "language": "ta",
   "source": "gemini",
   "stats": { "alerts": 2, "confirmed": 2, "open": 0, "median_response_s": 62 }
 }
 ```
-`summary` is English; `summary_local` is in the patient's language (same text for `"en"`). `source` is `"gemini"`, or `"template"` when Gemini is off or fails. `median_response_s` is `null` when no alert was acknowledged.
+The text sent to Gemini has no patient name, bed or nurse name. `summary` is English; `summary_local` is in the patient's language (same text for `"en"`). `source` is `"gemini"`, or `"template"` when Gemini is off or fails. `median_response_s` is `null` when no alert was acknowledged.
+
+## 4. Sign-in
+
+Nurses sign in on the dashboard and on the phone. Every `/api/` call except `health`, `login` and `register` needs it and otherwise returns `401`; both WebSockets are accepted and then closed with code **4401**. When the backend runs with `AUTH_REQUIRED=false`, nobody has to sign in.
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `POST /api/auth/register` | `{ "email", "password", "name", "invite_code" }` | `201 User`, signed in. `403` for a wrong invite code, `409` if the account exists |
+| `POST /api/auth/login` | `{ "email", "password" }` | `200 User`, signed in. `401` if they do not match |
+| `GET /api/auth/me` | none | `200 User` or `401`. `name` is empty when sign-in is switched off |
+| `POST /api/auth/logout` | none | `200 { "ok": true }` |
+
+`User` is `{ "email": "priya@example.com", "name": "Nurse Priya" }`. Passwords have 12 to 128 characters.
+
+- The session is an HttpOnly cookie, so the page and the backend must share one address. The dev servers forward `/api` and `/ws`; when hosted, the backend serves both pages.
+- A session ends after 8 hours **without use**. Open WebSockets count as use: a phone that is watching, or a dashboard on the wall, is never signed out.
+- A phone that is signed out keeps watching, keeps its alerts, and sends them after the next sign-in.
+- While someone is signed in, `ack` uses that nurse's name and ignores `acked_by`.
+
+### For the team
+
+| Method & path | Returns |
+|---|---|
+| `GET /api/status` | Counts, where data is stored (`sqlite`, `firestore`, `memory`), which keys are set, and the result of the last test of each |
+| `POST /api/integrations/check/{provider}` | `{ "provider", "configured", "verified" }`. Tests one key with a made-up sentence. `provider`: `gemini`, `elevenlabs_en`, `elevenlabs_ta`, `elevenlabs_hi`, `adaption` |
 
 ## Score bands (for display)
 
@@ -262,11 +288,10 @@ Non-2xx responses use FastAPI's standard shape: `{ "detail": "message" }`. `404`
 
 | Part | Variable | Example |
 |---|---|---|
-| bedside | `VITE_BACKEND_URL` | `http://localhost:8000` |
-| dashboard | `VITE_BACKEND_URL` | `http://localhost:8000` |
-| backend | `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ALERT_VOICE`, `FIREBASE_CREDENTIALS` (path to service-account JSON), `CORS_ORIGINS` | see `backend/.env.example` |
+| bedside, dashboard | `VITE_BACKEND_URL`: where the dev server forwards `/api` and `/ws` | `http://localhost:8000` (the default) |
+| backend | `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ALERT_VOICE`, `FIREBASE_CREDENTIALS` (path to service-account JSON), `REGISTRATION_CODE`, `CORS_ORIGINS` | see `backend/.env.example` |
 
-WebSocket URLs are made from `VITE_BACKEND_URL` by replacing `http` with `ws` (`https` becomes `wss`).
+The pages always use their own address. WebSocket URLs are made from it by replacing `http` with `ws` (`https` becomes `wss`).
 
 ## Mock data
 [`mock/`](mock/) has sample patients, ticks and alerts, so each part can be built and tested before the others exist.

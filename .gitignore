@@ -26,3 +26,11 @@ backend/audio_cache/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private local account and patient databases
+backend/data/
+
+# Private volunteer study data and trained model artifacts
+training/output/
+training/data/
+*volunteer-observations*.csv

@@ -1,10 +1,15 @@
-"""REST endpoints from shared/CONTRACT.md sections 1 and 3."""
+"""REST endpoints from shared/CONTRACT.md sections 1, 3 and 4."""
 
+import asyncio
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
+
+import httpx
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from ..models import (
     AckRequest,
@@ -16,11 +21,28 @@ from ..models import (
     PainEvent,
     Patient,
     PatientMessage,
+    Signals,
     utc_now,
 )
 from ..services import phrases
+from ..services.explain import Explainer
 
 router = APIRouter(prefix="/api")
+
+
+class ServiceStatus(BaseModel):
+    registered_patients: int
+    connected_bedsides: int
+    connected_dashboards: int
+    open_alerts: int
+    storage: str
+    gemini_configured: bool
+    elevenlabs_configured: bool
+    external_services_verified: bool = False
+    clinical_validation: bool = False
+    verified_integrations: dict[str, bool] = {}
+    adaption_configured: bool = False
+    adaption_progress: dict[str, str] = {}
 
 
 def _state(request: Request):
@@ -36,7 +58,67 @@ def _found(alert: Alert | None, alert_id: str) -> Alert:
 @router.get("/health", response_model=Health, summary="Which services are switched on")
 async def health(request: Request) -> Health:
     s = _state(request)
-    return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=s.repo.persistent)
+    return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=getattr(s.repo, "storage_name", "firestore" if s.repo.persistent else "memory") == "firestore")
+
+
+@router.get("/status", response_model=ServiceStatus, summary="Operational status for the demo")
+async def service_status(request: Request) -> ServiceStatus:
+    s = _state(request)
+    patients = await s.repo.list_patients()
+    open_alerts = await s.repo.open_alerts()
+    return ServiceStatus(
+        registered_patients=len(patients),
+        connected_bedsides=len(s.manager.online_patients()),
+        connected_dashboards=len(s.manager.dashboards),
+        open_alerts=len(open_alerts),
+        storage=getattr(s.repo, "storage_name", "firestore" if s.repo.persistent else "memory"),
+        gemini_configured=s.explainer.enabled,
+        elevenlabs_configured=s.voice.enabled,
+        verified_integrations=dict(s.integration_results),
+        adaption_configured=bool(s.settings.adaption_api_key),
+        adaption_progress=dict(s.adaption_progress),
+        external_services_verified=s.integration_results.get("gemini", False) and all(s.integration_results.get("elevenlabs_" + lang, False) for lang in ("en","ta","hi")),
+    )
+
+
+@router.post("/integrations/check/{provider}", summary="Test an external API with fictional non-patient input")
+async def check_integration(request: Request, provider: Literal["gemini", "elevenlabs_en", "elevenlabs_ta", "elevenlabs_hi", "adaption"]):
+    s = _state(request)
+    ok = False
+    configured = bool(s.settings.adaption_api_key) if provider == "adaption" else s.explainer.enabled if provider == "gemini" else s.voice.enabled
+    # Explicit, paid API check only; no patient identifiers or records are sent.
+    if configured:
+        try:
+            if provider == "adaption":
+                async with httpx.AsyncClient(base_url="https://api.prod.adaptionlabs.ai", headers={"Authorization": "Bearer " + s.settings.adaption_api_key}, timeout=10) as client:
+                    models = await client.get("/api/v1/autoscientist/models")
+                    models.raise_for_status()
+                    ok = True
+                    progress = {}
+                    if s.settings.adaption_dataset_id:
+                        ds = await client.get(f"/api/v1/datasets/{UUID(s.settings.adaption_dataset_id)}/status")
+                        progress["dataset_status"] = str(ds.json().get("status", "unknown")) if ds.is_success else f"unavailable ({ds.status_code})"
+                        ok = ok and ds.is_success
+                    if s.settings.adaption_experiment_id:
+                        run = await client.get(f"/api/v1/autoscientist/{UUID(s.settings.adaption_experiment_id)}")
+                        progress["run_status"] = str(run.json().get("status", "unknown")) if run.is_success else f"unavailable ({run.status_code})"
+                        ok = ok and run.is_success
+                    s.adaption_progress = progress
+            elif provider == "gemini":
+                event = PainEvent(patient_id="integration-test", ts=utc_now(), score=7.0,
+                                  signals=Signals(face=.8, body=.5, sound=.7), reasons=["brow_lowering"],
+                                  duration_s=10, confirmed="no_response")
+                diagnostic = Explainer(s.settings.gemini_api_key, s.settings.gemini_model, 12)
+                result = await diagnostic.explain(event, "en", timeout_s=12)
+                ok = result.source == "gemini"
+            else:
+                lang = provider.split("_", 1)[1]
+                audio = await asyncio.wait_for(s.voice.synthesize(phrases.PROMPT_TEXT[lang], lang, 12), timeout=12)
+                ok = bool(audio)
+        except Exception:
+            ok = False
+    s.integration_results[provider] = ok
+    return {"provider": provider, "configured": configured, "verified": ok}
 
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
@@ -100,7 +182,9 @@ async def list_alerts(
 
 @router.post("/alerts/{alert_id}/ack", response_model=Alert, summary="Acknowledge an alert")
 async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
-    return _found(await _state(request).alerts.acknowledge(alert_id, body.acked_by), alert_id)
+    user = getattr(request.state, "user", None)  # the signed-in nurse, if sign-in is on
+    name = user["name"] if user else body.acked_by
+    return _found(await _state(request).alerts.acknowledge(alert_id, name), alert_id)
 
 
 @router.post("/alerts/{alert_id}/confirmation", response_model=Alert, summary="The patient's answer to the question")

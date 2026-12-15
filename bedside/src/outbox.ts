@@ -137,7 +137,8 @@ export class Outbox {
         body: JSON.stringify(item.body),
       });
       if (res.ok) return true;
-      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+      // 401: nobody is signed in. The alert waits here and goes out after signing in again.
+      if (res.status >= 400 && res.status < 500 && ![401, 408, 429].includes(res.status)) {
         console.error(`${item.kind} rejected`, res.status, await res.text());
         if (item.kind === "alert") this.rejected.add(item.alertId);
         return true;

@@ -39,18 +39,15 @@ describe('openDashboardSocket', () => {
   it('reconnects after a drop, reports state, parses messages, and stops cleanly', () => {
     const states: ConnectionState['kind'][] = []
     const messages: unknown[] = []
-    const failed: number[] = []
     const stop = openDashboardSocket({
       url: 'ws://x/ws/dashboard',
       onMessage: (m) => messages.push(m),
       onState: (s) => states.push(s.kind),
-      onFailedAttempt: (n) => failed.push(n),
       WebSocketImpl: FakeSocket as unknown as typeof WebSocket,
     })
 
-    // First attempt fails before opening: counts as an unreachable attempt.
+    // The first attempt fails before opening: try again.
     FakeSocket.all[0].onclose!()
-    expect(failed).toEqual([1])
     vi.advanceTimersByTime(1300)
     expect(FakeSocket.all).toHaveLength(2)
 
@@ -59,9 +56,8 @@ describe('openDashboardSocket', () => {
     FakeSocket.all[1].onmessage!({ data: 'not json' })
     expect(messages).toHaveLength(1)
 
-    // A drop after a successful open retries but is not "unreachable".
+    // So does a drop after a successful open.
     FakeSocket.all[1].onclose!()
-    expect(failed).toEqual([1])
     vi.advanceTimersByTime(1300)
     expect(FakeSocket.all).toHaveLength(3)
 

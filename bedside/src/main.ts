@@ -4,6 +4,7 @@
 //   ?patient=bed-01   preselect the patient this phone watches
 //   ?camera=back      preselect the back camera
 //   ?debug=1          draw face/pose landmarks on the video, show raw cue values and a test button
+//   ?training=1       save labelled numbers from volunteers for training/train.py
 
 import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
@@ -12,7 +13,7 @@ import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
 import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
-import { loadPatients, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
+import { getSession, loadPatients, signIn, signOut, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
 import { playHelpComing, playPrompt } from "./prompt";
@@ -30,18 +31,20 @@ import {
   type ReasonCode,
   type Signals,
 } from "./types";
+import { attachTrainingCapture } from "./trainingCapture";
 import { mean, TimeWindow } from "./util";
 import { blendshapeMap, loadVision, type FaceLandmarkerResult, type PoseLandmarkerResult, type Vision } from "./vision";
 import { keepScreenAwake } from "./wakeLock";
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get("debug") === "1";
-const BACKEND = resolveBackendUrl(import.meta.env.VITE_BACKEND_URL, location);
+const BACKEND = location.origin;
 const LAST_PATIENT_KEY = "painsense.patient";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const video = $<HTMLVideoElement>("video");
 const ui = {
+  login: $<HTMLFormElement>("login"),
   start: $("start"),
   setupNet: $("setup-net"),
   beds: $("beds"),
@@ -79,6 +82,7 @@ let patientId = params.get("patient") ?? "";
 let language: Language = "en";
 let phase: Phase = "setup";
 let backendOnline = false;
+let tickSocket: TickSocket | null = null;
 // The last alert of this session; the status line talks about it for a minute.
 let lastAlert: { id: string; at: number; answer: Answer | "pending" } | null = null;
 const ALERT_STATUS_MS = 60_000;
@@ -88,6 +92,7 @@ const outbox = new Outbox(BACKEND);
 let vision: Vision | null = null;
 const sound = new SoundAnalyzer();
 let soundReady = false;
+let allSignalsLive = false; // face, body and sound are all being read right now
 let audioCtx: AudioContext | null = null;
 
 const baseline = new FaceBaseline();
@@ -126,30 +131,62 @@ async function init(): Promise<void> {
   $("stop-btn").onclick = () => location.reload();
   $("dim-btn").onclick = () => (ui.dim.hidden = false);
   ui.dim.onclick = () => (ui.dim.hidden = true);
+  ui.login.onsubmit = (e) => {
+    e.preventDefault();
+    void submitLogin();
+  };
+  $("sign-in-again").onclick = () => showLogin("Sign in again. The phone keeps watching, and sends the alerts it has kept.");
+  $("sign-out").onclick = async () => {
+    await signOut(BACKEND).catch(() => {});
+    location.reload();
+  };
+  await findPatients();
+}
 
-  showPatients(await loadPatients(BACKEND));
-  // The nurse station was down when the page opened: keep looking, so the real list appears by itself.
-  while (!backendOnline && phase === "setup") {
+/** Who is signed in, then the patient list. While the backend is down it keeps trying. */
+async function findPatients(): Promise<void> {
+  while (phase === "setup") {
+    const session = await getSession(BACKEND);
+    backendOnline = session.state !== "offline";
+    renderSetupNet();
+    if (session.state === "out") return showLogin(); // signing in comes back here
+    const loaded = session.state === "in" ? await loadPatients(BACKEND) : null;
+    if (loaded) {
+      $("account").hidden = !session.name;
+      $("account-name").textContent = `Signed in as ${session.name}`;
+      return showPatients(loaded);
+    }
     await new Promise((resolve) => setTimeout(resolve, 5000));
-    const loaded = await loadPatients(BACKEND);
-    const starting = patientId !== "" && ui.startBtn.disabled;
-    if (loaded.fromBackend && phase === "setup" && !starting) showPatients(loaded);
   }
 }
 
-function showPatients(loaded: { patients: Patient[]; fromBackend: boolean }): void {
-  patients = loaded.patients;
-  backendOnline = loaded.fromBackend;
-  renderSetupNet();
+function showLogin(why?: string): void {
+  if (why) $("login-why").textContent = why;
+  ui.login.hidden = false;
+}
 
+async function submitLogin(): Promise<void> {
+  const fields = new FormData(ui.login);
+  const button = $<HTMLButtonElement>("login-btn");
+  button.disabled = true;
+  const problem = await signIn(BACKEND, String(fields.get("email")), String(fields.get("password")));
+  button.disabled = false;
+  $("login-error").textContent = problem ?? "";
+  if (problem) return;
+  ui.login.reset();
+  ui.login.hidden = true;
+  $("signed-out").hidden = true;
+  outbox.kick();
+  if (phase === "setup") await findPatients();
+  else tickSocket?.retry();
+}
+
+function showPatients(loaded: Patient[]): void {
+  patients = loaded;
   const wanted = patientId || localStorage.getItem(LAST_PATIENT_KEY) || "";
-  // An unknown ?patient= still works, in English, so a typo is visible instead of silently ignored.
-  if (patientId && !patients.some((p) => p.patient_id === patientId)) {
-    patients = [...patients, { patient_id: patientId, name: patientId, bed: "Not on the patient list", language: "en", condition: "other" }];
-  }
   renderBeds();
   if (patients.some((p) => p.patient_id === wanted)) choose(wanted);
-  else ui.startNote.textContent = "Choose the patient first.";
+  else ui.startNote.textContent = patients.length ? "Choose the patient first." : "No patients yet. Add one on the nurse dashboard, then reload this page.";
 }
 
 function renderSetupNet(): void {
@@ -157,7 +194,7 @@ function renderSetupNet(): void {
     ? "An earlier alert has not reached the nurse station yet. Please call a nurse."
     : backendOnline
       ? "Connected to the nurse station"
-      : "Nurse station not reachable. Showing the sample patients.";
+      : "Nurse station not reachable. Trying again.";
 }
 
 function renderBeds(): void {
@@ -281,10 +318,16 @@ async function start(): Promise<void> {
 function connect(): void {
   backendOnline = false;
   const socket = new TickSocket(wsUrlFor(BACKEND, patientId));
+  tickSocket = socket;
   socket.onStatus = (online) => {
     backendOnline = online;
     if (online) outbox.kick(); // deliver anything that is waiting, right away
     renderStatus();
+  };
+  // Watching never stops for this: the screen asks for a sign-in and alerts wait on the phone.
+  socket.onSignedOut = () => {
+    $("signed-out").hidden = false;
+    ui.dim.hidden = true;
   };
   socket.onHelpComing = (m) => {
     if (phase === "asking") helpWaiting = m;
@@ -363,6 +406,7 @@ function scoreLoop(): void {
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
   const signals = { face, body: bodySig, sound: soundSig };
+  allSignalsLive = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]);
   const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
   const score = smoother.push(now, fuseScore(signals, undefined, faceVisible, clearPainFace(faceCues)));
   current = { score, signals, reasons: pickReasons(cues), cues };
@@ -545,4 +589,5 @@ function renderBlinks(): void {
   ui.blink2.classList.toggle("on", blinks.count >= 2);
 }
 
+if (params.get("training") === "1") attachTrainingCapture(() => (allSignalsLive && phase === "watching" ? current.signals : null));
 void init();

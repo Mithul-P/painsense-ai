@@ -6,12 +6,15 @@
 /ws/dashboard: a caregiver screen. Gets a snapshot first, then live messages.
 """
 
+import asyncio
 import json
 import logging
+import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from ..auth import ws_authorized
 from ..models import BedsideStatusMessage, SnapshotMessage, Tick, utc_now
 
 log = logging.getLogger("painsense.ws")
@@ -20,13 +23,20 @@ router = APIRouter()
 
 # Custom close code: the patient_id in the URL is not a known patient.
 CLOSE_UNKNOWN_PATIENT = 4404
+# Custom close code: nobody is signed in on this device (any more).
+CLOSE_SIGN_IN = 4401
+# How often an open connection is checked again. Each check also keeps the session alive.
+AUTH_CHECK_S = 30
 
 
 @router.websocket("/ws/bedside/{patient_id}")
 async def bedside_ws(websocket: WebSocket, patient_id: str):
     state = websocket.app.state
     manager = state.manager
-    await websocket.accept()  # accept first, so the phone sees the close code below
+    await websocket.accept()  # accept first, so the phone sees the close codes below
+    if not await ws_authorized(websocket):
+        await websocket.close(code=CLOSE_SIGN_IN)
+        return
     if await state.repo.get_patient(patient_id) is None:
         await websocket.close(code=CLOSE_UNKNOWN_PATIENT, reason=f"Unknown patient: {patient_id}")
         return
@@ -35,9 +45,20 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
         await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=True, ts=utc_now()))
     log.info("Bedside %s connected", patient_id)
 
+    checked = time.monotonic()
     try:
         while True:
-            text = await websocket.receive_text()
+            try:
+                text = await asyncio.wait_for(websocket.receive_text(), timeout=AUTH_CHECK_S)
+            except TimeoutError:
+                text = None
+            if time.monotonic() - checked >= AUTH_CHECK_S:
+                checked = time.monotonic()
+                if not await ws_authorized(websocket):
+                    await websocket.close(code=CLOSE_SIGN_IN)
+                    break
+            if text is None:
+                continue
             try:
                 data = json.loads(text)
                 tick = Tick.model_validate(data)
@@ -65,6 +86,9 @@ async def dashboard_ws(websocket: WebSocket):
     state = websocket.app.state
     manager = state.manager
     await websocket.accept()
+    if not await ws_authorized(websocket):
+        await websocket.close(code=CLOSE_SIGN_IN)
+        return
 
     manager.add_dashboard(websocket)  # first, so nothing is lost while the snapshot is built
     try:
@@ -78,7 +102,13 @@ async def dashboard_ws(websocket: WebSocket):
         await manager.release(websocket)
         while True:
             # Dashboards send nothing in v1; reading just notices when they leave.
-            await websocket.receive_text()
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=AUTH_CHECK_S)
+            except TimeoutError:
+                pass
+            if not await ws_authorized(websocket):
+                await websocket.close(code=CLOSE_SIGN_IN)
+                break
     except WebSocketDisconnect:
         pass
     finally:

@@ -19,6 +19,8 @@
         </div>
       </header>
 
+      <p class="account" id="account" hidden><span id="account-name"></span><button class="quiet" id="sign-out">Sign out</button></p>
+
       <section aria-labelledby="who">
         <h2 id="who">Who is this phone for?</h2>
         <div class="beds" id="beds" role="radiogroup" aria-labelledby="who"></div>
@@ -57,6 +59,10 @@
       </header>
 
       <p class="undelivered" id="undelivered" role="alert" hidden></p>
+      <p class="undelivered" id="signed-out" role="alert" hidden>
+        This phone is signed out, so it cannot reach the nurses.
+        <button class="primary" id="sign-in-again">Sign in again</button>
+      </p>
 
       <div class="layout">
         <section class="camera" aria-label="Camera view">
@@ -89,11 +95,38 @@
           </div>
           <ul class="reasons" id="reasons" aria-label="Signs seen now"></ul>
 
+          <!-- Only with ?training=1: volunteers act, an observer labels. Numbers only, kept in this tab. -->
+          <section class="training" id="training-capture" aria-label="Training data from volunteers" hidden>
+            <h2>Training data from volunteers</h2>
+            <p>Only adult volunteers who agreed to take part. Never real patients, and never cause pain.</p>
+            <label class="field">Volunteer code<input id="training-participant" placeholder="V-001" maxlength="26" /></label>
+            <label class="check"><input type="checkbox" id="training-consent" /> The volunteer agrees to save these numbers</label>
+            <div class="training-actions">
+              <button class="quiet" id="training-neutral">Save as calm</button>
+              <button class="quiet" id="training-distress">Save as acted pain</button>
+              <button class="quiet" id="training-export">Download the file</button>
+              <button class="quiet" id="training-clear">Clear</button>
+            </div>
+            <p id="training-message" role="status"></p>
+          </section>
+
           <button class="quiet test-alert" id="test-alert" hidden>Send a test alert</button>
           <pre class="debug" id="debug" hidden></pre>
         </section>
       </div>
     </main>
+
+    <!-- Sign in: before choosing the bed, or again later without stopping the watch behind it. -->
+    <form class="login" id="login" hidden>
+      <img src="/favicon.svg" width="48" height="48" alt="" />
+      <h1>Sign in</h1>
+      <p id="login-why">Use your nurse account. No account yet? Create one on the nurse dashboard first.</p>
+      <label class="field">Email<input name="email" type="email" autocomplete="username" maxlength="254" required /></label>
+      <label class="field">Password<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required /></label>
+      <p class="login-error" id="login-error" role="alert"></p>
+      <button class="primary" id="login-btn" type="submit">Sign in</button>
+      <p class="private">Video and sound are checked on this phone and never leave it.</p>
+    </form>
 
     <!-- The question to the patient. The nurse is being called at the same time. -->
     <div class="ask" id="ask" hidden>

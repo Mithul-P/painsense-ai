@@ -4,6 +4,7 @@ Every key is optional. When a key is missing, the matching feature switches
 to its fallback (see README "Fallbacks"), so the server always starts.
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -36,7 +37,12 @@ class Settings(BaseSettings):
     # Language of the spoken alert: "en", or "patient" for the patient's own language.
     alert_voice: Literal["en", "patient"] = "en"
 
-    # Firebase: path to the service-account JSON file. Empty = in-memory storage.
+    # Adaption: offline training and read-only progress checks.
+    adaption_api_key: str = ""
+    adaption_dataset_id: str = "7acb3e8d-8ada-41c6-b722-be39a82fce1a"
+    adaption_experiment_id: str = ""
+
+    # Firebase: path to the service-account JSON file. Empty = SQLite in data_dir.
     firebase_credentials: str = ""
 
     # Comma-separated list of web origins allowed to call the API.
@@ -45,17 +51,39 @@ class Settings(BaseSettings):
     # Total time budget for creating an alert (explanation + voice), in seconds.
     alert_budget_s: float = 2.8
 
+    # Sign-in for nurses. New accounts need the ward's invite code; if none is set here, the
+    # backend makes one and keeps it in data/invite_code.txt.
+    auth_required: bool = True
+    registration_code: str = ""
+    session_secure: bool = True
+
+    # The sample patients (shared/mock/patients.json) the demo page plays. Off for a real ward.
+    demo_seed_patients: bool = True
+    # Accounts, patients and alerts are kept in data_dir (SQLite), unless Firebase is set.
+    use_memory_storage: bool = False
+    data_dir: Path = BACKEND_DIR / "data"
+
+    # Also serve the built dashboard (/) and phone page (/bedside/): one address when hosted.
+    serve_pages: bool = False
+
     audio_dir: Path = BACKEND_DIR / "audio_cache"
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"
 
-    @field_validator("gemini_api_key", "elevenlabs_api_key", "firebase_credentials", mode="before")
+    @field_validator(
+        "gemini_api_key", "elevenlabs_api_key", "adaption_api_key", "firebase_credentials", "registration_code", mode="before"
+    )
     @classmethod
     def _strip(cls, value: str | None) -> str:
         return (value or "").strip()
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        name = os.getenv("CODESPACE_NAME")
+        domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN")
+        if name and domain:
+            origins.extend(f"https://{name}-{port}.{domain}" for port in (5173, 5174, 8000))
+        return origins
 
 
 @lru_cache

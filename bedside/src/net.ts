@@ -2,20 +2,11 @@
 // so every call here fails quietly and reports "offline" instead of throwing.
 
 import { CONFIG } from "./config";
-import mockPatients from "./data/patients.json";
 import type { HelpComing, Patient, Tick } from "./types";
 
-/**
- * Where the backend is. Uses VITE_BACKEND_URL, except when the page is on https and the backend
- * is plain http (a phone using `npm run dev:https`): browsers block that ("mixed content"), so the
- * page talks to its own origin and the Vite dev server forwards /api and /ws to the backend.
- */
-export function resolveBackendUrl(envUrl: string | undefined, page: { protocol: string; origin: string }): string {
-  const url = (envUrl ?? "").trim().replace(/\/+$/, "");
-  if (!url) return page.origin;
-  if (page.protocol === "https:" && url.startsWith("http:")) return page.origin;
-  return url;
-}
+// The page and the backend always share one address: the Vite dev server forwards /api and /ws
+// (vite.config.ts), and when hosted the backend serves this page. The sign-in cookie needs that,
+// and so does a phone, because an https page may not talk to an http backend.
 
 export const wsUrlFor = (base: string, patientId: string): string =>
   `${base.replace(/^http/, "ws")}/ws/bedside/${encodeURIComponent(patientId)}`;
@@ -30,15 +21,46 @@ export async function fetchWithTimeout(url: string, init: RequestInit = {}, time
   }
 }
 
-/** Patient list from the backend, or the bundled copy of shared/mock/patients.json. */
-export async function loadPatients(base: string): Promise<{ patients: Patient[]; fromBackend: boolean }> {
+/** Who is signed in on this phone. "in" with an empty name means the backend asks nobody to sign in. */
+export async function getSession(base: string): Promise<{ state: "in" | "out" | "offline"; name: string }> {
   try {
-    const res = await fetchWithTimeout(`${base}/api/patients`);
-    if (res.ok) return { patients: (await res.json()) as Patient[], fromBackend: true };
+    const res = await fetchWithTimeout(`${base}/api/auth/me`);
+    if (res.ok) return { state: "in", name: ((await res.json()) as { name: string }).name };
+    if (res.status === 401) return { state: "out", name: "" };
   } catch {
     /* offline: fall through */
   }
-  return { patients: mockPatients as Patient[], fromBackend: false };
+  return { state: "offline", name: "" };
+}
+
+/** Signs in. Returns what went wrong, or null when it worked. */
+export async function signIn(base: string, email: string, password: string): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/auth/login`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) },
+      10_000,
+    );
+    if (res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+    return typeof body.detail === "string" ? body.detail : "Check the email and the password.";
+  } catch {
+    return "The nurse station is not reachable. Try again.";
+  }
+}
+
+export const signOut = (base: string): Promise<Response> => fetchWithTimeout(`${base}/api/auth/logout`, { method: "POST" });
+
+/** The ward's patients, or null when the backend is not reachable. Never sample patients: a phone
+ *  that seems to watch somebody who does not exist is dangerous. */
+export async function loadPatients(base: string): Promise<Patient[] | null> {
+  try {
+    const res = await fetchWithTimeout(`${base}/api/patients`);
+    if (res.ok) return (await res.json()) as Patient[];
+  } catch {
+    /* offline: fall through */
+  }
+  return null;
 }
 
 /** The spoken question as audio bytes, or null when the backend has no voice (204) or is down. */
@@ -76,6 +98,9 @@ export function parseHelpComing(data: unknown): HelpComing | null {
   }
 }
 
+/** The backend closes the connection with this code when nobody is signed in (any more). */
+const CLOSE_SIGN_IN = 4401;
+
 /** Keeps a WebSocket open to /ws/bedside/{patient_id}, reconnecting with backoff when it drops. */
 export class TickSocket {
   private ws: WebSocket | null = null;
@@ -86,6 +111,9 @@ export class TickSocket {
   onStatus: ((online: boolean) => void) | null = null;
   /** The backend says a caregiver acknowledged the alert and is coming. */
   onHelpComing: ((m: HelpComing) => void) | null = null;
+
+  /** Nobody is signed in on this phone any more. It keeps trying, so signing in again is enough. */
+  onSignedOut: (() => void) | null = null;
 
   constructor(private url: string) {}
 
@@ -103,8 +131,9 @@ export class TickSocket {
       this.backoff = 0;
       this.setOnline(true);
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       this.setOnline(false);
+      if (e.code === CLOSE_SIGN_IN) this.onSignedOut?.();
       this.scheduleReconnect();
     };
     ws.onerror = () => ws.close();
@@ -112,6 +141,13 @@ export class TickSocket {
       const m = parseHelpComing(e.data);
       if (m) this.onHelpComing?.(m);
     };
+  }
+
+  /** Try now instead of waiting. */
+  retry(): void {
+    this.backoff = 0;
+    clearTimeout(this.timer);
+    if (!this.online) this.connect();
   }
 
   private scheduleReconnect(): void {

@@ -20,8 +20,6 @@ export interface SocketOptions {
   url: string
   onMessage: (m: DashboardMessage) => void
   onState: (s: ConnectionState) => void
-  /** Called for each failed attempt while the socket has never opened yet. */
-  onFailedAttempt?: (attempt: number) => void
   WebSocketImpl?: typeof WebSocket
 }
 
@@ -31,17 +29,13 @@ export function openDashboardSocket(opts: SocketOptions): () => void {
   let attempt = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
-  let everOpened = false
 
   const connect = () => {
     if (stopped) return
     opts.onState(attempt === 0 ? { kind: 'connecting' } : { kind: 'reconnecting', attempt, retryAt: Date.now() })
-    let opened = false
     const sock = new WS(opts.url)
     ws = sock
     sock.onopen = () => {
-      opened = true
-      everOpened = true
       attempt = 0
       opts.onState({ kind: 'live' })
     }
@@ -56,7 +50,6 @@ export function openDashboardSocket(opts: SocketOptions): () => void {
     sock.onclose = () => {
       if (ws !== sock || stopped) return
       attempt += 1
-      if (!opened && !everOpened) opts.onFailedAttempt?.(attempt)
       const delay = backoffDelay(attempt)
       opts.onState({ kind: 'reconnecting', attempt, retryAt: Date.now() + delay })
       timer = setTimeout(connect, delay)

@@ -1,15 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertQueue } from './components/AlertQueue'
+import { AuthGate } from './components/AuthGate'
 import { Header } from './components/Header'
+import { IntegrationPanel } from './components/IntegrationPanel'
 import { ModeBanner } from './components/ModeBanner'
+import { PatientRegistration } from './components/PatientRegistration'
 import { WardGrid } from './components/WardGrid'
 import { WardSummary } from './components/WardSummary'
 import { useAnnouncer } from './hooks/useAnnouncer'
 import { useHashRoute, wardHref } from './hooks/useHashRoute'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
-import { useWard } from './hooks/useWard'
-import { BACKEND_URL } from './lib/config'
+import { NurseContext } from './hooks/useNurse'
+import { useWard, type Mode } from './hooks/useWard'
+import { USE_MOCK } from './lib/config'
 import { awaitingOutcome, openAlerts, recentlyAcked } from './state/ward'
 
 // The detail page carries the charting library; load it only when opened.
@@ -17,7 +21,22 @@ const DemoStage = lazy(() => import('./demo/DemoStage').then((m) => ({ default: 
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
 
 export default function App() {
-  const { state, conn, mode, backend, ack, recordOutcome, retryLive } = useWard()
+  const [sample, setSample] = useState(USE_MOCK)
+  if (sample) return <Ward mode="sample" onLeave={USE_MOCK ? undefined : () => setSample(false)} />
+  return (
+    <AuthGate onSample={() => setSample(true)}>
+      {(nurse, signOut) => (
+        <NurseContext value={nurse}>
+          <Ward mode="live" nurse={nurse} onLeave={signOut} />
+        </NurseContext>
+      )}
+    </AuthGate>
+  )
+}
+
+/** `onLeave`: sign out, or leave the sample patients. */
+function Ward({ mode, nurse, onLeave }: { mode: Mode; nurse?: string; onLeave?: () => void }) {
+  const { state, conn, backend, ack, recordOutcome } = useWard(mode)
   const now = useNow(1000)
   const { patientId, demo } = useHashRoute()
   const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'light')
@@ -67,8 +86,10 @@ export default function App() {
         onUnlock={unlock}
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        nurse={nurse}
+        onSignOut={onLeave}
       />
-      <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
+      {mode === 'sample' && <ModeBanner onLeave={onLeave} />}
 
       <main id="main" className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* One patient's page must never hide that another one is waiting. */}
@@ -94,8 +115,9 @@ export default function App() {
             <WardSummary state={state} open={open} now={now} />
             <div className="grid gap-8 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]">
               {queue}
-              <WardGrid state={state} now={now} />
+              {mode === 'live' ? <PatientRegistration>{(button, form) => <WardGrid state={state} now={now} actions={button}>{form}</WardGrid>}</PatientRegistration> : <WardGrid state={state} now={now} />}
             </div>
+            {mode === 'live' && <IntegrationPanel />}
           </>
         )}
       </main>

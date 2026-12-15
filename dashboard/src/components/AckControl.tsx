@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { useNurse } from '../hooks/useNurse'
 import { Button } from './Button'
 import { NURSE_KEY } from './NurseName'
 
@@ -8,10 +9,12 @@ interface Props {
   patientName: string
 }
 
-// "I'm on my way": one press tells every screen that a nurse is going. If no
-// name is saved on this device yet, it asks once and remembers it.
+// "I'm on my way": one press tells every screen that a nurse is going. It uses
+// the signed-in nurse's name; without sign-in it asks once and remembers it.
 export function AckControl({ onAck, patientName }: Props) {
-  const [name, setName] = useLocalStorage<string>(NURSE_KEY, '')
+  const signedIn = useNurse()
+  const [saved, setName] = useLocalStorage<string>(NURSE_KEY, '')
+  const name = signedIn || saved
   const [asking, setAsking] = useState(false)
   const [draft, setDraft] = useState(name)
   const [busy, setBusy] = useState(false)
@@ -79,16 +82,18 @@ export function AckControl({ onAck, patientName }: Props) {
       {name && !busy && (
         <p className="text-sm text-secondary">
           As {name}.{' '}
-          <button
-            type="button"
-            className="underline underline-offset-4 hover:text-primary"
-            onClick={() => {
-              setDraft(name)
-              setAsking(true)
-            }}
-          >
-            Change
-          </button>
+          {!signedIn && (
+            <button
+              type="button"
+              className="underline underline-offset-4 hover:text-primary"
+              onClick={() => {
+                setDraft(name)
+                setAsking(true)
+              }}
+            >
+              Change
+            </button>
+          )}
         </p>
       )}
       {error && (

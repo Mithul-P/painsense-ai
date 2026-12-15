@@ -62,7 +62,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
   const sinkRef = useRef<DemoSink | null>(null)
   const timerRef = useRef<number | null>(null)
 
-  const live = mode.kind === 'live'
+  const live = mode === 'live'
   const frame = frames[frames.length - 1] ?? null
   const patientLive = state.patients[scenario.patientId]
   const language = patientLive?.patient.language ?? 'en'

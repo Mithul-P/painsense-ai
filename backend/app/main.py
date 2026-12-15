@@ -1,6 +1,6 @@
 """FastAPI app. Run with:  uvicorn app.main:app --reload --port 8000  (from backend/)
 
-On startup this picks storage (Firestore or in-memory), switches Gemini and
+On startup this picks storage (Firestore, SQLite or in-memory), switches Gemini and
 ElevenLabs on if their keys are set, and logs what is on and what is in
 fallback mode.
 """
@@ -9,10 +9,13 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
-from .config import Settings, get_settings
+from .auth import Accounts, origin_ok, principal, router as auth_router, ward_invite_code
+from .config import REPO_DIR, Settings, get_settings
 from .connections import ConnectionManager
 from .routes import api, ws
 from .services import phrases
@@ -36,6 +39,11 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.settings = settings
+        app.state.accounts = Accounts(settings.data_dir / "accounts.sqlite3")
+        app.state.invite_code = ward_invite_code(settings) if settings.auth_required else ""
+        app.state.auth_attempts = {}
+        app.state.integration_results = {}
+        app.state.adaption_progress = {}
         app.state.repo = await create_repository(settings)
         app.state.manager = ConnectionManager()
         app.state.explainer = Explainer(settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout_s)
@@ -60,7 +68,7 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
             "PainSense backend ready. Gemini: %s, ElevenLabs: %s, storage: %s",
             f"on ({settings.gemini_model})" if app.state.explainer.enabled else "off (template sentences)",
             f"on ({settings.elevenlabs_model})" if app.state.voice.enabled else "off (audio_url null, prompt 204)",
-            "Firestore" if app.state.repo.persistent else "in-memory",
+            getattr(app.state.repo, "storage_name", "Firestore" if app.state.repo.persistent else "in-memory"),
         )
         warm = asyncio.create_task(_warm_prompts(app.state.voice)) if app.state.voice.enabled else None
         yield
@@ -81,9 +89,42 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def account_guard(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api/") and settings.auth_required:
+            if request.method not in ("GET", "HEAD", "OPTIONS") and not origin_ok(request):
+                return JSONResponse({"detail": "Origin not allowed"}, status_code=403)
+            public = {"/api/health", "/api/auth/login", "/api/auth/register"}
+            if request.method != "OPTIONS" and path not in public:
+                user = await principal(request)
+                if not user:
+                    return JSONResponse({"detail": "Sign in required"}, status_code=401)
+                request.state.user = user
+        response = await call_next(request)
+        if path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.include_router(auth_router)
     app.include_router(api.router)
     app.include_router(ws.router)
+    if settings.serve_pages:
+        _serve_pages(app)
     return app
+
+
+def _serve_pages(app: FastAPI) -> None:
+    """One address for everything: the dashboard at /, the phone page at /bedside/.
+    Both must be built first (npm run build)."""
+
+    @app.get("/bedside", include_in_schema=False)
+    async def bedside() -> RedirectResponse:
+        return RedirectResponse("/bedside/")
+
+    app.mount("/bedside", StaticFiles(directory=REPO_DIR / "bedside" / "dist", html=True), name="bedside")
+    app.mount("/", StaticFiles(directory=REPO_DIR / "dashboard" / "dist", html=True), name="dashboard")
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

@@ -1,4 +1,5 @@
 import { BellRing, CircleCheck } from 'lucide-react'
+import { useNurse } from '../hooks/useNurse'
 import { WATCH_FROM } from '../lib/bands'
 import { formatDuration } from '../lib/time'
 import { alertStats, connectivity, type WardState } from '../state/ward'
@@ -8,6 +9,7 @@ import { NurseName } from './NurseName'
 // The first thing a nurse reads: is anyone waiting for help? Then how the
 // other beds are, and whether alerts are answered fast and can be trusted.
 export function WardSummary({ state, open, now }: { state: WardState; open: Alert[]; now: number }) {
+  const nurse = useNurse()
   const waiting = new Set(open.map((a) => a.patient_id))
   let watch = 0
   let calm = 0
@@ -50,7 +52,7 @@ export function WardSummary({ state, open, now }: { state: WardState; open: Aler
             <dd className="text-xl leading-7 font-semibold tabular-nums">{stats.judged ? `${stats.real} of ${stats.judged}` : '–'}</dd>
           </div>
         </dl>
-        <NurseName />
+        {!nurse && <NurseName />}
       </div>
     </section>
   )

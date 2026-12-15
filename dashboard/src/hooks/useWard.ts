@@ -1,38 +1,20 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import type { Backend, ConnectionState } from '../api/backend'
 import { createLiveBackend } from '../api/live'
-import { BACKEND_URL, USE_MOCK } from '../lib/config'
+import { BACKEND_URL } from '../lib/config'
 import { MockBackend } from '../mock/mockBackend'
 import { initialWardState, wardReducer } from '../state/ward'
 import type { Outcome } from '../types'
 
-export type Mode =
-  | { kind: 'live' }
-  | { kind: 'mock'; reason: 'configured' | 'unreachable' }
+export type Mode = 'live' | 'sample'
 
-// Owns the connection and the ward state.
-//  - VITE_USE_MOCK=true            -> mock from the start
-//  - otherwise                     -> live; if the very first connection
-//    attempts fail, switch to mock and say so in a banner. "Try again"
-//    goes back to live.
-export function useWard() {
-  const [mode, setMode] = useState<Mode>(USE_MOCK ? { kind: 'mock', reason: 'configured' } : { kind: 'live' })
+// Owns the connection and the ward state: the real backend, or sample patients
+// that run in this browser. It never switches by itself, because sample
+// patients that look like real ones would hide that nobody is being watched.
+export function useWard(mode: Mode) {
   const [conn, setConn] = useState<ConnectionState>({ kind: 'connecting' })
   const [state, dispatch] = useReducer(wardReducer, initialWardState)
-  const modeRef = useRef(mode)
-  modeRef.current = mode
-
-  const backend: Backend = useMemo(
-    () =>
-      mode.kind === 'mock'
-        ? new MockBackend()
-        : createLiveBackend(BACKEND_URL, {
-            onUnreachable: () => {
-              if (modeRef.current.kind === 'live') setMode({ kind: 'mock', reason: 'unreachable' })
-            },
-          }),
-    [mode],
-  )
+  const backend: Backend = useMemo(() => (mode === 'sample' ? new MockBackend() : createLiveBackend(BACKEND_URL)), [mode])
 
   useEffect(() => {
     dispatch({ type: 'reset' })
@@ -76,7 +58,5 @@ export function useWard() {
     [backend],
   )
 
-  const retryLive = useCallback(() => setMode({ kind: 'live' }), [])
-
-  return { state, conn, mode, backend, ack, recordOutcome, retryLive }
+  return { state, conn, backend, ack, recordOutcome }
 }

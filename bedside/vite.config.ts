@@ -7,17 +7,18 @@ import basicSsl from "@vitejs/plugin-basic-ssl";
 //                         because phone browsers only allow the camera on https pages.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  // The dev server forwards /api and /ws to the backend. The page uses this when it is
-  // opened over https (a phone), because an https page may not talk to an http backend.
+  // The page always talks to its own address, and the dev server forwards /api and /ws to the
+  // backend. The sign-in cookie needs one address, and an https page (a phone) may not talk to http.
   const backend = env.VITE_BACKEND_URL || "http://localhost:8000";
   return {
+    base: "./", // when hosted, this page lives at /bedside/
     plugins: mode === "https" ? [basicSsl()] : [],
     server: {
       port: 5174,
       strictPort: true,
       proxy: {
-        "/api": { target: backend, changeOrigin: true },
-        "/ws": { target: backend.replace(/^http/, "ws"), ws: true, changeOrigin: true },
+        "/api": { target: backend },
+        "/ws": { target: backend.replace(/^http/, "ws"), ws: true },
       },
     },
     preview: { port: 5174 },
