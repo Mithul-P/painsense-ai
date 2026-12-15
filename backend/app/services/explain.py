@@ -74,8 +74,8 @@ def build_prompt(event: PainEvent, language: str) -> str:
     return (
         "You write alerts for nurses caring for a non-verbal patient. "
         "Write ONE short, calm sentence in plain English (under 25 words) that starts with "
-        "'Possible pain:' and says which cues were seen, for how long, and the blink answer. "
-        "Do not diagnose, do not give medical advice, do not invent cues.\n"
+        "'Possible pain:' and says which cues were seen during the observation window and the blink answer. "
+        "Do not diagnose, do not give medical advice, do not invent cues. Never interpret awaiting or absent blink response as no pain. Duration is the observation window, not necessarily continuous pain.\n"
         f"Cues: {', '.join(cues)}\n"
         f"Duration: {_format_duration(event.duration_s)} seconds\n"
         f"Pain score: {event.score:.1f} out of 10\n"
