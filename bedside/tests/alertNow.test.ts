@@ -30,7 +30,13 @@ describe("the alert with the real limits", () => {
     expect(firedAt(() => 5.4, 20_000)).toEqual([]);
   });
 
-  it("can call again one minute later", () => {
+  it("is a new alert every time the score goes above 5.5 again", () => {
+    const fired = firedAt((t) => (t % 20_000 >= 10_000 ? 7 : 1), 59_000); // three grimaces in one minute
+    expect(fired).toHaveLength(3);
+  });
+
+  it("is one alert while the score swings around the limit, and calls again after a minute", () => {
+    expect(firedAt((t) => (t % 8_000 < 4_000 ? 6 : 5.2), 55_000)).toHaveLength(1);
     expect(firedAt(() => 7, 65_000)).toHaveLength(2);
   });
 });

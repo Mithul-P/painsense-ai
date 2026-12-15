@@ -32,7 +32,9 @@ export const CONFIG = {
     severeThreshold: 8,
     // ...this long in total is enough.
     severeSustainMs: 500,
-    // After an alert, no new alert for this long (per patient, i.e. per phone).
+    // After an alert the score must fall below this, then the next rise above the limit is a new alert.
+    releaseBelow: 5,
+    // If it never falls, the nurse is called again after this long.
     cooldownMs: 60_000,
   },
 
@@ -143,6 +145,11 @@ export const CONFIG = {
     breathingMax: 0.3,
   },
 
+  // A hand held up beside or above the head for this long calls the nurse. It must be down for
+  // `lowerMs` before the next call.
+  hand: { holdMs: 1000, lowerMs: 2000 },
+  // The help board: how long each choice stays lit when the patient chooses with the eyes.
+  board: { lightMs: 5000 },
   blink: {
     // The person's own open eyes are learned from this many milliseconds. The eyes count as closed
     // when the score has gone this share of the way from "open" to `fullyClosed`, and at least

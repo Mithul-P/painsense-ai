@@ -92,7 +92,8 @@ export function useAnnouncer(open: Alert[], { enabled, audioSrc, patientFor }: O
     playing.current = true
     while (queue.current.length) {
       const next = queue.current.shift()!
-      await announce(next)
+      // Some browsers never say that they finished speaking. The next alert must not wait for that.
+      await Promise.race([announce(next).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 25_000))])
     }
     playing.current = false
   }, [announce])

@@ -1,5 +1,6 @@
 // The alert rule: the smoothed score (the average of 3 seconds) reached 5.5 and was there for half a
-// second. Then nothing new for one minute. The times are in CONFIG.alert: a ward that wants fewer
+// second. Once it has fallen below 5 again, the next rise above 5.5 is a new alert. While it stays
+// high without a break, the nurse is called again after one minute. The times are in CONFIG.alert: a ward that wants fewer
 // alerts can ask for more seconds, added up over the last 20 seconds because pain comes in waves.
 
 import { CONFIG } from "./config";
@@ -33,9 +34,17 @@ export class AlertRule {
     private severeThreshold: number = CONFIG.alert.severeThreshold,
     private severeSustainMs: number = CONFIG.alert.severeSustainMs,
     private windowMs: number = CONFIG.alert.windowMs,
+    private releaseBelow: number = CONFIG.alert.releaseBelow,
   ) {}
 
+  /** The pain went down after an alert, so the next rise is a new one. Also called while the
+   *  patient is being asked. Not at 5.4: a score that swings around the limit is one alert. */
+  noticeDrop(score: number): void {
+    if (score < this.releaseBelow) this.cooldownUntil = -Infinity;
+  }
+
   update(score: number, now: number): AlertUpdate {
+    this.noticeDrop(score);
     if (now < this.cooldownUntil) {
       this.spans = [];
       this.last = null;
@@ -55,7 +64,7 @@ export class AlertRule {
     return { state: "building", fired: false, aboveForS };
   }
 
-  /** Starts counting again from zero. The minute of quiet after an alert stay. For after a
+  /** Starts counting again from zero. The quiet time after an alert stays. For after a
    *  break in the readings, which must not count as time in pain. */
   forget(): void {
     this.spans = [];
