@@ -45,13 +45,13 @@ export class CommunicationBoard {
  }
  close(){this.stopScan();this.calibration=null;this.stopVoice();if(this.dialog.open)this.dialog.close();}
  private setStatus(text:string){$("communication-status").textContent=text;}
- private stopVoice(){this.voiceEpoch++;this.controller?.abort();this.controller=null;if(this.audio){this.audio.pause();this.audio=null;}if("speechSynthesis" in window)speechSynthesis.cancel();this.voiceUntil=performance.now()+1200;}
+ private stopVoice(){const wasSpeaking=this.speaking;this.voiceEpoch++;this.controller?.abort();this.controller=null;if(this.audio){this.audio.pause();this.audio=null;}if("speechSynthesis" in window)speechSynthesis.cancel();this.voiceUntil=wasSpeaking?performance.now()+1200:0;}
  private async voice(key:Need|Place|"send"|"back",epoch:number){
   if(!this.voiceEnabled)return;
   const generation=++this.voiceEpoch;this.voiceUntil=performance.now()+7000;
   const valid=()=>this.active&&epoch===this.scanEpoch&&generation===this.voiceEpoch;
   const text=key==="send"||key==="back"?this.t[key]:labels[this.l][key];
-  if(key!=="send"&&key!=="back"){
+  {
    const c=new AbortController();this.controller=c;
    const timeout=setTimeout(()=>c.abort(),2500);
    try{
