@@ -6,4 +6,5 @@
 **/.env
 backend/data
 backend/audio_cache
-training
+training/*
+!training/bootstrap_model.json

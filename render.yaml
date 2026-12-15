@@ -7,9 +7,9 @@ services:
     region: singapore
     healthCheckPath: /api/health
     envVars:
-      - key: REGISTRATION_CODE
-        generateValue: true
       - key: GEMINI_API_KEY
         sync: false
       - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ADAPTION_API_KEY
         sync: false
