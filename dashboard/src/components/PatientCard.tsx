@@ -38,7 +38,7 @@ export function PatientCard({ live, alert, now }: Props) {
       {alert && (
         <div className="flex h-10 items-center justify-between gap-3 bg-attention px-5 text-on-attention">
           <span className="inline-flex items-center gap-2 text-sm font-semibold">
-            <BellRing size={16} strokeWidth={2} aria-hidden="true" /> Care review requested
+            <BellRing size={16} strokeWidth={2} aria-hidden="true" /> {alert.source === "patient_request" ? "Patient needs assistance" : "Care review requested"}
           </span>
           <span className="font-mono text-sm tabular-nums">{since(alert.created_at, now)}</span>
         </div>
@@ -58,6 +58,7 @@ export function PatientCard({ live, alert, now }: Props) {
           </p>
         </div>
 
+        {alert?.source === "patient_request" && <p className="text-sm font-medium text-attention-text">{alert.explanation}</p>}
         <div className="patient-outcome text-sm" data-review={outcome?.status === 'review' || outcome?.status === 'watch'}>
           <p className="font-semibold">{quiet ? 'No current observation' : outcome?.status === 'review' ? 'Possible discomfort · review' : incomplete ? 'Observation incomplete' : outcome?.status === 'watch' ? 'Elevated cues · watch closely' : outcome?.status === 'low' ? 'No strong cues observed' : 'Awaiting completed observation'}</p>
           <p className="mt-1 text-xs">{outcome ? '10-second assessment · ' + Math.round(outcome.coverage*100) + '% sample coverage' : 'Check bedside connection and patient positioning.'}</p>
