@@ -1,0 +1,40 @@
+"""Verify role separation and migrated caregiver sessions."""
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+from app.main import create_app
+from conftest import make_settings
+
+def test_patient_isolation(tmp_path):
+    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False,
+                             use_memory_storage=False, session_secure=False,
+                             registration_code="test-private-invite-code")
+    caregiver = {"email":"staff@example.test","password":"caregiver-demo-password",
+                 "name":"Caregiver","invite_code":"test-private-invite-code"}
+    credentials = {"email":"volunteer@example.test","password":"patient-demo-password"}
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/auth/register",json=caregiver).status_code == 201
+        for identifier in ("bed-a","bed-b"):
+            patient = {"patient_id":identifier,"name":"Demo Volunteer","bed":identifier,"language":"en","condition":"other"}
+            assert client.post("/api/patients",json=patient).status_code == 201
+        assert client.post("/api/patients/bed-a/account",json=credentials).status_code == 201
+        assert client.post("/api/auth/logout").status_code == 200
+        assert client.post("/api/auth/login",json=credentials).status_code == 401
+        assert client.post("/api/auth/patient/login",json=credentials).status_code == 200
+        assert client.get("/api/auth/me").json()["role"] == "patient"
+        assert [p["patient_id"] for p in client.get("/api/patients").json()] == ["bed-a"]
+        assert client.get("/api/alerts").status_code == 403
+        assert client.get("/api/status").status_code == 403
+        assert client.post("/api/integrations/check/gemini").status_code == 403
+        assert client.get("/api/tts/prompt?patient_id=bed-b").status_code == 403
+        assert client.get("/api/fusion/model").json()["clinical_validation"] is False
+        event={"patient_id":"bed-b","ts":"2026-12-15T00:00:00Z","score":7,"signals":{"face":.8,"body":.5,"sound":.7},"reasons":["brow_lowering"],"duration_s":10,"confirmed":"no_response"}
+        assert client.post("/api/events",json=event).status_code == 403
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws/dashboard"):
+                pass
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws/bedside/bed-b"):
+                pass
+        with client.websocket_connect("/ws/bedside/bed-a"):
+            pass
