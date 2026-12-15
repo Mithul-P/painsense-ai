@@ -2,7 +2,6 @@ import { Activity, BellRing, HeartPulse, ShieldCheck, Users, Timer } from 'lucid
 import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { AuthGate, type User } from './components/AuthGate'
-import { IntegrationPanel } from './components/IntegrationPanel'
 import { PatientRegistration } from './components/PatientRegistration'
 import { AlertQueue } from './components/AlertQueue'
 import { Header } from './components/Header'
@@ -78,8 +77,8 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
             <section aria-label="Care monitoring overview" className="clinical-hero relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-8">
               <HeartPulse size={160} strokeWidth={0.7} className="pointer-events-none absolute -right-3 -bottom-9 hidden text-white opacity-10 sm:block" aria-hidden="true" />
               <p className="hero-kicker mb-2 text-xs font-semibold tracking-widest uppercase">Caregiver workspace · {mode.kind === 'mock' ? 'Simulation' : 'Monitoring'}</p>
-              <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Care that notices.</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">Identify possible discomfort in patients who cannot speak up, with facial, movement and sound cues.</p>
+              <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Ward overview</h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">See who needs attention, track bedside connectivity and respond to patient alerts.</p>
               <p className="mt-5 flex items-center gap-2 text-xs"><ShieldCheck size={16} aria-hidden="true" /> Bedside video and audio stay on the device</p>
             </section>
             <section aria-label="Ward metrics" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -104,7 +103,6 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
           <AlertQueue caregiverName={user.email ? user.name : undefined} open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
         </aside>
         </div>
-        {!patientId && mode.kind === 'live' && <IntegrationPanel />}
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line py-4 text-xs text-muted">
           <span>PainSense AI · Hack Nexus · Caregiver decision support</span>
           <span>Experimental cue score, not a diagnosis. A low score does not rule out pain.</span>
