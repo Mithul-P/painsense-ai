@@ -54,6 +54,10 @@ export interface Alert {
   status: AlertStatus
   acked_at: Timestamp | null
   acked_by: string | null
+  source?: "patient_request"
+  need?: "water" | "position" | "discomfort" | "temperature" | "restroom" | "caregiver"
+  location?: "head" | "chest" | "abdomen" | "arms" | "legs" | "back" | "unsure"
+  selection_method?: "blink" | "touch" | "assisted"
   feedback?: "supported" | "false_alarm" | "uncertain"
   feedback_by?: string
   feedback_at?: Timestamp
