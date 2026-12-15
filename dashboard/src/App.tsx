@@ -1,6 +1,8 @@
 import { Activity, BellRing, HeartPulse, ShieldCheck, Users, Timer } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
+import { AuthGate, type User } from './components/AuthGate'
+import { PatientRegistration } from './components/PatientRegistration'
 import { AlertQueue } from './components/AlertQueue'
 import { Header } from './components/Header'
 import { ModeBanner } from './components/ModeBanner'
@@ -18,6 +20,10 @@ import { connectivity, openAlerts, recentlyAcked } from './state/ward'
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
 
 export default function App() {
+  return <AuthGate>{(user, logout) => <WardApp user={user} logout={logout} />}</AuthGate>
+}
+
+function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const { state, conn, mode, backend, ack, retryLive } = useWard()
   const now = useNow(1000)
   const { patientId } = useHashRoute()
@@ -59,6 +65,10 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       />
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
+        <p className="text-sm text-secondary">Signed in as <strong>{user.name}</strong></p>
+        {user.email && <button className="rounded-lg border border-line bg-card px-3 py-2 text-sm" onClick={() => { void logout().catch(() => window.alert('Could not sign out. Check the connection and try again.')) }}>Sign out</button>}
+      </div>
       <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
 
       <main id="main" className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
@@ -86,11 +96,11 @@ export default function App() {
               <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
             </Suspense>
           ) : (
-            <WardGrid state={state} now={now} />
+            <>{mode.kind === 'live' && <PatientRegistration />}<WardGrid state={state} now={now} /></>
           )}
         </div>
         <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
-          <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
+          <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
         </aside>
         </div>
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line py-4 text-xs text-muted">
