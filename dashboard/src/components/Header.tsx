@@ -19,15 +19,15 @@ const quiet =
 
 export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnlock, theme, onToggleTheme }: Props) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-bar">
+    <header className="ward-top sticky top-0 z-20 border-b border-line bg-bar">
       <div className="mx-auto flex min-h-16 max-w-[1600px] flex-wrap items-center gap-2 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
         <a href={wardHref} className="flex items-center gap-3 rounded-md">
-          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
             <rect width="32" height="32" rx="8" className="fill-accent" />
             <path d="M6 17h5l3-7 4 13 3-6h5" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="text-[17px] font-medium">PainSense AI</span>
-          <span className="hidden text-sm text-muted sm:inline">Caregiver portal</span>
+          <span className="text-[19px] font-semibold tracking-tight">PainSense AI</span>
+          <span className="hidden text-sm text-muted sm:inline">Care coordination</span>
         </a>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -52,10 +52,10 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
           <button
             type="button"
             onClick={onToggleTheme}
-            className={quiet}
+            className="theme-control"
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           >
-            {theme === 'dark' ? <Sun size={16} strokeWidth={1.5} aria-hidden="true" /> : <Moon size={16} strokeWidth={1.5} aria-hidden="true" />}
+            {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
         </div>
       </div>
