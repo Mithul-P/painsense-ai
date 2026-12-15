@@ -3,26 +3,29 @@ import { AlertQueue } from './components/AlertQueue'
 import { Header } from './components/Header'
 import { ModeBanner } from './components/ModeBanner'
 import { WardGrid } from './components/WardGrid'
+import { WardSummary } from './components/WardSummary'
 import { useAnnouncer } from './hooks/useAnnouncer'
-import { useHashRoute } from './hooks/useHashRoute'
+import { useHashRoute, wardHref } from './hooks/useHashRoute'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
 import { useWard } from './hooks/useWard'
 import { BACKEND_URL } from './lib/config'
-import { openAlerts, recentlyAcked } from './state/ward'
+import { awaitingOutcome, openAlerts, recentlyAcked } from './state/ward'
 
 // The detail page carries the charting library; load it only when opened.
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
 
 export default function App() {
-  const { state, conn, mode, backend, ack, retryLive } = useWard()
+  const { state, conn, mode, backend, ack, recordOutcome, retryLive } = useWard()
   const now = useNow(1000)
   const { patientId } = useHashRoute()
-  const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'dark')
+  const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'light')
   const [soundOn, setSoundOn] = useLocalStorage<boolean>('painsense.sound', true)
 
   const open = useMemo(() => openAlerts(state), [state])
   const acked = useMemo(() => recentlyAcked(state), [state])
+  const unanswered = awaitingOutcome(state, now)
+  const others = open.filter((a) => a.patient_id !== patientId)
   const patientFor = useCallback((id: string) => state.patients[id]?.patient, [state.patients])
   const audioSrc = useCallback((u: string) => backend.audioSrc(u), [backend])
 
@@ -54,19 +57,35 @@ export default function App() {
       />
       <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
 
-      <main id="main" className="mx-auto grid max-w-[1600px] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-8 lg:py-8">
-        <div className="order-2 min-w-0 lg:order-1">
-          {patientId ? (
-            <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
-              <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
-            </Suspense>
-          ) : (
-            <WardGrid state={state} now={now} />
-          )}
-        </div>
-        <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
-          <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
-        </aside>
+      <main id="main" className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {/* One patient's page must never hide that another one is waiting. */}
+        {patientId && others.length > 0 && (
+          <a href={wardHref} className="-mb-2 flex items-center justify-between gap-4 rounded-xl bg-pain px-5 py-3 font-semibold text-on-pain">
+            {others.map((a) => patientFor(a.patient_id)?.name ?? a.patient_id).join(', ')} {others.length > 1 ? 'need' : 'needs'} help
+            <span className="underline underline-offset-4">Show</span>
+          </a>
+        )}
+        {patientId ? (
+          <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
+            <PatientDetail patientId={patientId} state={state} backend={backend} now={now} onAck={ack} onOutcome={recordOutcome} />
+          </Suspense>
+        ) : (
+          <>
+            <WardSummary state={state} open={open} now={now} />
+            <div className="grid gap-8 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]">
+              <AlertQueue
+                open={open}
+                unanswered={unanswered}
+                acked={acked}
+                patientFor={patientFor}
+                now={now}
+                onAck={ack}
+                onOutcome={recordOutcome}
+              />
+              <WardGrid state={state} now={now} />
+            </div>
+          </>
+        )}
       </main>
     </div>
   )

@@ -1,25 +1,30 @@
 @import "tailwindcss";
 
 /* Design tokens. Components use only these semantic names (bg-card,
-   text-secondary, bg-attention ...), never raw colours, so the dark and
-   light themes are just two sets of values below.
+   text-secondary, bg-pain ...), never raw colours, so the light and dark
+   themes are just two sets of values below.
 
-   Colour rules (from the unslop guide, adapted to blue + yellow):
-   - one neutral graphite ramp for every surface, border and text
-   - blue is the single accent: the primary action, selection, live state
-   - yellow is reserved for attention: open alerts and the pain band only
-   - three text roles: primary, secondary, muted */
+   Colour rules:
+   - navy and white for the surfaces, blue for things you can press
+   - green, amber and red mean one thing only: calm, watch, pain. The bedside
+     phone uses the same three. They always come with a word or an icon.
+   - a solid red surface means a patient is waiting for someone, nothing else */
 
 @theme inline {
   --font-sans: "IBM Plex Sans", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
 
   --color-page: var(--c-page);
-  --color-bar: var(--c-bar);
   --color-card: var(--c-card);
   --color-raised: var(--c-raised);
   --color-line: var(--c-line);
   --color-line-strong: var(--c-line-strong);
+
+  --color-bar: var(--c-bar);
+  --color-on-bar: var(--c-on-bar);
+  --color-on-bar-2: var(--c-on-bar-2);
+  --color-bar-raised: var(--c-bar-raised);
+  --color-brand: var(--c-brand);
+  --color-on-brand: var(--c-on-brand);
 
   --color-primary: var(--c-text);
   --color-secondary: var(--c-text-2);
@@ -30,74 +35,80 @@
   --color-on-accent: var(--c-on-accent);
   --color-accent-text: var(--c-accent-text);
 
-  --color-attention: var(--c-attention);
-  --color-on-attention: var(--c-on-attention);
-  --color-attention-text: var(--c-attention-text);
-  --color-attention-soft: var(--c-attention-soft);
-
   --color-calm: var(--c-calm);
+  --color-calm-text: var(--c-calm-text);
   --color-watch: var(--c-watch);
-  --color-pain: var(--c-attention);
-  --color-offline: var(--c-offline);
+  --color-watch-text: var(--c-watch-text);
+  --color-pain: var(--c-pain);
+  --color-on-pain: var(--c-on-pain);
+  --color-pain-text: var(--c-pain-text);
+  --color-pain-soft: var(--c-pain-soft);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root,
-.dark {
-  color-scheme: dark;
-  --c-page: #141415;
-  --c-bar: #0f0f10;
-  --c-card: #19191b;
-  --c-raised: #232325;
-  --c-line: rgb(237 237 237 / 0.08);
-  --c-line-strong: rgb(237 237 237 / 0.16);
-
-  --c-text: #ededed;
-  --c-text-2: #a1a1a6;
-  --c-text-3: #85858b;
-
-  --c-accent: #2563eb;
-  --c-accent-hover: #1d4ed8;
-  --c-on-accent: #ffffff;
-  --c-accent-text: #7aa7ff;
-
-  --c-attention: #f5c518;
-  --c-on-attention: #1a1400;
-  --c-attention-text: #f5c518;
-  --c-attention-soft: rgb(245 197 24 / 0.08);
-
-  --c-calm: #8b9bb8;
-  --c-watch: #5b9cff;
-  --c-offline: #85858b;
-}
-
 .light {
   color-scheme: light;
-  --c-page: #f4f4f5;
-  --c-bar: #ffffff;
+  --c-page: #eef2f8;
   --c-card: #ffffff;
-  --c-raised: #f4f4f5;
-  --c-line: rgb(23 23 23 / 0.09);
-  --c-line-strong: rgb(23 23 23 / 0.18);
+  --c-raised: #e8eef8;
+  --c-line: rgb(15 31 61 / 0.12);
+  --c-line-strong: rgb(15 31 61 / 0.26);
 
-  --c-text: #171717;
-  --c-text-2: #525252;
-  --c-text-3: #6b6b6b;
+  --c-bar: #0b1c3a;
+  --c-on-bar: #f2f6fd;
+  --c-on-bar-2: #b4c3df;
+  --c-bar-raised: #1b3563;
+  --c-brand: #ffd43b;
+  --c-on-brand: #14213d;
 
-  --c-accent: #1d4ed8;
-  --c-accent-hover: #1e40af;
+  --c-text: #0f1f3d;
+  --c-text-2: #43516d;
+  --c-text-3: #596781;
+
+  --c-accent: #1d4fd7;
+  --c-accent-hover: #173fae;
   --c-on-accent: #ffffff;
-  --c-accent-text: #1d4ed8;
+  --c-accent-text: #1d4fd7;
 
-  --c-attention: #f5c518;
-  --c-on-attention: #1a1400;
-  --c-attention-text: #8a5a00;
-  --c-attention-soft: rgb(245 197 24 / 0.14);
+  --c-calm: #1a9a70;
+  --c-calm-text: #0b6b4c;
+  --c-watch: #e08a00;
+  --c-watch-text: #8f4f00;
+  --c-pain: #c9281e;
+  --c-on-pain: #ffffff;
+  --c-pain-text: #b3221a;
+  --c-pain-soft: #fdeceb;
+}
 
-  --c-calm: #5b6b88;
-  --c-watch: #1d4ed8;
-  --c-offline: #6b6b6b;
+.dark {
+  color-scheme: dark;
+  --c-page: #081327;
+  --c-card: #12213d;
+  --c-raised: #1d3155;
+  --c-line: rgb(220 232 255 / 0.13);
+  --c-line-strong: rgb(220 232 255 / 0.28);
+
+  --c-bar: #0b1c3a;
+
+  --c-text: #eef3fc;
+  --c-text-2: #b4c3df;
+  --c-text-3: #93a3c2;
+
+  --c-accent: #2f63e6;
+  --c-accent-hover: #2453c9;
+  --c-on-accent: #ffffff;
+  --c-accent-text: #94b7ff;
+
+  --c-calm: #4fc498;
+  --c-calm-text: #7bdcb8;
+  --c-watch: #f2a73b;
+  --c-watch-text: #ffc670;
+  --c-pain: #d33a30;
+  --c-on-pain: #ffffff;
+  --c-pain-text: #ff9a91;
+  --c-pain-soft: rgb(211 58 48 / 0.2);
 }
 
 html {
@@ -107,18 +118,20 @@ html {
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 24px;
   color: var(--c-text);
   background: var(--c-page);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "tnum" 0;
 }
 
-/* Keyboard focus: always visible, always inside the palette. */
+/* Keyboard focus: always visible. */
 :focus-visible {
-  outline: 2px solid var(--c-accent-text);
+  outline: 3px solid var(--c-accent-text);
   outline-offset: 2px;
+}
+header :focus-visible {
+  outline-color: var(--c-brand);
 }
 
 /* One entrance only: a new alert rises 8px and fades in once. No loops. */

@@ -1,16 +1,15 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-
-export const NURSE_KEY = 'painsense.nurseName'
+import { Button } from './Button'
+import { NURSE_KEY } from './NurseName'
 
 interface Props {
   onAck: (ackedBy: string) => Promise<unknown>
   patientName: string
 }
 
-// Acknowledge button. The first time, it asks for the nurse's name and
-// remembers it on this device (localStorage), so after that one click is
-// enough. "Change" lets a new shift put in their own name.
+// "I'm on my way": one press tells every screen that a nurse is going. If no
+// name is saved on this device yet, it asks once and remembers it.
 export function AckControl({ onAck, patientName }: Props) {
   const [name, setName] = useLocalStorage<string>(NURSE_KEY, '')
   const [asking, setAsking] = useState(false)
@@ -45,13 +44,10 @@ export function AckControl({ onAck, patientName }: Props) {
     void send(who)
   }
 
-  const button =
-    'inline-flex h-12 items-center justify-center rounded-[10px] bg-accent px-5 text-[15px] font-medium text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] transition-[background-color,transform] duration-150 ease-out hover:bg-accent-hover active:scale-[0.98] disabled:opacity-60'
-
   if (asking)
     return (
       <form onSubmit={submit} className="flex flex-col gap-2">
-        <label htmlFor={inputId} className="text-sm text-secondary">
+        <label htmlFor={inputId} className="text-[15px] text-secondary">
           Your name, saved on this device
         </label>
         <div className="flex gap-2">
@@ -63,13 +59,13 @@ export function AckControl({ onAck, patientName }: Props) {
             onChange={(e) => setDraft(e.target.value)}
             placeholder="e.g. Nurse Priya"
             autoComplete="name"
-            className="h-12 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-raised px-3 text-[15px] text-primary placeholder:text-muted"
+            className="h-14 min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-4 text-[17px] text-primary placeholder:text-muted"
           />
-          <button type="submit" className={button} disabled={!draft.trim()}>
-            Acknowledge
-          </button>
+          <Button type="submit" size="lg" disabled={!draft.trim()}>
+            On my way
+          </Button>
         </div>
-        <button type="button" onClick={() => setAsking(false)} className="self-start text-sm text-secondary underline-offset-4 hover:underline">
+        <button type="button" onClick={() => setAsking(false)} className="self-start py-1 text-[15px] text-secondary underline underline-offset-4 hover:text-primary">
           Cancel
         </button>
       </form>
@@ -77,15 +73,15 @@ export function AckControl({ onAck, patientName }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={start} disabled={busy} className={`${button} w-full`} aria-label={`Acknowledge alert for ${patientName}`}>
-        {busy ? 'Acknowledging…' : 'Acknowledge'}
-      </button>
+      <Button size="lg" onClick={start} disabled={busy} className="w-full" aria-label={`I'm on my way to ${patientName}`}>
+        {busy ? 'Telling the ward' : "I'm on my way"}
+      </Button>
       {name && !busy && (
-        <p className="text-[13px] text-muted">
-          As {name} ·{' '}
+        <p className="text-sm text-secondary">
+          As {name}.{' '}
           <button
             type="button"
-            className="text-secondary underline underline-offset-4 hover:text-primary"
+            className="underline underline-offset-4 hover:text-primary"
             onClick={() => {
               setDraft(name)
               setAsking(true)
@@ -96,8 +92,8 @@ export function AckControl({ onAck, patientName }: Props) {
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-primary">
-          Could not acknowledge: {error}. Try again.
+        <p role="alert" className="text-[15px] font-medium text-pain-text">
+          That did not go through: {error}. Try again.
         </p>
       )}
     </div>

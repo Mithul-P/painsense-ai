@@ -2,8 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Alert, Patient } from '../types'
-import { NURSE_KEY } from './AckControl'
 import { AlertPanel } from './AlertPanel'
+import { NURSE_KEY } from './NurseName'
+import { OutcomeControl } from './OutcomeControl'
 
 const patient: Patient = { patient_id: 'bed-01', name: 'Lakshmi R', bed: 'Ward 3 · Bed 1', language: 'ta', condition: 'dementia' }
 const alert: Alert = {
@@ -22,6 +23,8 @@ const alert: Alert = {
   status: 'open',
   acked_at: null,
   acked_by: null,
+  outcome: null,
+  outcome_at: null,
 }
 const now = Date.parse('2026-12-15T21:05:00.400Z')
 
@@ -43,13 +46,40 @@ describe('AlertPanel', () => {
   })
 })
 
+describe('while the patient is still being asked', () => {
+  it('says so instead of claiming there was no answer', () => {
+    render(<AlertPanel alert={{ ...alert, confirmed: 'pending' }} patient={patient} now={now} onAck={vi.fn()} />)
+    expect(screen.getByText('Asking the patient now')).toBeInTheDocument()
+    expect(screen.queryByText('No response')).not.toBeInTheDocument()
+  })
+})
+
+describe('OutcomeControl', () => {
+  it('sends what the nurse found with one press', async () => {
+    const onOutcome = vi.fn().mockResolvedValue(undefined)
+    render(<OutcomeControl patientName="Lakshmi R" onOutcome={onOutcome} />)
+    await userEvent.click(screen.getByRole('button', { name: 'False alarm, Lakshmi R' }))
+    expect(onOutcome).toHaveBeenCalledWith('false_alarm')
+  })
+
+  it('says when it was not saved, and can be pressed again', async () => {
+    const onOutcome = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
+    render(<OutcomeControl patientName="Lakshmi R" onOutcome={onOutcome} />)
+    const button = screen.getByRole('button', { name: 'Real pain, Lakshmi R' })
+    await userEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: offline')
+    await userEvent.click(button)
+    expect(onOutcome).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('acknowledge flow', () => {
   it('first time: asks for the name, remembers it, and acks with it', async () => {
     const user = userEvent.setup()
     const onAck = vi.fn().mockResolvedValue(undefined)
     render(<AlertPanel alert={alert} patient={patient} now={now} onAck={onAck} />)
 
-    await user.click(screen.getByRole('button', { name: 'Acknowledge alert for Lakshmi R' }))
+    await user.click(screen.getByRole('button', { name: "I'm on my way to Lakshmi R" }))
     const input = screen.getByLabelText('Your name, saved on this device')
     expect(input).toHaveFocus()
     await user.type(input, 'Nurse Priya{Enter}')
@@ -65,7 +95,7 @@ describe('acknowledge flow', () => {
     render(<AlertPanel alert={alert} patient={patient} now={now} onAck={onAck} />)
 
     expect(screen.getByText(/As Nurse Asha/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Acknowledge alert for Lakshmi R' }))
+    await user.click(screen.getByRole('button', { name: "I'm on my way to Lakshmi R" }))
     expect(onAck).toHaveBeenCalledWith('a1', 'Nurse Asha')
     expect(screen.queryByLabelText('Your name, saved on this device')).not.toBeInTheDocument()
   })
@@ -80,7 +110,7 @@ describe('acknowledge flow', () => {
     const input = screen.getByLabelText('Your name, saved on this device')
     await user.clear(input)
     await user.type(input, 'Nurse Ravi')
-    await user.click(screen.getByRole('button', { name: 'Acknowledge' }))
+    await user.click(screen.getByRole('button', { name: 'On my way' }))
     expect(onAck).toHaveBeenCalledWith('a1', 'Nurse Ravi')
     expect(JSON.parse(localStorage.getItem(NURSE_KEY)!)).toBe('Nurse Ravi')
   })
@@ -91,9 +121,9 @@ describe('acknowledge flow', () => {
     const onAck = vi.fn().mockRejectedValueOnce(new Error('Alert not found')).mockResolvedValueOnce(undefined)
     render(<AlertPanel alert={alert} patient={patient} now={now} onAck={onAck} />)
 
-    const button = screen.getByRole('button', { name: 'Acknowledge alert for Lakshmi R' })
+    const button = screen.getByRole('button', { name: "I'm on my way to Lakshmi R" })
     await user.click(button)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not acknowledge: Alert not found')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That did not go through: Alert not found')
     await waitFor(() => expect(button).toBeEnabled())
     await user.click(button)
     expect(onAck).toHaveBeenCalledTimes(2)
