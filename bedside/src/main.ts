@@ -6,14 +6,14 @@
 //   ?camera=back      use the back camera instead of the front one
 
 import { attachTrainingCapture } from "./trainingCapture";
-import { AlertRule } from "./alertRule";
+import { ObservationWindow, type Assessment } from "./assessment";
 import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
 import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
-import { predictFusion, validateFusion, pickReasons, ScoreSmoother, type LearnedFusion, type Availability } from "./fusion";
+import { predictFusion, validateFusion, pickReasons, type LearnedFusion, type Availability } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
-import { loadPatients, postPainEvent, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
+import { loadPatients, postPainEvent, submitConfirmation, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
 import { Overlay } from "./overlay";
 import { PROMPT_TEXT, playPrompt } from "./prompt";
 import { SoundAnalyzer } from "./sound";
@@ -66,8 +66,12 @@ let audioCtx: AudioContext | null = null;
 const baseline = new FaceBaseline();
 const faceCueHistory = new TimeWindow<Record<FaceReason, number>>(CONFIG.fusion.signalWindowMs);
 const body = new BodyAnalyzer();
-const smoother = new ScoreSmoother();
-const alertRule = new AlertRule();
+const observation = new ObservationWindow();
+let lastAssessment: Assessment | null = null;
+let assessmentCount = 0;
+let lastAlertAt = -Infinity;
+let stopped = false;
+let inFlight = false;
 const blinks = new BlinkCounter();
 let listeningForBlinks = false;
 
@@ -75,18 +79,16 @@ let monitoringStartedAt = 0;
 let trainingReady = false;
 let fusionModel: LearnedFusion | null = null;
 let available: Availability = {face:false,body:false,sound:false};
-let scoreAvailable = false;
 let lastPoseAt = -Infinity;
-let lastFusionMode = "";
 let lastFrameAt = -Infinity;
 let monitoringSocket: TickSocket | null = null;
 let activeStream: MediaStream | null = null;
 /** Ready to watch: face calibrated, or waited long enough without a face (body + sound only). */
 const readyToWatch = (now: number) =>
-  baseline.calibrated || now - monitoringStartedAt >= CONFIG.face.watchWithoutFaceAfterMs;
+  now - monitoringStartedAt >= 1000;
 let current = { score: 0, signals: { face: 0, body: 0, sound: 0 } as Signals, reasons: [] as ReasonCode[], cues: {} as Cues };
 // The strongest moment of the current high-score episode, and every reason seen during it.
-let episode: { peakScore: number; peakSignals: Signals; reasons: Set<ReasonCode> } | null = null;
+
 
 let lastFace: FaceLandmarkerResult | null = null;
 let lastPose: PoseLandmarkerResult | null = null;
@@ -108,7 +110,7 @@ async function init(): Promise<void> {
   const showPatients = async () => {
     const { patients, fromBackend } = await loadPatients(BACKEND);
     if (!fromBackend) {
-      ui.startNote.textContent = "Patient records unavailable. Check the backend and reload.";
+      ui.startNote.textContent = "Care records are unavailable. Check your connection and reload.";
       return;
     }
     loginForm.hidden = true;
@@ -127,9 +129,13 @@ async function init(): Promise<void> {
       ui.startBtn.disabled = !p || !consent.checked;
       if (p) {
         language = p.language;
-        ui.patient.textContent = p.name + " · " + p.bed + " · " + language.toUpperCase();
+        ui.patient.textContent = p.name + " · " + p.bed + " · " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
+        $("voice-preview-wrap").hidden = false;
+        $("preferred-language").textContent = "Care language: " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
+        $("preview-question").textContent = PROMPT_TEXT[language];
         ui.startNote.textContent = "";
       } else {
+        $("voice-preview-wrap").hidden = true;
         ui.patient.textContent = "No patient selected";
         ui.startNote.textContent = patients.length ? "Choose a registered patient." : "No patients registered. Add one on the caregiver dashboard and reload.";
       }
@@ -154,7 +160,16 @@ async function init(): Promise<void> {
       ui.startNote.textContent = error instanceof Error ? error.message : "Sign-in failed";
     } finally { submit.disabled = false; }
   };
+  $<HTMLButtonElement>("voice-preview").onclick = async () => {
+    const btn = $<HTMLButtonElement>("voice-preview");
+    btn.disabled = true; ui.startBtn.disabled = true; $("preview-status").textContent = "Preparing your care question…";
+    let ctx: AudioContext | null = null;
+    try { ctx = new AudioContext(); await ctx.resume(); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Personalized voice played." : source === "browser" ? "Device voice played." : "Voice unavailable. Read the question above."; }
+    catch { $("preview-status").textContent = "Voice unavailable. Read the question above."; }
+    finally { if(ctx) void ctx.close(); btn.disabled=false; ui.startBtn.disabled=!PATIENT_ID || !consent.checked; }
+  };
   logout.onclick = async () => {
+    stopped = true; sound.stop();
     activeStream?.getTracks().forEach(t => t.stop());
     monitoringSocket?.close();
     try {
@@ -171,9 +186,9 @@ async function init(): Promise<void> {
     const me = await fetch(BACKEND + "/api/auth/me");
     if (me.ok) await showPatients();
     else if (me.status === 401) { loginForm.hidden = false; ui.startNote.textContent = "Sign in with your patient account or choose caregiver-assisted sign-in."; }
-    else throw new Error("Backend unavailable");
+    else throw new Error("Care service unavailable");
   } catch {
-    ui.startNote.textContent = "Backend unavailable. Check the connection and reload.";
+    ui.startNote.textContent = "Care service unavailable. Check your connection and reload.";
   }
 
   if (DEBUG) {
@@ -183,8 +198,7 @@ async function init(): Promise<void> {
     btn.hidden = false;
     btn.onclick = () => {
       if (phase === "starting" || phase === "asking") return;
-      const ep = { peakScore: current.score, peakSignals: current.signals, reasons: new Set(current.reasons) };
-      void confirmAndAlert(performance.now(), ep);
+      if (lastAssessment?.status === "review") void confirmAndAlert(lastAssessment);
     };
   }
   ui.startBtn.onclick = () => void start();
@@ -193,7 +207,7 @@ async function init(): Promise<void> {
 async function start(): Promise<void> {
   if (!PATIENT_ID || !$<HTMLInputElement>("monitor-consent").checked) return;
   ui.startBtn.disabled = true;
-  ui.startNote.textContent = "Asking for camera and microphone…";
+  ui.startNote.textContent = "Waiting for camera and microphone permission…";
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -203,7 +217,7 @@ async function start(): Promise<void> {
     });
   } catch (err) {
     ui.startBtn.disabled = false;
-    ui.startNote.textContent = `Camera/microphone blocked: ${(err as Error).message}. On a phone the page must be opened over https.`;
+    ui.startNote.textContent = "Camera or microphone access was not granted. Allow access in your browser and try again.";
     return;
   }
   activeStream = stream;
@@ -219,12 +233,12 @@ async function start(): Promise<void> {
   }
   void keepScreenAwake();
 
-  ui.startNote.textContent = "Loading AI models (first time takes a few seconds)…";
+  ui.startNote.textContent = "Preparing facial, movement and sound observation…";
   const soundLoad = sound
     .load()
     .then(() => (soundReady = true))
     .catch((err) => {
-      console.error("YAMNet failed to load; sound will read 0", err);
+      console.error("YAMNet unavailable", err);
       soundUnavailable = true;
     });
   try {
@@ -232,7 +246,7 @@ async function start(): Promise<void> {
   } catch (err) {
     ui.startBtn.disabled = false;
     stream.getTracks().forEach(t => t.stop());
-    ui.startNote.textContent = `Could not load the vision models: ${(err as Error).message}`;
+    ui.startNote.textContent = "Camera observation is unavailable. Please check your connection and try again.";
     return;
   }
   void soundLoad;
@@ -244,21 +258,21 @@ async function start(): Promise<void> {
   monitoringSocket = socket;
   socket.onStatus = (online) => {
     backendOnline = online;
-    ui.backend.textContent = online ? "backend connected" : "backend offline";
+    ui.backend.textContent = online ? "Care team connected" : "Care team not connected";
     ui.backend.className = `pill ${online ? "online" : "offline"}`;
     renderStatus();
   };
   socket.connect();
   setInterval(() => {
-    if ((phase === "watching" || phase === "asking") && scoreAvailable) {
-      socket.send(buildTick(PATIENT_ID, new Date(), current.score, current.signals, current.reasons));
+    if ((phase === "watching" || phase === "asking") && lastAssessment) {
+      socket.send(buildTick(PATIENT_ID, new Date(), lastAssessment.score, lastAssessment.signals, lastAssessment.reasons, {status:lastAssessment.status, coverage:lastAssessment.coverage, available:lastAssessment.available}));
     }
   }, CONFIG.network.tickEveryMs);
   setInterval(async () => {
     try {
       const res = await fetch(BACKEND + "/api/auth/me");
       if (res.status === 401) {
-        stream.getTracks().forEach(t => t.stop());
+        stopped = true; sound.stop(); stream.getTracks().forEach(t => t.stop());
         socket.close();
         location.reload();
       }
@@ -278,7 +292,7 @@ async function start(): Promise<void> {
 // ----- per video frame: run the models -----
 let lastVideoTime = -1;
 function frameLoop(overlay: Overlay | null): void {
-  if (!vision || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  if (stopped || !vision || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
   const now = performance.now();
   frameCount++;
@@ -287,8 +301,11 @@ function frameLoop(overlay: Overlay | null): void {
   lastFace = vision.face.detectForVideo(video, now);
   const shapes = blendshapeMap(lastFace);
   if (shapes) {
-    const calibrated = baseline.feed(rawFaceCues(shapes), now);
-    if (calibrated) faceCueHistory.push(now, calibrated);
+    const raw = rawFaceCues(shapes);
+    const calibrated = baseline.feed(raw, now);
+    // Never calibrate away a persistent expression during the initial observation.
+    const combined = Object.fromEntries(FACE_REASONS.map(k => [k,Math.max(raw[k]*.75, calibrated?.[k]??0)])) as Record<FaceReason,number>;
+    faceCueHistory.push(now, combined);
     if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now)) renderBlinks();
   }
 
@@ -302,6 +319,7 @@ function frameLoop(overlay: Overlay | null): void {
 
 // ----- 4x per second: fuse signals into a score, check the alert rule -----
 function scoreLoop(): void {
+  if (stopped) return;
   const now = performance.now();
 
   faceCueHistory.prune(now);
@@ -326,74 +344,86 @@ function scoreLoop(): void {
   trainingReady = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]) && now - lastFrameAt < 500;
   const cues: Cues = { ...(faceVisible ? faceCues : {}), ...(bodyVisible ? bodyCues : {}), ...soundCues };
   const result = predictFusion(signals, available, fusionModel);
-  scoreAvailable = result.score !== null;
-  if (lastFusionMode !== result.mode || !scoreAvailable) smoother.reset();
-  lastFusionMode = result.mode;
-  const score = result.score === null ? 0 : smoother.push(now, result.score);
-  $("fusion-mode").textContent = result.mode === "learned" ? (fusionModel?.purpose === "synthetic_bootstrap" ? "Learned fusion · synthetic training pilot" : "Learned fusion · volunteer research") : result.mode === "partial" ? "Limited signals · rule fallback" : result.mode === "rule" ? "Rule fallback · model unavailable" : "Signals unavailable · check camera and microphone";
+  const score = result.score ?? 0;
+  $("fusion-mode").textContent = result.mode === "learned" ? "Combined facial, movement and vocal observations" : result.mode === "unavailable" ? "Observation unavailable — check camera and microphone" : "Limited observation — some signs may be unavailable";
   current = { score, signals, reasons: pickReasons(cues), cues };
 
   if (phase === "calibrating" && readyToWatch(now)) phase = "watching";
   if (phase === "watching") {
-    const update = alertRule.update(scoreAvailable ? score : 0, now);
-    if (update.state === "building" || update.state === "fired") {
-      if (!episode) episode = { peakScore: 0, peakSignals: signals, reasons: new Set() };
-      if (score >= episode.peakScore) episode = { ...episode, peakScore: score, peakSignals: signals };
-      current.reasons.forEach((r) => episode!.reasons.add(r));
-    } else {
-      episode = null;
-    }
-    if (update.fired && episode) {
-      const started = now - update.aboveForS * 1000;
-      void confirmAndAlert(started, episode);
-      episode = null;
+    const assessment = observation.add({score,signals,available:{...available},cues,at:now});
+    if (assessment) {
+      lastAssessment = assessment;
+      assessmentCount++;
+      const review = assessment.status === "review";
+      $("assessment-result").dataset.state = assessment.status;
+      $("assessment-title").textContent = review ? "Possible discomfort · caregiver review" : assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed";
+      $("assessment-detail").textContent = review ? "Repeated or combined signs observed. Caregiver assessment recommended." : assessment.status === "uncertain" ? "Reposition the camera or check microphone access. Pain cannot be ruled out." : "Continue observation. A low cue score does not rule out pain.";
+      $("assessment-count").textContent = assessmentCount + " observation(s) completed";
+      if (review && !inFlight && now-lastAlertAt>=60_000) {
+        lastAlertAt=now;
+        void confirmAndAlert(assessment);
+      } else if (review && now-lastAlertAt<60_000) {
+        $("assessment-detail").textContent += " A recent care request is being tracked.";
+      }
     }
   }
   render(now);
 }
 
-// ----- alert: ask, count blinks, send the pain event -----
-async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof episode>): Promise<void> {
+// Notify the care team immediately after the window, while asking the patient.
+async function confirmAndAlert(assessment: Assessment): Promise<void> {
+  if (inFlight || stopped) return;
+  inFlight = true;
   phase = "asking";
+  observation.reset();
+  const id = crypto.randomUUID();
+  const event = buildPainEvent(PATIENT_ID,new Date(),assessment.score,assessment.signals,sortReasons(assessment.reasons),assessment.duration,"pending");
   ui.askText.textContent = PROMPT_TEXT[language];
   ui.ask.hidden = false;
   blinks.reset();
   renderBlinks();
-
-  await playPrompt(audioCtx, BACKEND, PATIENT_ID, language);
-
-  // Listen for blinks for up to 8 s, stopping early once there are two.
-  listeningForBlinks = true;
-  const listenStart = performance.now();
-  await new Promise<void>((resolve) => {
-    const check = setInterval(() => {
-      if (blinks.count >= CONFIG.blink.blinksForYes || performance.now() - listenStart >= CONFIG.blink.listenMs) {
-        clearInterval(check);
-        resolve();
-      }
-    }, 100);
-  });
-  listeningForBlinks = false;
-  const confirmed = decideConfirmation(blinks.times, listenStart);
-
-  const now = performance.now();
-  const reasons = [...ep.reasons];
-  const event = buildPainEvent(PATIENT_ID, new Date(), ep.peakScore, ep.peakSignals, sortReasons(reasons), (now - episodeStart) / 1000, confirmed);
-  ui.askText.textContent = confirmed === "yes" ? "Thank you. Sending a caregiver alert." : "Sending a caregiver alert.";
-  setTimeout(() => (ui.ask.hidden = true), 3000);
-
-  // Back to watching (or to calibrating, if a test alert interrupted calibration).
-  phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
+  $("voice-status").textContent = "Preparing your care question…";
+  $("alert-delivery").textContent = "Sending care request…";
   alertShownAt = performance.now();
-  statusNote = "sending…";
-  renderStatus();
-  const ok = await postPainEvent(BACKEND, event, (n) => {
-    statusNote = `not delivered yet, retrying (${n})`;
+  statusNote = "sending care request";
+  const delivery = postPainEvent(BACKEND,event,()=>{$("alert-delivery").textContent="Care request not yet delivered; retrying…";},id)
+    .then(ok=>{ $("alert-delivery").textContent=ok?"Care request received by the ward service.":"Care request not delivered. Contact the care team directly."; return ok; });
+  let confirmed: "yes"|"no_response" = "no_response";
+  try {
+    const voice = await playPrompt(audioCtx,BACKEND,PATIENT_ID,language);
+    $("voice-status").textContent = voice==="elevenlabs" ? "Personalized voice · blink twice for yes" : voice==="browser" ? "Device voice · blink twice for yes" : "Read the question above · voice unavailable";
+    listeningForBlinks = true;
+    const listenStart=performance.now();
+    await new Promise<void>(resolve=>{
+      const timer=setInterval(()=>{
+        if(stopped || blinks.count>=CONFIG.blink.blinksForYes || performance.now()-listenStart>=CONFIG.blink.listenMs){clearInterval(timer);resolve();}
+      },100);
+    });
+    confirmed=decideConfirmation(blinks.times,listenStart);
+    listeningForBlinks=false;
+    ui.askText.textContent=confirmed==="yes"?"Thank you. Your response has been recorded.":"No blink response recorded. A caregiver check is still recommended.";
+    setTimeout(()=>{ui.ask.hidden=true;},3000);
+    const ok=await delivery;
+    if(ok && !stopped) {
+      const responseOK=await submitConfirmation(BACKEND,id,confirmed);
+      $("alert-delivery").textContent=responseOK?"Care request and response received.": "Care request received; response update not delivered.";
+      statusNote=responseOK?"care request and response received":"care request received";
+    } else {
+      statusNote="care request not delivered";
+      lastAlertAt=-Infinity;
+    }
+  } catch {
+    const ok=await delivery;
+    statusNote=ok?"care request received; response unavailable":"care request not delivered";
+    if(ok && !stopped) await submitConfirmation(BACKEND,id,"no_response");
+  } finally {
+    listeningForBlinks=false;
+    inFlight=false;
+    observation.reset();
+    if(!stopped) phase="watching";
+    alertShownAt=performance.now();
     renderStatus();
-  });
-  statusNote = ok ? `delivered (${confirmed === "yes" ? "confirmed by blinking" : "no response from patient"})` : "could not be delivered";
-  console.info("Pain event", ok ? "sent" : "NOT sent");
-  renderStatus();
+  }
 }
 
 /** Puts reason codes in the contract's fixed order. */
@@ -401,17 +431,18 @@ const sortReasons = (rs: ReasonCode[]): ReasonCode[] => ALL_REASONS.filter((r) =
 
 // ----- rendering -----
 function render(now: number): void {
-  const s = current.score;
-  ui.score.textContent = scoreAvailable ? s.toFixed(1) : "—";
+  const s = lastAssessment?.score ?? 0;
+  ui.score.textContent = lastAssessment && lastAssessment.status !== "uncertain" ? s.toFixed(1) : "—";
   ui.score.className = `score ${s >= CONFIG.alert.scoreThreshold ? "high" : s >= 3 ? "mid" : "low"}`;
   for (const k of ["face", "body", "sound"] as const) {
     $(`bar-${k}`).style.width = `${Math.round(current.signals[k] * 100)}%`;
-    $(`val-${k}`).textContent = available[k] ? current.signals[k].toFixed(2) : "Unavailable";
+    $(`val-${k}`).textContent = available[k] ? Math.round(current.signals[k]*100)+"%" : "Unavailable";
   }
-  ui.reasons.innerHTML = current.reasons.map((r) => `<span>${r.replace(/_/g, " ")}</span>`).join("");
-  const progress = baseline.progress(now);
+  ui.reasons.innerHTML = (lastAssessment?.reasons ?? []).map((r) => `<span>${r.replace(/_/g, " ")}</span>`).join("");
+  const progress = phase === "watching" ? observation.progress(now) : 0;
+  $("observation-time").textContent = Math.floor(progress*10) + " / 10 sec";
   (ui.calib.firstElementChild as HTMLElement).style.width = `${Math.round(progress * 100)}%`;
-  ui.calib.classList.toggle("done", baseline.calibrated);
+  ui.calib.classList.toggle("done", progress>=1);
   renderStatus();
 
   if (DEBUG) {
@@ -420,7 +451,7 @@ function render(now: number): void {
     const neutral = baseline.neutral;
     ui.debug.textContent =
       `fps ${fps} · delegate ${vision?.delegate ?? "-"} · sound ${soundReady ? "on" : "loading"} · backend ${BACKEND}\n` +
-      `alert: ${alertRule.inCooldown(now) ? "cooldown" : alertRule.episodeStart !== null ? `above ${((now - alertRule.episodeStart) / 1000).toFixed(1)} s` : "idle"}\n` +
+      `alert: ${inFlight ? "sending" : "observing"}\n` +
       `-- face --\n${fmt([...FACE_REASONS])}\n` +
       `-- body --\n${fmt(["restlessness", "guarding", "rocking"])}\n` +
       `-- sound --\n${fmt(["groaning", "crying", "screaming", "heavy_breathing"])}\n` +
@@ -433,22 +464,22 @@ function renderStatus(): void {
   let text: string;
   switch (phase) {
     case "starting":
-      text = "Tap Start to begin";
+      text = "Ready for observation";
       break;
     case "calibrating":
-      text = lastFace?.faceLandmarks?.length ? `Calibrating… ${Math.round(baseline.progress(now) * 100)}%` : "Calibrating… (face not in view)";
+      text = "Preparing your observation…";
       break;
     case "watching":
-      text = alertRule.episodeStart !== null ? "Watching · high score, checking…" : "Watching";
+      text = "Observation in progress";
       // Tell the caregiver why the face bar stays at 0: no face is in view or none calibrated yet.
-      if (!available.face || !available.body || !available.sound) text += " · limited sensors; check positioning and microphone";
+      if (!available.face || !available.body || !available.sound) text += " · some signs unavailable; check positioning and microphone";
       break;
     case "asking":
-      text = "Asking the patient…";
+      text = "Care question in progress";
       break;
   }
   if (phase !== "asking" && now - alertShownAt < ALERT_STATUS_MS) text = `Alert · ${statusNote}`;
-  const extras = [!backendOnline && "backend offline", soundUnavailable && "sound model unavailable"]
+  const extras = [!backendOnline && "care team connection unavailable", soundUnavailable && "sound observation unavailable"]
     .filter(Boolean)
     .join(" · ");
   ui.status.textContent = extras ? `${text} · ${extras}` : text;
