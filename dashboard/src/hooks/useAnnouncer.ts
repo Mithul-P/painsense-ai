@@ -11,7 +11,7 @@ import type { Alert, Patient } from '../types'
 //
 // Browsers block sound until the user has interacted with the page once
 // (the autoplay policy). Until then `needsUnlock` is true and the UI shows
-// an "Enable sound" button; alerts that arrive before that are queued and
+// a "Turn on sound" button; alerts that arrive before that are queued and
 // played as soon as sound is enabled.
 
 export const REMIND_MS = 60_000

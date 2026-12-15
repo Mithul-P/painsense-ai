@@ -1,8 +1,10 @@
 import { PROMPT_TEXT } from '@bedside/text'
+import { SEED_PATIENTS } from '../mock/mockBackend'
 import { CheckCircle2, CircleDashed, Pause, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from '../api/backend'
 import { Button } from '../components/Button'
+import { apiRequest } from '../api/request'
 import { HandoverCard } from '../components/HandoverCard'
 import { PatientCard } from '../components/PatientCard'
 import { Reasons } from '../components/Reasons'
@@ -65,6 +67,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
   const live = mode === 'live'
   const frame = frames[frames.length - 1] ?? null
   const patientLive = state.patients[scenario.patientId]
+  const missing = live && state.ready && !patientLive
   const language = patientLive?.patient.language ?? 'en'
   voiceRef.current = { soundOn, language }
 
@@ -200,6 +203,12 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
     reset()
   }, [scenario, backend, reset])
 
+  const addSamplePatients = () => {
+    Promise.all(SEED_PATIENTS.filter((p) => !state.patients[p.patient_id]).map((p) => apiRequest('/api/patients', p))).catch((e: unknown) =>
+      setError(e instanceof Error ? e.message : 'Not saved'),
+    )
+  }
+
   const phaseLabel = !frame
     ? 'Ready'
     : frame.phase === 'watching'
@@ -226,6 +235,13 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
         </div>
         <Services live={live} health={health} />
       </div>
+
+      {missing && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-raised p-4">
+          <p>The demo needs the sample patients, and they are not in this ward.</p>
+          <Button onClick={addSamplePatients}>Add the sample patients</Button>
+        </div>
+      )}
 
       <div role="tablist" aria-label="Demo scenarios" className="grid gap-3 md:grid-cols-3">
         {SCENARIOS.map((s, i) => {
@@ -257,6 +273,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
           </Button>
         ) : (
           <Button
+            disabled={missing}
             onClick={() => {
               if (frame?.phase === 'done') reset() // refs are cleared at once, so play starts a fresh run
               play()
