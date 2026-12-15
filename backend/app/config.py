@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     use_memory_storage: bool = False
     data_dir: Path = BACKEND_DIR / "data"
 
+    # Explicit model override for volunteer research; default is a synthetic demo model.
+    fusion_model_path: Path = REPO_DIR / "training" / "bootstrap_model.json"
+
     audio_dir: Path = BACKEND_DIR / "audio_cache"
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"
 
