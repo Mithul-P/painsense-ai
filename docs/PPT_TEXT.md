@@ -63,7 +63,7 @@ Copy each block into the matching slide of the template. Everything here matches
 | Old text | Why | Write this |
 |---|---|---|
 | "< 10 sec from pain to alert" | The rule itself waits 5 or 10 seconds on purpose | "Under 3 seconds after the pain signs are confirmed" |
-| "Custom classifier trained on Adaption" | No model is trained yet | "Adaption: training on nurses' answers, next step" |
+| "Custom classifier trained on Adaption" | One trial run on 1,000 made-up alert sentences did worse than the original model, so it is not used | "Adaption: one trial run for the alert wording, not used. Next: learn from nurses' answers" |
 | "Relief rate" as a result | The app does not measure it | "Share of alerts that were real pain" |
 | Firebase as the database | SQLite is in use, Firebase is optional | "SQLite (Firebase ready)" |
 | Accuracy in percent, if any | Nothing was measured on patients | Leave it out |
