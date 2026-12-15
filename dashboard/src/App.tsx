@@ -61,11 +61,9 @@ function WardApp({ user, logout, theme, onToggleTheme }: { user: User; logout: (
         onUnlock={unlock}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        accountName={user.name}
+        onSignOut={user.email ? () => { void logout().catch(() => window.alert('Could not sign out. Check the connection and try again.')) } : undefined}
       />
-      <div className="ward-account mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
-        <p className="text-sm text-secondary">Care team / <strong>{user.name}</strong></p>
-        {user.email && <button className="rounded-lg border border-line bg-card px-3 py-2 text-sm" onClick={() => { void logout().catch(() => window.alert('Could not sign out. Check the connection and try again.')) }}>Sign out</button>}
-      </div>
       <ModeBanner mode={mode} onRetry={retryLive} />
 
       <main id="main" className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
