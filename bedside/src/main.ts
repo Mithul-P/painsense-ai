@@ -11,7 +11,7 @@ import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
 import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
-import { fuseScore, pickReasons, ScoreSmoother } from "./fusion";
+import { predictFusion, validateFusion, pickReasons, ScoreSmoother, type LearnedFusion, type Availability } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
 import { loadPatients, postPainEvent, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
 import { Overlay } from "./overlay";
@@ -73,6 +73,11 @@ let listeningForBlinks = false;
 
 let monitoringStartedAt = 0;
 let trainingReady = false;
+let fusionModel: LearnedFusion | null = null;
+let available: Availability = {face:false,body:false,sound:false};
+let scoreAvailable = false;
+let lastPoseAt = -Infinity;
+let lastFusionMode = "";
 let lastFrameAt = -Infinity;
 let monitoringSocket: TickSocket | null = null;
 let activeStream: MediaStream | null = null;
@@ -105,6 +110,7 @@ async function init(): Promise<void> {
       return;
     }
     loginForm.hidden = true;
+    try { const response = await fetch(BACKEND + "/api/fusion/model"); fusionModel = response.ok ? validateFusion(await response.json()) : null; } catch { fusionModel = null; }
     picker.hidden = patients.length === 1;
     consentWrap.hidden = false;
     consent.checked = false;
@@ -156,6 +162,7 @@ async function init(): Promise<void> {
       alert("Monitoring stopped. Could not sign out; check the connection and try again.");
     }
   };
+  loginForm.hidden = false;
   try {
     const me = await fetch(BACKEND + "/api/auth/me");
     if (me.ok) await showPatients();
@@ -239,7 +246,7 @@ async function start(): Promise<void> {
   };
   socket.connect();
   setInterval(() => {
-    if (phase === "watching" || phase === "asking") {
+    if ((phase === "watching" || phase === "asking") && scoreAvailable) {
       socket.send(buildTick(PATIENT_ID, new Date(), current.score, current.signals, current.reasons));
     }
   }, CONFIG.network.tickEveryMs);
@@ -284,7 +291,7 @@ function frameLoop(overlay: Overlay | null): void {
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
     const lm = lastPose.landmarks?.[0];
-    if (lm) body.feed(lm, now);
+    if (lm) { body.feed(lm, now); lastPoseAt = now; }
   }
   overlay?.render(video, lastFace, lastPose);
 }
@@ -298,7 +305,7 @@ function scoreLoop(): void {
   const faceCues: Cues = {};
   for (const k of FACE_REASONS) faceCues[k] = mean(faceFrames.map((f) => f[k]));
   // No face frames in the window = no face in view; fusion then leans on body and sound.
-  const faceVisible = faceFrames.length > 0;
+  const faceVisible = faceFrames.length > 0 && Boolean(lastFace?.faceLandmarks?.length) && now - lastFrameAt < 1000;
   const face = faceVisible ? faceSignal(faceCues) : 0;
 
   const bodyCues = body.cues(now);
@@ -309,15 +316,22 @@ function scoreLoop(): void {
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
-  const signals = { face, body: bodySig, sound: soundSig };
+  const bodyVisible = Boolean(lastPose?.landmarks?.[0]) && now - lastPoseAt < 1500;
+  available = {face:faceVisible,body:bodyVisible,sound:soundFresh};
+  const signals = { face, body: bodyVisible ? bodySig : 0, sound: soundSig };
   trainingReady = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]) && now - lastFrameAt < 500;
-  const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
-  const score = smoother.push(now, fuseScore(signals, undefined, faceVisible));
+  const cues: Cues = { ...(faceVisible ? faceCues : {}), ...(bodyVisible ? bodyCues : {}), ...soundCues };
+  const result = predictFusion(signals, available, fusionModel);
+  scoreAvailable = result.score !== null;
+  if (lastFusionMode !== result.mode || !scoreAvailable) smoother.reset();
+  lastFusionMode = result.mode;
+  const score = result.score === null ? 0 : smoother.push(now, result.score);
+  $("fusion-mode").textContent = result.mode === "learned" ? (fusionModel?.purpose === "synthetic_bootstrap" ? "Learned fusion · synthetic training pilot" : "Learned fusion · volunteer research") : result.mode === "partial" ? "Limited signals · rule fallback" : result.mode === "rule" ? "Rule fallback · model unavailable" : "Signals unavailable · check camera and microphone";
   current = { score, signals, reasons: pickReasons(cues), cues };
 
   if (phase === "calibrating" && readyToWatch(now)) phase = "watching";
   if (phase === "watching") {
-    const update = alertRule.update(score, now);
+    const update = alertRule.update(scoreAvailable ? score : 0, now);
     if (update.state === "building" || update.state === "fired") {
       if (!episode) episode = { peakScore: 0, peakSignals: signals, reasons: new Set() };
       if (score >= episode.peakScore) episode = { ...episode, peakScore: score, peakSignals: signals };
@@ -384,11 +398,11 @@ const sortReasons = (rs: ReasonCode[]): ReasonCode[] => ALL_REASONS.filter((r) =
 // ----- rendering -----
 function render(now: number): void {
   const s = current.score;
-  ui.score.textContent = s.toFixed(1);
+  ui.score.textContent = scoreAvailable ? s.toFixed(1) : "—";
   ui.score.className = `score ${s >= CONFIG.alert.scoreThreshold ? "high" : s >= 3 ? "mid" : "low"}`;
   for (const k of ["face", "body", "sound"] as const) {
     $(`bar-${k}`).style.width = `${Math.round(current.signals[k] * 100)}%`;
-    $(`val-${k}`).textContent = current.signals[k].toFixed(2);
+    $(`val-${k}`).textContent = available[k] ? current.signals[k].toFixed(2) : "Unavailable";
   }
   ui.reasons.innerHTML = current.reasons.map((r) => `<span>${r.replace(/_/g, " ")}</span>`).join("");
   const progress = baseline.progress(now);
@@ -423,7 +437,7 @@ function renderStatus(): void {
     case "watching":
       text = alertRule.episodeStart !== null ? "Watching · high score, checking…" : "Watching";
       // Tell the caregiver why the face bar stays at 0: no face is in view or none calibrated yet.
-      if (!lastFace?.faceLandmarks?.length || !baseline.calibrated) text += " · no face in view, using body and sound";
+      if (!available.face || !available.body || !available.sound) text += " · limited sensors; check positioning and microphone";
       break;
     case "asking":
       text = "Asking the patient…";
