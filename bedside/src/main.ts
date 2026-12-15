@@ -107,6 +107,8 @@ async function init(): Promise<void> {
   const switchAccount = $<HTMLButtonElement>("switch-account");
   caregiverMode.onchange = () => { $("login-role-label").textContent = caregiverMode.checked ? "Caregiver login email" : "Patient login email"; };
   ui.startBtn.disabled = true;
+  ui.startBtn.hidden = true;
+  let fusionLoad: Promise<void> = Promise.resolve();
   const showPatients = async () => {
     const { patients, fromBackend } = await loadPatients(BACKEND);
     if (!fromBackend) {
@@ -115,7 +117,11 @@ async function init(): Promise<void> {
     }
     loginForm.hidden = true;
     switchAccount.hidden = false;
-    try { const response = await fetch(BACKEND + "/api/fusion/model", {credentials:"same-origin",signal:AbortSignal.timeout(4000)}); fusionModel = response.ok ? validateFusion(await response.json()) : null; } catch { fusionModel = null; }
+    fusionLoad = (async () => { try { const response = await fetch(BACKEND + "/api/fusion/model", {credentials:"same-origin",signal:AbortSignal.timeout(4000)}); fusionModel = response.ok ? validateFusion(await response.json()) : null; } catch { fusionModel = null; } })();
+    ui.start.dataset.stage = "ready";
+    $("setup-title").textContent = "Ready for observation";
+    $("setup-description").textContent = "Confirm consent, then begin your 10-second observation.";
+    ui.startBtn.hidden = false;
     picker.hidden = patients.length === 1;
     consentWrap.hidden = false;
     consent.checked = false;
@@ -130,12 +136,11 @@ async function init(): Promise<void> {
       if (p) {
         language = p.language;
         ui.patient.textContent = p.name + " · " + p.bed + " · " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
-        $("voice-preview-wrap").hidden = false;
-        $("preferred-language").textContent = "Care language: " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
-        $("preview-question").textContent = PROMPT_TEXT[language];
+        $("ready-patient").hidden = false;
+        $("ready-patient").textContent = p.name + " · Bed " + p.bed + " · " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
         ui.startNote.textContent = "";
       } else {
-        $("voice-preview-wrap").hidden = true;
+        $("ready-patient").hidden = true;
         ui.patient.textContent = "No patient selected";
         ui.startNote.textContent = patients.length ? "Choose a registered patient." : "No patients registered. Add one on the caregiver dashboard and reload.";
       }
@@ -159,14 +164,6 @@ async function init(): Promise<void> {
     } catch (error) {
       ui.startNote.textContent = error instanceof Error ? error.message : "Sign-in failed";
     } finally { submit.disabled = false; }
-  };
-  $<HTMLButtonElement>("voice-preview").onclick = async () => {
-    const btn = $<HTMLButtonElement>("voice-preview");
-    btn.disabled = true; ui.startBtn.disabled = true; $("preview-status").textContent = "Preparing your care question…";
-    let ctx: AudioContext | null = null;
-    try { ctx = new AudioContext(); void ctx.resume().catch(()=>{}); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Voice played" : source === "browser" ? "Device voice played" : "Voice unavailable. Read the question above."; }
-    catch { $("preview-status").textContent = "Voice unavailable. Read the question above."; }
-    finally { if(ctx) void ctx.close(); btn.disabled=false; ui.startBtn.disabled=!PATIENT_ID || !consent.checked; }
   };
   logout.onclick = async () => {
     stopped = true; sound.stop();
@@ -201,10 +198,10 @@ async function init(): Promise<void> {
       if (lastAssessment?.status === "review") void confirmAndAlert(lastAssessment);
     };
   }
-  ui.startBtn.onclick = () => void start();
+  ui.startBtn.onclick = () => { void start(fusionLoad); };
 }
 
-async function start(): Promise<void> {
+async function start(fusionLoad: Promise<void>): Promise<void> {
   if (!PATIENT_ID || !$<HTMLInputElement>("monitor-consent").checked) return;
   ui.startBtn.disabled = true;
   ui.startNote.textContent = "Waiting for camera and microphone permission…";
@@ -253,6 +250,7 @@ async function start(): Promise<void> {
     return;
   }
   void soundLoad;
+  await fusionLoad;
 
   ui.start.hidden = true;
   phase = "calibrating";
