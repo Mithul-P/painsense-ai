@@ -95,6 +95,8 @@ class AlertService:
 
         remaining = self.budget_s - (time.perf_counter() - start)
         text, voice_language = self.spoken_text(patient, explanation)
+        if event.practice:
+            text = f"Practice. {text}"
         audio_url = await self.voice.alert_audio(alert_id, text, voice_language, timeout_s=remaining)
         t_voice = time.perf_counter() - start - t_explain
 
@@ -115,6 +117,7 @@ class AlertService:
             status="open",
             acked_at=None,
             acked_by=None,
+            practice=event.practice,
         )
         await self.repo.save_alert(alert)
         t_save = time.perf_counter() - start - t_explain - t_voice

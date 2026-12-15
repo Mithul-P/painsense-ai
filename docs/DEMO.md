@@ -10,7 +10,7 @@ The demo page is built to show exactly that.
 2. Open **http://localhost:5173**, sign in, and go to **Demo** in the header. The header must say the ward is connected.
 3. Click **Turn on sound** in the header, so voice alerts play.
 4. If you have keys, check that **Gemini** and **ElevenLabs** show **on** at the top of the demo page. Without keys the demo still works, with our own sentences and the browser's voice. See *Turning on Gemini and ElevenLabs* below.
-5. For the "real camera" moment: open **http://localhost:5174/?patient=bed-04&debug=1** in a second window, sign in, press **Hear the question** to test the voice, tick the consent box and click **Start watching**. bed-04 is the ICU patient, so it doesn't clash with the demo patients. **Send a test alert** starts the question without a real grimace.
+5. For the "real camera" moment: open **http://localhost:5174/?patient=bed-04&debug=1** in a second window, sign in, press **Hear the question** to test the voice, tick the consent box and click **Start watching**. bed-04 is the ICU patient, so it doesn't clash with the demo patients. **Try the alert** runs the whole alert without a real grimace: the nurse page shows it as a practice alert, the phone asks out loud, and two buttons can answer.
 
 If the backend won't start, press **Look around with sample patients** on the sign-in page. The demo page then plays inside the browser, and a bar at the top says so.
 

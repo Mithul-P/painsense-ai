@@ -124,6 +124,8 @@ class PainEvent(ContractModel):
     reasons: Reasons
     duration_s: Annotated[float, Field(ge=0)]
     confirmed: Confirmation
+    # Made with the "Try the alert" button, not by a patient. The whole ward sees that it is practice.
+    practice: bool = False
 
 
 class Alert(ContractModel):
@@ -146,6 +148,7 @@ class Alert(ContractModel):
     # Default None, so alerts saved before outcomes existed still load.
     outcome: Outcome | None = None
     outcome_at: Timestamp | None = None
+    practice: bool = False
 
 
 class AckRequest(ContractModel):

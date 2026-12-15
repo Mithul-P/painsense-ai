@@ -19,6 +19,13 @@ export const REPLY_TEXT: Record<Language, Record<Answer, string>> = {
   hi: { yes: "धन्यवाद। मदद आ रही है।", no: "धन्यवाद। आपको देखने के लिए नर्स को बुलाया गया है।", no_response: "आपको देखने के लिए नर्स को बुलाया गया है।" },
 };
 
+/** The two buttons that answer for the patient while somebody tries the alert. */
+export const ANSWER_LABEL: Record<Language, { yes: string; no: string }> = {
+  en: { yes: "Yes", no: "No" },
+  ta: { yes: "ஆம்", no: "இல்லை" },
+  hi: { yes: "हाँ", no: "ना" },
+};
+
 export const REASON_LABEL: Record<ReasonCode, string> = {
   brow_lowering: "Brows pulled down",
   eye_tightening: "Eyes squeezed",

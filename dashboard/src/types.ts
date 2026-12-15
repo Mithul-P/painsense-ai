@@ -63,6 +63,8 @@ export interface Alert {
   acked_by: string | null
   outcome: Outcome | null
   outcome_at: Timestamp | null
+  /** Made with the "Try the alert" button on the phone, not by a patient. */
+  practice?: boolean
 }
 
 // ---- WebSocket /ws/dashboard messages ----

@@ -179,6 +179,9 @@
         },
         "confirmed": {
           "$ref": "#/$defs/confirmed"
+        },
+        "practice": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -232,6 +235,9 @@
         },
         "explanation": {
           "type": "string"
+        },
+        "practice": {
+          "type": "boolean"
         },
         "explanation_local": {
           "type": "string"

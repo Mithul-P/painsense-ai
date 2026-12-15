@@ -19,32 +19,56 @@
         </div>
       </header>
 
-      <p class="account" id="account" hidden><span id="account-name"></span><button class="quiet" id="sign-out">Sign out</button></p>
+      <p class="account" id="account" hidden>
+        <span id="account-name"></span>
+        <span class="account-actions">
+          <button class="quiet" id="other-sign-in">Use a patient's sign-in</button>
+          <button class="quiet" id="sign-out">Sign out</button>
+        </span>
+      </p>
 
-      <section aria-labelledby="who">
-        <h2 id="who">Who is this phone for?</h2>
-        <div class="beds" id="beds" role="radiogroup" aria-labelledby="who"></div>
-      </section>
+      <div class="setup-grid">
+        <section class="step" aria-labelledby="who">
+          <h2 id="who">Who is this phone for?</h2>
+          <div class="beds" id="beds" role="radiogroup" aria-labelledby="who"></div>
+        </section>
 
-      <section aria-labelledby="place">
-        <h2 id="place">Place the phone</h2>
-        <ul class="tips">
-          <li>About one metre away, with the face and shoulders in view</li>
-          <li>Some light on the face, and the charger plugged in</li>
-          <li>The first 20 seconds teach it the relaxed face, so start while the patient is calm</li>
-        </ul>
-        <div class="seg" role="radiogroup" aria-label="Camera">
-          <label><input type="radio" name="camera" value="front" /> Front camera</label>
-          <label><input type="radio" name="camera" value="back" /> Back camera</label>
-        </div>
-      </section>
+        <section class="step" aria-labelledby="place">
+          <h2 id="place">Place the phone or laptop</h2>
+          <svg class="place-art" viewBox="0 0 320 112" role="img" aria-label="The phone stands one metre from the patient and sees the face and shoulders">
+            <path class="art-view" d="M62 50 L226 14 V98 Z" />
+            <g class="art-line">
+              <rect x="38" y="30" width="22" height="40" rx="4" />
+              <path d="M49 70 V98 M34 98 H64" />
+              <circle cx="246" cy="38" r="17" />
+              <path d="M214 98 C214 72 226 64 246 64 S278 72 278 98" />
+              <path d="M200 98 H300" />
+              <path d="M72 106 H206 M72 102 V110 M206 102 V110" />
+            </g>
+            <text x="139" y="96" text-anchor="middle">1 metre</text>
+          </svg>
+          <ol class="tips">
+            <li><b>About one metre away</b>Face and shoulders in view</li>
+            <li><b>Light and power</b>Some light on the face, and the charger plugged in</li>
+            <li><b>Start while the patient is calm</b>The first 20 seconds teach it the relaxed face</li>
+          </ol>
+          <div class="seg" role="radiogroup" aria-label="Camera">
+            <label><input type="radio" name="camera" value="front" /> Front camera</label>
+            <label><input type="radio" name="camera" value="back" /> Back camera</label>
+          </div>
+        </section>
 
-      <section aria-labelledby="hear">
-        <h2 id="hear">Check the sound</h2>
-        <p class="sample" id="sample-question"></p>
-        <button class="quiet" id="hear-btn" disabled>Hear the question</button>
-        <p class="hear-note" id="hear-note" role="status"></p>
-      </section>
+        <section class="step" aria-labelledby="hear">
+          <h2 id="hear">Try it before you start</h2>
+          <p class="sample" id="sample-question"></p>
+          <div class="try-actions">
+            <button class="quiet" id="hear-btn" disabled>Hear the question</button>
+            <button class="quiet strong" id="try-setup" disabled>Try the alert</button>
+          </div>
+          <p class="hear-note" id="hear-note" role="status"></p>
+          <p class="try-note">"Try the alert" calls the nurse page, asks the question out loud and waits for an answer. Nobody has to act pain. The nurse sees that it is practice.</p>
+        </section>
+      </div>
 
       <footer class="setup-foot">
         <label class="check consent"><input type="checkbox" id="consent" /> The patient, or their family, agreed to the camera and microphone</label>
@@ -121,7 +145,7 @@
             <p id="training-message" role="status"></p>
           </section>
 
-          <button class="quiet test-alert" id="test-alert" hidden>Send a test alert</button>
+          <button class="quiet strong test-alert" id="try-watch">Try the alert</button>
           <pre class="debug" id="debug" hidden></pre>
         </section>
       </div>
@@ -131,18 +155,24 @@
     <form class="login" id="login" hidden>
       <img src="/favicon.svg" width="48" height="48" alt="" />
       <h1>Sign in</h1>
-      <p id="login-why">Use your nurse account. No account yet? Create one on the nurse dashboard first.</p>
+      <p id="login-why">For the patient or family: use the sign-in the nurse made for this patient. Nurses use their own account.</p>
       <label class="field">Email<input name="email" type="email" autocomplete="username" maxlength="254" required /></label>
       <label class="field">Password<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required /></label>
       <p class="login-error" id="login-error" role="alert"></p>
       <button class="primary" id="login-btn" type="submit">Sign in</button>
+      <button class="quiet" id="login-back" type="button" hidden>Back</button>
       <p class="private">Video and sound are checked on this phone and never leave it.</p>
     </form>
 
     <!-- The question to the patient. The nurse is being called at the same time. -->
     <div class="ask" id="ask" hidden>
+      <p class="practice" id="practice" hidden>Practice</p>
       <p class="ask-text" id="ask-text"></p>
       <div class="blinks" id="blinks" aria-hidden="true"><span id="blink1"></span><span id="blink2"></span></div>
+      <div class="answers" id="answers" hidden>
+        <button id="answer-yes"></button>
+        <button id="answer-no"></button>
+      </div>
       <div class="ask-time" id="ask-time"><div></div></div>
       <p class="ask-note" id="ask-note"></p>
     </div>

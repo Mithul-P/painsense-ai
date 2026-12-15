@@ -63,6 +63,8 @@ export interface PainEvent {
   reasons: ReasonCode[];
   duration_s: number;
   confirmed: Confirmation;
+  /** Made with the "Try the alert" button. The nurse sees that it is practice. */
+  practice?: true;
 }
 
 /** Backend -> phone, when a caregiver acknowledges this patient's alert (shared/CONTRACT.md). */

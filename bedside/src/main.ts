@@ -19,7 +19,7 @@ import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
 import { playHelpComing, playPrompt, type VoiceUsed } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
+import { ANSWER_LABEL, LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
 import {
   ALL_REASONS,
   FACE_REASONS,
@@ -113,6 +113,10 @@ const alertRule = new AlertRule();
 const blinks = new BlinkCounter();
 let listeningForBlinks = false;
 // A nurse answered while the patient was still being asked: said right after the question.
+/** The answer given with the buttons while somebody tries the alert. */
+let tapped: "yes" | "no" | null = null;
+let signedIn = false;
+let trySocket: TickSocket | null = null;
 let helpWaiting: HelpComing | null = null;
 let hideAskTimer = 0;
 
@@ -152,6 +156,12 @@ async function init(): Promise<void> {
     await signOut(BACKEND).catch(() => {});
     location.reload();
   };
+  $("other-sign-in").onclick = () => showLogin("Sign in with the patient's own account. The nurse stays signed in on the dashboard.");
+  $("login-back").onclick = () => (ui.login.hidden = true);
+  $("try-setup").onclick = () => void tryAlert();
+  $("try-watch").onclick = () => void tryAlert();
+  $("answer-yes").onclick = () => (tapped = "yes");
+  $("answer-no").onclick = () => (tapped = "no");
   await findPatients();
 }
 
@@ -183,7 +193,9 @@ async function findPatients(): Promise<void> {
     const loaded = session.state === "in" ? await loadPatients(BACKEND) : null;
     if (loaded) {
       $("account").hidden = !session.name;
-      $("account-name").textContent = `Signed in as ${session.name}`;
+      $("account-name").textContent = session.isPatient ? `Signed in as the patient ${session.name}` : `Signed in as the nurse ${session.name}`;
+      $("other-sign-in").hidden = session.isPatient;
+      signedIn = Boolean(session.name);
       $("who").textContent = session.isPatient ? "This phone watches" : "Who is this phone for?";
       if (session.isPatient && loaded[0]) patientId = loaded[0].patient_id; // never the bed used before
       return showPatients(loaded);
@@ -194,6 +206,7 @@ async function findPatients(): Promise<void> {
 
 function showLogin(why?: string): void {
   if (why) $("login-why").textContent = why;
+  $("login-back").hidden = !signedIn || phase !== "setup";
   ui.login.hidden = false;
 }
 
@@ -265,7 +278,10 @@ function choose(id: string): void {
   $("sample-question").textContent = PROMPT_TEXT[language];
   $("sample-question").lang = language;
   ui.hearBtn.disabled = false;
+  $<HTMLButtonElement>("try-setup").disabled = false;
   ui.hearNote.textContent = "";
+  trySocket?.close();
+  trySocket = null;
   renderStart();
 }
 
@@ -361,6 +377,8 @@ async function start(): Promise<void> {
   }
 
   // Only now does this bed count as watched on the dashboard.
+  trySocket?.close();
+  trySocket = null;
   connect();
   phase = "calibrating";
   monitoringStartedAt = performance.now();
@@ -374,16 +392,7 @@ async function start(): Promise<void> {
     frameCount = 0;
   }, 1000);
 
-  if (DEBUG) {
-    ui.debug.hidden = false;
-    // Runs the alert -> ask -> blink flow right now, for demos and testing without a real grimace.
-    const btn = $<HTMLButtonElement>("test-alert");
-    btn.hidden = false;
-    btn.onclick = () => {
-      if (phase === "asking") return;
-      void alertAndAsk(performance.now(), { peakScore: current.score, peakSignals: current.signals, reasons: new Set(current.reasons) });
-    };
-  }
+  ui.debug.hidden = !DEBUG;
 }
 
 function connect(): void {
@@ -505,18 +514,20 @@ function scoreLoop(): void {
 }
 
 // ----- alert: call the nurse first, then ask the patient and send the answer after it -----
-async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>): Promise<void> {
+async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>, practice = false): Promise<void> {
+  const before = phase;
   phase = "asking";
   helpWaiting = null;
   const id = crypto.randomUUID();
   const duration = (performance.now() - episodeStart) / 1000;
   const alert = { id, at: performance.now(), answer: "pending" as Answer | "pending" };
   lastAlert = alert;
-  outbox.alert(buildPainEvent(id, patientId, new Date(), ep.peakScore, ep.peakSignals, sortReasons([...ep.reasons]), duration, "pending"));
+  const event = buildPainEvent(id, patientId, new Date(), ep.peakScore, ep.peakSignals, sortReasons([...ep.reasons]), duration, "pending");
+  outbox.alert(practice ? { ...event, practice } : event);
 
   let answer: Answer = "no_response";
   try {
-    answer = await askPatient();
+    answer = await askPatient(practice);
   } catch (err) {
     console.error("Asking the patient failed", err); // the nurse was already called
   } finally {
@@ -524,7 +535,8 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
     // it). A phone that stays in "asking" would never call a nurse again.
     listeningForBlinks = false;
     alertRule.forget();
-    phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
+    phase = before === "setup" ? "setup" : readyToWatch(performance.now()) ? "watching" : "calibrating";
+    $("answers").hidden = true;
   }
   alert.answer = answer;
   outbox.answer(id, answer);
@@ -537,7 +549,12 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
 }
 
 /** Asks "Are you in pain?" on the screen and out loud, and waits for the blinks. */
-async function askPatient(): Promise<Answer> {
+async function askPatient(practice: boolean): Promise<Answer> {
+  tapped = null;
+  $("practice").hidden = !practice;
+  $("answers").hidden = !practice;
+  $("answer-yes").textContent = ANSWER_LABEL[language].yes;
+  $("answer-no").textContent = ANSWER_LABEL[language].no;
   ui.ask.lang = language;
   ui.ask.classList.remove("done");
   ui.askTime.classList.remove("on");
@@ -548,22 +565,43 @@ async function askPatient(): Promise<Answer> {
   renderStatus();
 
   await atMost(playPrompt(audioCtx, BACKEND, patientId, language), CONFIG.network.promptMaxMs);
+  if (tapped) return tapped;
 
   // Wait up to 8 s for the answer, and stop as soon as it is clear.
   listeningForBlinks = true;
   ui.askTime.classList.add("on");
   const listenStart = performance.now();
+  const listenMs = practice ? PRACTICE_LISTEN_MS : CONFIG.blink.listenMs;
   await new Promise<void>((resolve) => {
     const check = setInterval(() => {
-      const used = (performance.now() - listenStart) / CONFIG.blink.listenMs;
+      const used = (performance.now() - listenStart) / listenMs;
       (ui.askTime.firstElementChild as HTMLElement).style.width = `${Math.max(0, 100 - used * 100)}%`;
-      if (decideConfirmation(blinks, listenStart) !== "no_response" || used >= 1) {
+      if (tapped || decideConfirmation(blinks, listenStart) !== "no_response" || used >= 1) {
         clearInterval(check);
         resolve();
       }
     }, 100);
   });
-  return decideConfirmation(blinks, listenStart);
+  return tapped ?? decideConfirmation(blinks, listenStart);
+}
+
+const PRACTICE_LISTEN_MS = 20_000; // time to find the buttons
+
+/** The whole alert with sample values, so nobody has to act: the nurse is called, the question is
+ *  asked out loud, and the answer and "the nurse is coming" follow. The nurse sees "Practice alert". */
+async function tryAlert(): Promise<void> {
+  if (phase === "asking" || !patientId) return;
+  unlockAudio();
+  if (phase === "setup" && !trySocket) {
+    // No readings are sent here. This only lets the nurse's reply reach the screen.
+    trySocket = new TickSocket(wsUrlFor(BACKEND, patientId));
+    trySocket.onHelpComing = (m) => {
+      if (phase === "asking") helpWaiting = m;
+      else void showHelpComing(m);
+    };
+    trySocket.connect();
+  }
+  await alertAndAsk(performance.now() - 10_000, { peakScore: 7.8, peakSignals: { face: 0.82, body: 0.55, sound: 0.74 }, reasons: new Set<ReasonCode>(["brow_lowering", "eye_tightening", "groaning"]) }, true);
 }
 
 /** Puts reason codes in the contract's fixed order. */

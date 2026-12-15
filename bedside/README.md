@@ -18,7 +18,8 @@ npm run dev
 Open **http://localhost:5174/?patient=bed-01&debug=1**, check the patient, tap **Hear the question** to test the voice, tick that the patient or family agreed, tap **Start watching** and allow the camera and microphone.
 
 - Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Learning the relaxed face").
-- With `debug=1` you see the face mesh (light blue) and body skeleton (mint) over the video, raw cue values, and a **Send a test alert** button that runs the alert → ask → blink flow immediately.
+- With `debug=1` you see the face mesh (light blue) and body skeleton (mint) over the video, and raw cue values.
+- **Try the alert** (on the start screen and while watching) runs the alert → ask → answer flow with sample values. The nurse page marks it as a practice alert.
 - Frown hard, squeeze your eyes, wrinkle your nose: the **Face** bar and the score rise. Sway side to side: **Body** rises. Groan or cry: **Sound** rises.
 
 No backend yet? Run the built-in stand-in in a second terminal:
@@ -34,7 +35,7 @@ It listens on port 8000, accepts ticks and pain events, and prints each one, say
 | Option | Meaning | Default |
 |---|---|---|
 | `?patient=bed-02` | Which patient this phone watches. The patient's language comes from `GET /api/patients`, or from the bundled copy of `shared/mock/patients.json` when the backend is down. | `bed-01` |
-| `?debug=1` | Landmark overlay, raw cue numbers, Test alert button | off |
+| `?debug=1` | Landmark overlay, raw cue numbers | off |
 | `?camera=back` | Use the phone's back camera (the video is then not mirrored) | front camera |
 
 ## Running on a phone

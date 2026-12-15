@@ -26,6 +26,9 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
 
   return (
     <article aria-labelledby={`alert-${alert.alert_id}`} className="animate-enter overflow-hidden rounded-2xl bg-card ring-[3px] ring-pain">
+      {alert.practice && (
+        <p className="bg-raised px-5 py-2 text-[15px] font-semibold">Practice alert. Somebody pressed "Try the alert" on the phone.</p>
+      )}
       <header className="flex items-start justify-between gap-4 bg-pain px-5 py-4 text-on-pain">
         <div className="min-w-0">
           <p className="text-[26px] leading-8 font-semibold">{patient?.bed ?? 'Unknown bed'}</p>
