@@ -177,7 +177,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .answers button { flex: 1; min-height: 64px; border: 3px solid var(--on-brand); border-radius: 18px; background: transparent; color: var(--on-brand); font-size: 26px; font-weight: 700; }
 .answers button:first-child { background: var(--on-brand); color: var(--brand); }
 .answers button:focus-visible { outline-color: var(--on-brand); }
-.ask.done .blinks, .ask.done .ask-time { display: none; }
+.eyes { display: flex; align-items: center; gap: 14px; font-size: 17px; font-weight: 600; text-align: left; }
+.eyes video { width: 108px; height: 81px; object-fit: cover; border-radius: 14px; background: var(--on-brand); transform: scaleX(-1); }
+.ask.done .eyes, .ask.done .practice, .ask.done .blinks, .ask.done .ask-time { display: none; }
 
 /* ---- night screen ---- */
 .dim { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12vh; border: 0; background: #000; color: #728d91; font-size: 17px; }

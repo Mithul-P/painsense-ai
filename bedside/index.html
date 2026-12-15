@@ -66,7 +66,7 @@
             <button class="quiet strong" id="try-setup" disabled>Try the alert</button>
           </div>
           <p class="hear-note" id="hear-note" role="status"></p>
-          <p class="try-note">"Try the alert" calls the nurse page, asks the question out loud and waits for an answer. Nobody has to act pain. The nurse sees that it is practice.</p>
+          <p class="try-note">"Try the alert" calls the nurse page, asks the question out loud and waits for an answer. Nobody has to act pain. Tick the agreement below first and the camera counts the blinks too.</p>
         </section>
       </div>
 
@@ -169,6 +169,10 @@
       <p class="practice" id="practice" hidden>Practice</p>
       <p class="ask-text" id="ask-text"></p>
       <div class="blinks" id="blinks" aria-hidden="true"><span id="blink1"></span><span id="blink2"></span></div>
+      <div class="eyes" id="eyes">
+        <video id="ask-cam" playsinline muted autoplay></video>
+        <p id="eye-state"></p>
+      </div>
       <div class="answers" id="answers" hidden>
         <button id="answer-yes"></button>
         <button id="answer-no"></button>

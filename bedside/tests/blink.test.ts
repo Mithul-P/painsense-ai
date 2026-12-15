@@ -59,6 +59,26 @@ describe("decideConfirmation", () => {
     expect(decideConfirmation(c, start)).toBe("no_response");
   });
 
+  it("two quick blinks right after each other -> yes, also with a slow camera", () => {
+    for (const step of [33, 66, 100]) {
+      const c = new BlinkCounter();
+      for (let t = 0; t <= 16_000; t += step) {
+        const v = [[12_000, 140], [12_600, 140]].some(([s, d]) => t >= s && t < s + d) ? 0.8 : 0.05;
+        c.feed(v, v, t);
+      }
+      expect(decideConfirmation(c, start), `${step} ms per picture`).toBe("yes");
+    }
+  });
+
+  it("works for eyes that score high when open, and for weak blinks", () => {
+    expect(decideConfirmation(count(sequence(20_000, [[11_000, 300], [12_000, 300]], 0.75, 0.4)), start)).toBe("yes");
+    expect(decideConfirmation(count(sequence(20_000, [[11_000, 300], [12_000, 300]], 0.38, 0.05)), start)).toBe("yes");
+  });
+
+  it("ordinary single blinks every few seconds are not a yes", () => {
+    expect(decideConfirmation(count(sequence(20_000, [[10_500, 130], [13_000, 130], [16_000, 130]])), start)).toBe("no_response");
+  });
+
   it("second blink after the 8 s window -> no_response", () => {
     const c = count(sequence(25_000, [[11_000, 300], [start + CONFIG.blink.listenMs + 1000, 300]]));
     expect(decideConfirmation(c, start)).toBe("no_response");

@@ -40,6 +40,8 @@ export const CONFIG = {
     // with a weak graphics chip has time left for the sound model). Frames are only processed when the
     // camera has produced a new one.
     frameIntervalMs: 66,
+    // While the patient answers by blinking, every frame counts (a blink lasts only 0.1 to 0.3 s).
+    askingIntervalMs: 25,
   },
 
   face: {
@@ -47,6 +49,9 @@ export const CONFIG = {
     calibrationMs: 20_000,
     // Minimum number of face frames needed for a usable baseline.
     calibrationMinFrames: 60,
+    // The nose closer to one edge of the face than this share of its width: the head is turned away
+    // and the face is not scored.
+    turnedShare: 0.2,
     // If no face has been calibrated this long after Start, watch anyway using body and sound
     // only. Calibration keeps going and finishes whenever a face comes into view.
     watchWithoutFaceAfterMs: 30_000,
@@ -138,12 +143,20 @@ export const CONFIG = {
   },
 
   blink: {
-    // Both eyeBlink blendshapes at or above this means the eyes are closed...
-    closedThreshold: 0.5,
-    // ...and both below this means they are open again (the gap avoids flicker).
-    openThreshold: 0.35,
-    // A deliberate blink keeps the eyes closed at least this long (a normal blink is ~0.1 s).
-    minClosedMs: 200,
+    // The person's own open eyes are learned from this many milliseconds. The eyes count as closed
+    // when the score has gone this share of the way from "open" to `fullyClosed`, and at least
+    // `minRise` up. An open level above `maxOpenLevel` is not believed (eyes closed all the time).
+    openWindowMs: 15_000,
+    closedShare: 0.4,
+    fullyClosed: 0.75,
+    minRise: 0.15,
+    maxOpenLevel: 0.5,
+    // Shorter than this is noise. From `slowMs` on it is a slow blink, clearly made on purpose.
+    minClosedMs: 70,
+    slowMs: 200,
+    // Two quick blinks this close together, or two slow ones this close, are a "yes".
+    quickPairMs: 1500,
+    slowPairMs: 4000,
     // Closed longer than this is not a blink any more.
     maxClosedMs: 1200,
     // One long close means "no". The question asks for two seconds; people count fast or slowly.

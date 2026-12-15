@@ -26,6 +26,13 @@ export const ANSWER_LABEL: Record<Language, { yes: string; no: string }> = {
   hi: { yes: "हाँ", no: "ना" },
 };
 
+/** Shown under the question. Slow blinks are easier to tell from ordinary ones. */
+export const BLINK_HINT: Record<Language, string> = {
+  en: "Blink slowly, two times",
+  ta: "மெதுவாக இரண்டு முறை கண் சிமிட்டுங்கள்",
+  hi: "धीरे-धीरे दो बार पलकें झपकाइए",
+};
+
 export const REASON_LABEL: Record<ReasonCode, string> = {
   brow_lowering: "Brows pulled down",
   eye_tightening: "Eyes squeezed",

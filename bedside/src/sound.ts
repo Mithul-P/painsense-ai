@@ -44,6 +44,8 @@ export class SoundAnalyzer {
   private pending = new Float32Array(0);
   private timer: number | undefined;
   private busy = false;
+  /** True while the patient answers by blinking: the graphics chip is then needed for the eyes. */
+  paused = false;
   /** Loudest moment of the last second (0 to 1), and when the microphone last gave anything at all. */
   level = 0;
   private lastHeardAt = 0;
@@ -99,7 +101,7 @@ export class SoundAnalyzer {
   }
 
   private async classify(): Promise<void> {
-    if (!this.model || this.busy || this.filled < this.ring.length) return;
+    if (!this.model || this.busy || this.paused || this.filled < this.ring.length) return;
     this.busy = true;
     this.level = this.ring.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
     if (this.level >= CONFIG.sound.mutedPeak) this.lastHeardAt = performance.now();

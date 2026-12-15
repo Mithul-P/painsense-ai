@@ -10,16 +10,16 @@ import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
 import { CONFIG } from "./config";
-import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
+import { expression, FaceBaseline, faceSignal, rawFaceCues, turnedAway } from "./faceScore";
 import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
-import { describeSenses, LiveLog, SENSES } from "./live";
+import { describeSenses, faceDetail, LiveLog, SENSES } from "./live";
 import { buildPainEvent, buildTick } from "./messages";
 import { getSession, loadPatients, signIn, signOut, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
 import { playHelpComing, playPrompt, type VoiceUsed } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { ANSWER_LABEL, LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
+import { ANSWER_LABEL, BLINK_HINT, LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
 import {
   ALL_REASONS,
   FACE_REASONS,
@@ -129,6 +129,8 @@ let current = { score: 0, signals: { face: 0, body: 0, sound: 0 } as Signals, re
 let episode: { peakScore: number; peakSignals: Signals; reasons: Set<ReasonCode> } | null = null;
 
 let lastFace: FaceLandmarkerResult | null = null;
+let faceLook = ""; // "Smiling", "Eyes closed": an ordinary expression
+let headTurned = false;
 let lastPose: PoseLandmarkerResult | null = null;
 let frameCount = 0;
 let fps = 0;
@@ -365,7 +367,7 @@ async function start(): Promise<void> {
 
   void loadSound();
   try {
-    vision = await loadVision();
+    vision ??= await loadVision();
   } catch (err) {
     stream.getTracks().forEach((t) => t.stop());
     // Start again from nothing: a second microphone on top of this one would spoil the sound.
@@ -385,7 +387,7 @@ async function start(): Promise<void> {
   const overlay = DEBUG ? new Overlay($<HTMLCanvasElement>("overlay")) : null;
   // A timer, not requestAnimationFrame: animation frames stop completely when the page is
   // covered or hidden, timers only slow down, so monitoring keeps going.
-  setInterval(() => frameLoop(overlay), CONFIG.vision.frameIntervalMs);
+  runFrames(overlay);
   setInterval(scoreLoop, CONFIG.fusion.updateEveryMs);
   setInterval(() => {
     fps = frameCount;
@@ -439,6 +441,21 @@ function hideAskSoon(): void {
 }
 
 // ----- per video frame: run the models -----
+let framesRunning = false;
+function runFrames(overlay: Overlay | null): void {
+  if (framesRunning) return;
+  framesRunning = true;
+  const next = () => {
+    try {
+      frameLoop(overlay);
+    } catch (err) {
+      console.warn("This picture could not be checked", err);
+    }
+    if (framesRunning) setTimeout(next, listeningForBlinks ? CONFIG.vision.askingIntervalMs : CONFIG.vision.frameIntervalMs);
+  };
+  next();
+}
+
 let lastVideoTime = -1;
 function frameLoop(overlay: Overlay | null): void {
   if (!vision || video.readyState < 2 || video.currentTime === lastVideoTime) return;
@@ -447,12 +464,21 @@ function frameLoop(overlay: Overlay | null): void {
   frameCount++;
 
   lastFace = vision.face.detectForVideo(video, now);
-  if (lastFace.faceLandmarks.length) lastFaceAt = now;
+  if (lastFace.faceLandmarks.length && !turnedAway(lastFace.faceLandmarks[0])) lastFaceAt = now;
   const shapes = blendshapeMap(lastFace);
+  headTurned = shapes !== null && turnedAway(lastFace.faceLandmarks[0] ?? []);
   if (shapes) {
-    const calibrated = baseline.feed(rawFaceCues(shapes), now);
+    faceLook = expression(shapes);
+    // A face seen from the side gives wrong numbers, and before Start nothing is learned or scored.
+    const calibrated = headTurned || ui.watch.hidden ? null : baseline.feed(rawFaceCues(shapes), now);
     if (calibrated) faceCueHistory.push(now, calibrated);
-    if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now, calibrated?.brow_lowering)) renderBlinks();
+    const eyes = [shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0] as const;
+    if (listeningForBlinks) blinks.feed(...eyes, now, calibrated?.brow_lowering);
+    else blinks.watch(...eyes, now);
+  }
+  if (listeningForBlinks) {
+    renderBlinks();
+    return; // the body can wait: every picture is needed for the eyes
   }
 
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
@@ -534,6 +560,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
     // Whatever happened above, go back to watching (or to calibrating, if a test alert interrupted
     // it). A phone that stays in "asking" would never call a nurse again.
     listeningForBlinks = false;
+    sound.paused = false;
     alertRule.forget();
     phase = before === "setup" ? "setup" : readyToWatch(performance.now()) ? "watching" : "calibrating";
     $("answers").hidden = true;
@@ -564,25 +591,62 @@ async function askPatient(practice: boolean): Promise<Answer> {
   renderBlinks();
   renderStatus();
 
-  await atMost(playPrompt(audioCtx, BACKEND, patientId, language), CONFIG.network.promptMaxMs);
-  if (tapped) return tapped;
-
-  // Wait up to 8 s for the answer, and stop as soon as it is clear.
+  // Blinks count from the moment the question is on the screen: nobody waits for the voice to finish.
+  const askedAt = performance.now();
   listeningForBlinks = true;
+  sound.paused = true;
+  const saidYes = () => tapped !== null || decideConfirmation(blinks, askedAt, Infinity) === "yes";
+  const spoken = atMost(playPrompt(audioCtx, BACKEND, patientId, language), CONFIG.network.promptMaxMs);
+  await Promise.race([spoken, until(saidYes)]);
+  if (saidYes()) return tapped ?? "yes";
+
+  // Then wait up to 8 s more for the answer, and stop as soon as it is clear.
   ui.askTime.classList.add("on");
   const listenStart = performance.now();
+  const answerNow = () => tapped ?? (saidYes() ? "yes" : decideConfirmation(blinks, listenStart, Infinity));
   const listenMs = practice ? PRACTICE_LISTEN_MS : CONFIG.blink.listenMs;
   await new Promise<void>((resolve) => {
     const check = setInterval(() => {
       const used = (performance.now() - listenStart) / listenMs;
       (ui.askTime.firstElementChild as HTMLElement).style.width = `${Math.max(0, 100 - used * 100)}%`;
-      if (tapped || decideConfirmation(blinks, listenStart) !== "no_response" || used >= 1) {
+      if (answerNow() !== "no_response" || (used >= 1 && !blinks.eyesClosed) || used >= 1.5) {
         clearInterval(check);
         resolve();
       }
     }, 100);
   });
-  return tapped ?? decideConfirmation(blinks, listenStart);
+  return answerNow();
+}
+
+/** Resolves once `done` is true. */
+const until = (done: () => boolean): Promise<void> =>
+  new Promise((resolve) => {
+    const check = setInterval(() => {
+      if (!done() && phase === "asking") return;
+      clearInterval(check);
+      resolve();
+    }, 100);
+  });
+
+/** Before Start the camera is off. Trying the alert switches it on for the blinks only, then off again. */
+async function eyesForTry(): Promise<() => void> {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } });
+  const off = () => {
+    framesRunning = false;
+    stream.getTracks().forEach((t) => t.stop());
+    video.srcObject = null;
+    lastFace = null;
+  };
+  try {
+    video.srcObject = stream;
+    await video.play();
+    vision ??= await loadVision();
+    runFrames(null);
+  } catch (err) {
+    off();
+    throw err;
+  }
+  return off;
 }
 
 const PRACTICE_LISTEN_MS = 20_000; // time to find the buttons
@@ -601,7 +665,13 @@ async function tryAlert(): Promise<void> {
     };
     trySocket.connect();
   }
+  let camera: Promise<() => void> | null = null;
+  if (phase === "setup" && ui.consent.checked) {
+    camera = eyesForTry();
+    camera.catch((err) => console.warn("No camera for the blinks", err));
+  }
   await alertAndAsk(performance.now() - 10_000, { peakScore: 7.8, peakSignals: { face: 0.82, body: 0.55, sound: 0.74 }, reasons: new Set<ReasonCode>(["brow_lowering", "eye_tightening", "groaning"]) }, true);
+  if (camera) (await camera.catch(() => null))?.();
 }
 
 /** Puts reason codes in the contract's fixed order. */
@@ -665,8 +735,11 @@ function renderLive(): void {
     faceLearned: baseline.calibrated,
     soundReady: soundReady && sound.latest.at > 0,
     heard: sound.latest.heard,
+    expression: faceLook,
+    turned: headTurned && faceInView(),
   });
   for (const sense of SENSES) setText($(`now-${sense}`), lines[sense]);
+  if (available.face && baseline.calibrated && !headTurned) setText($("now-face"), faceDetail(current.cues) || lines.face);
   if (!liveLog.update(lines, Date.now())) return;
   $("live-log").replaceChildren(
     ...liveLog.entries.map((e) => {
@@ -764,6 +837,12 @@ function renderStatus(): void {
 function renderBlinks(): void {
   ui.blink1.classList.toggle("on", blinks.count >= 1);
   ui.blink2.classList.toggle("on", blinks.count >= 2);
+  // Shows at once that the camera sees the eyes, so nobody blinks for nothing.
+  const cam = $<HTMLVideoElement>("ask-cam");
+  if (cam.srcObject !== video.srcObject) cam.srcObject = video.srcObject;
+  const seen = video.srcObject !== null && vision !== null;
+  cam.hidden = video.srcObject === null;
+  setText($("eye-state"), !seen ? (video.srcObject ? "Starting the camera" : "Camera is off") : !faceInView() ? "Face not in view" : blinks.eyesClosed ? "Eyes closed" : BLINK_HINT[language]);
 }
 
 if (params.get("training") === "1") attachTrainingCapture(() => (allSignalsLive && phase === "watching" ? current.signals : null));

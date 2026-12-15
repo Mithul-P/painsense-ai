@@ -21,6 +21,7 @@ const avg = (b: Blendshapes, ...names: string[]): number =>
 export function rawFaceCues(b: Blendshapes): Record<FaceReason, number> {
   const squint = avg(b, "eyeSquintLeft", "eyeSquintRight");
   const blink = avg(b, "eyeBlinkLeft", "eyeBlinkRight");
+  const tense = Math.max(avg(b, "browDownLeft", "browDownRight"), avg(b, "noseSneerLeft", "noseSneerRight"), avg(b, "cheekSquintLeft", "cheekSquintRight"));
   const smile = clamp01(avg(b, "mouthSmileLeft", "mouthSmileRight"));
   const jawOpen = b["jawOpen"] ?? 0;
   const tension = Math.max(
@@ -30,15 +31,35 @@ export function rawFaceCues(b: Blendshapes): Record<FaceReason, number> {
   );
   return {
     brow_lowering: avg(b, "browDownLeft", "browDownRight"),
-    // Squinting, or eyes partly squeezed shut. A full blink scores lower than a squint so normal
-    // blinking does not look like pain (the smoothing removes the rest).
-    eye_tightening: Math.max(squint, 0.6 * blink),
+    // Squinting, or eyes squeezed shut. Closed eyes count only as far as the rest of the face is
+    // tense too: soft closed eyes are sleep or a blink, not pain.
+    eye_tightening: Math.max(squint, 0.6 * blink * clamp01(tense / 0.4)),
     // A broad smile or a laugh wrinkles the nose too, so the more smile, the less this counts.
     nose_wrinkle: avg(b, "noseSneerLeft", "noseSneerRight") * (1 - smile),
     lip_raise: avg(b, "mouthUpperUpLeft", "mouthUpperUpRight"),
     // Geometric mean: only high when the mouth is open AND tense (not when just talking or yawning).
     mouth_open_tense: Math.sqrt(clamp01(jawOpen) * clamp01(tension)),
   };
+}
+
+/** What an ordinary face is doing, in plain words, or "" for a relaxed one. Shown when there is no sign of pain. */
+export function expression(b: Blendshapes): string {
+  const jaw = b["jawOpen"] ?? 0;
+  if (avg(b, "mouthSmileLeft", "mouthSmileRight") >= 0.45) return jaw >= 0.25 ? "Laughing" : "Smiling";
+  if (jaw >= 0.55) return "Mouth wide open, like a yawn";
+  if (avg(b, "eyeBlinkLeft", "eyeBlinkRight") >= 0.6) return "Eyes closed, face relaxed";
+  if (((b["browInnerUp"] ?? 0) + avg(b, "browOuterUpLeft", "browOuterUpRight")) / 2 >= 0.4) return "Eyebrows raised";
+  if (jaw >= 0.15) return "Mouth a little open";
+  return "";
+}
+
+/** True when the head is turned so far to the side that the face cannot be read: the nose (point 1)
+ *  is then close to one edge of the face (points 234 and 454). */
+export function turnedAway(points: readonly { x: number }[], limit: number = CONFIG.face.turnedShare): boolean {
+  const width = (points[454]?.x ?? 0) - (points[234]?.x ?? 0);
+  if (!width) return false;
+  const nose = (points[1].x - points[234].x) / width;
+  return nose < limit || nose > 1 - limit;
 }
 
 type FaceConfig = typeof CONFIG.face;
