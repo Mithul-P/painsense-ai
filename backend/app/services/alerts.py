@@ -107,7 +107,7 @@ class AlertService:
             event = PainEvent(patient_id=current.patient_id, ts=current.created_at,
                               score=current.score, signals=current.signals, reasons=current.reasons,
                               duration_s=current.duration_s, confirmed=confirmation)
-            explanation = template_explanation(event, current.language)
+            explanation = template_explanation(event, current.language, window=True)
             updated = current.model_copy(update={"confirmed": confirmation,
                 "explanation": explanation.explanation, "explanation_local": explanation.explanation_local,
                 "audio_url": None})
