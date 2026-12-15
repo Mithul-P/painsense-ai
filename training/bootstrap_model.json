@@ -1,0 +1,48 @@
+{
+  "features": [
+    "face",
+    "body",
+    "sound"
+  ],
+  "coefficients": [
+    7.177365823231338,
+    4.926774777183361,
+    6.182743739082939
+  ],
+  "intercept": -7.493551490699202,
+  "clinical_validation": false,
+  "purpose": "synthetic_bootstrap",
+  "data_source": "Simulated normalized cue triplets, not MediaPipe/YAMNet recordings or clinical labels",
+  "train_rows": 1600,
+  "test_rows": 400,
+  "train_profiles": 80,
+  "test_profiles": 20,
+  "synthetic_test_metrics": {
+    "balanced_accuracy": 0.905,
+    "f1": 0.9073170731707317,
+    "confusion_matrix": [
+      [
+        176,
+        24
+      ],
+      [
+        14,
+        186
+      ]
+    ]
+  },
+  "synthetic_heuristic_metrics": {
+    "balanced_accuracy": 0.64,
+    "f1": 0.4375,
+    "confusion_matrix": [
+      [
+        200,
+        0
+      ],
+      [
+        144,
+        56
+      ]
+    ]
+  }
+}

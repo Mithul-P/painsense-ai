@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # Adaption: offline training and read-only progress checks.
     adaption_api_key: str = ""
     adaption_dataset_id: str = "7acb3e8d-8ada-41c6-b722-be39a82fce1a"
-    adaption_experiment_id: str = ""
+    adaption_experiment_id: str = "c6280a06-d406-4b3e-9451-9dfb86824f64"
 
     # Firebase: path to the service-account JSON file. Empty = SQLite in data_dir.
     firebase_credentials: str = ""
@@ -65,6 +65,8 @@ class Settings(BaseSettings):
 
     # Also serve the built dashboard (/) and phone page (/bedside/): one address when hosted.
     serve_pages: bool = False
+    # Explicit model override for volunteer research; default is a synthetic demo model.
+    fusion_model_path: Path = REPO_DIR / "training" / "bootstrap_model.json"
 
     audio_dir: Path = BACKEND_DIR / "audio_cache"
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"

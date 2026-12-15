@@ -43,6 +43,12 @@ export interface Patient {
   condition: "stroke" | "dementia" | "autism" | "icu" | "other";
 }
 
+export interface AssessmentSummary {
+  status: 'review' | 'watch' | 'low' | 'uncertain'
+  coverage: number
+  available: {face:boolean; body:boolean; sound:boolean}
+}
+
 export interface Tick {
   type: "tick";
   patient_id: string;
@@ -51,6 +57,7 @@ export interface Tick {
   signals: Signals;
   reasons: ReasonCode[];
   available?: Available;
+  assessment?: AssessmentSummary
 }
 
 export interface PainEvent {

@@ -59,7 +59,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "report.json").write_text(json.dumps(report, indent=2))
     (args.output / "model.json").write_text(json.dumps({"features": FEATURES, "coefficients": model.coef_[0].tolist(),
-        "intercept": float(model.intercept_[0]), "clinical_validation": False, "purpose": "offline volunteer cue research only"}, indent=2))
+        "intercept": float(model.intercept_[0]), "clinical_validation": False, "purpose": "volunteer_research"}, indent=2))
     # Export only de-identified numeric training inputs, without participant codes.
     # Keep the held-out test rows separate; never upload them as training data.
     for name, indexes in (("adaption_train.jsonl", tr), ("heldout.jsonl", te)):
@@ -70,7 +70,7 @@ def main():
                 completion = "acted_distress_cue" if y[i] else "neutral_observation"
                 out.write(json.dumps({"prompt": prompt, "completion": completion}) + "\n")
     print(json.dumps(report, indent=2))
-    print("Experimental model saved; not activated in live alert decisions.")
+    print("Experimental volunteer model saved. Review held-out results before explicitly setting FUSION_MODEL_PATH to its absolute path in backend/.env. Not clinical validation.")
 
 
 if __name__ == "__main__":

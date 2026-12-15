@@ -169,7 +169,7 @@ async def ws_authorized(ws: WebSocket, patient_id: str | None = None):
 
 
 # All a patient's account may use. Everything else is for nurses, also what is added later.
-PATIENT_PATHS = re.compile(r"GET /api/(auth/me|patients|tts/prompt|audio/[^/]+-help\.mp3)|POST /api/(auth/logout|events|alerts/[^/]+/confirmation)")
+PATIENT_PATHS = re.compile(r"GET /api/(auth/me|patients|tts/prompt|audio/[^/]+-help\.mp3|patients/[^/]+/care-receipt|communication/voice|fusion/model)|POST /api/(auth/logout|events|assistance|alerts/[^/]+/confirmation)")
 
 
 def patient_may(method: str, path: str) -> bool:
@@ -228,8 +228,18 @@ async def register(body: Register, request: Request, response: Response):
 async def login(body: Login, request: Request, response: Response):
     throttle(request)
     user = await asyncio.to_thread(request.app.state.accounts.verify, email_key(body.email), body.password)
+    # Nurses and patients both sign in here (the result's `role` says which); /patient/login is patients only.
     if not user:
         raise HTTPException(401, "Incorrect email or password")
+    return await sign_in(request, response, user)
+
+
+@router.post("/patient/login")
+async def patient_login(body: Login, request: Request, response: Response):
+    throttle(request)
+    user = await asyncio.to_thread(request.app.state.accounts.verify, email_key(body.email), body.password)
+    if not user or user["role"] != "patient":
+        raise HTTPException(401, "Incorrect patient email or password")
     return await sign_in(request, response, user)
 
 

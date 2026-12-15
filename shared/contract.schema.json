@@ -139,6 +139,48 @@
         },
         "reasons": {
           "$ref": "#/$defs/reasons"
+        },
+        "assessment": {
+          "type": "object",
+          "required": [
+            "status",
+            "coverage",
+            "available"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "review",
+                "low",
+                "uncertain",
+                "watch"
+              ]
+            },
+            "coverage": {
+              "$ref": "#/$defs/unit"
+            },
+            "available": {
+              "type": "object",
+              "required": [
+                "face",
+                "body",
+                "sound"
+              ],
+              "properties": {
+                "face": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "type": "boolean"
+                },
+                "sound": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -285,6 +327,39 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "source": {
+          "enum": [
+            "patient_request"
+          ]
+        },
+        "need": {
+          "enum": [
+            "water",
+            "position",
+            "discomfort",
+            "temperature",
+            "restroom",
+            "caregiver"
+          ]
+        },
+        "location": {
+          "enum": [
+            "head",
+            "chest",
+            "abdomen",
+            "arms",
+            "legs",
+            "back",
+            "unsure"
+          ]
+        },
+        "selection_method": {
+          "enum": [
+            "blink",
+            "touch",
+            "assisted"
           ]
         },
         "explanation_source": {

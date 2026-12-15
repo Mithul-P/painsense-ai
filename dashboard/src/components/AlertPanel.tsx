@@ -23,6 +23,8 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
   const name = patient?.name ?? alert.patient_id
   const showLocal = alert.language !== 'en' && alert.explanation_local && alert.explanation_local !== alert.explanation
   const AnswerIcon = ANSWER_ICON[alert.confirmed]
+  // Asked directly on the SilentVoice board: no score or signs behind it, the patient chose it.
+  const request = alert.source === 'patient_request'
 
   return (
     <article aria-labelledby={`alert-${alert.alert_id}`} className="animate-enter overflow-hidden rounded-2xl bg-card ring-[3px] ring-pain">
@@ -49,12 +51,20 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
               {alert.explanation_local}
             </p>
           )}
-          <p
-            className={`flex items-center gap-2 text-[15px] ${alert.confirmed === 'yes' ? 'font-semibold text-pain-text' : 'text-secondary'}`}
-          >
-            <AnswerIcon size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-            {CONFIRMATION_LABEL[alert.confirmed]}
-          </p>
+          {request ? (
+            <p className="flex items-center gap-2 text-[15px] font-semibold text-pain-text">
+              <AnswerIcon size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              The patient asked for this{' '}
+              {alert.selection_method === 'blink' ? 'by blinking' : alert.selection_method === 'assisted' ? 'with help' : 'by touch'}
+            </p>
+          ) : (
+            <p
+              className={`flex items-center gap-2 text-[15px] ${alert.confirmed === 'yes' ? 'font-semibold text-pain-text' : 'text-secondary'}`}
+            >
+              <AnswerIcon size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              {CONFIRMATION_LABEL[alert.confirmed]}
+            </p>
+          )}
           {alert.explanation_source === 'gemini' && (
             <p className="flex items-center gap-2 text-sm text-muted">
               <Sparkles size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
@@ -65,7 +75,7 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
 
         <AckControl patientName={name} onAck={(who) => onAck(alert.alert_id, who)} />
 
-        <section aria-label="Why this alert was raised" className="flex flex-col gap-3 border-t border-line pt-4">
+        {!request && <section aria-label="Why this alert was raised" className="flex flex-col gap-3 border-t border-line pt-4">
           <p className="flex items-baseline justify-between gap-3">
             <span className="font-semibold">Why</span>
             <span className="text-[15px] text-secondary">
@@ -74,7 +84,7 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
           </p>
           <SignalBars signals={alert.signals} />
           <Reasons codes={alert.reasons} empty="No single sign stood out" />
-        </section>
+        </section>}
 
         <a href={patientHref(alert.patient_id)} className="self-start text-[15px] font-medium text-accent-text underline-offset-4 hover:underline">
           Open {name}'s history

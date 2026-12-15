@@ -63,6 +63,11 @@ export interface Alert {
   acked_by: string | null
   outcome: Outcome | null
   outcome_at: Timestamp | null
+  /** Set when the patient asked directly on the SilentVoice board (not an AI detection). */
+  source?: 'patient_request'
+  need?: 'water' | 'position' | 'discomfort' | 'temperature' | 'restroom' | 'caregiver'
+  location?: 'head' | 'chest' | 'abdomen' | 'arms' | 'legs' | 'back' | 'unsure'
+  selection_method?: 'blink' | 'touch' | 'assisted'
 }
 
 // ---- WebSocket /ws/dashboard messages ----

@@ -11,6 +11,8 @@ import json
 import logging
 import time
 
+from anyio import CancelScope
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -47,6 +49,9 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
 
     checked = time.monotonic()
     try:
+        if manager.add_bedside(patient_id, websocket):
+            await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=True, ts=utc_now()))
+        log.info("Bedside %s connected", patient_id)
         while True:
             try:
                 text = await asyncio.wait_for(websocket.receive_text(), timeout=AUTH_CHECK_S)

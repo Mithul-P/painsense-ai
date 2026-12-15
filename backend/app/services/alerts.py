@@ -23,6 +23,7 @@ from ..models import (
     AlertExplanationMessage,
     AlertMessage,
     AlertUpdateMessage,
+    AssistanceRequest,
     HelpComingMessage,
     PainEvent,
     Patient,
@@ -31,7 +32,9 @@ from ..models import (
 from ..storage import Repository
 from . import phrases
 from .explain import Explainer, Explanation, add_answer, template_explanation
+from .phrases import assistance_text
 from .voice import VoiceService
+from .phrases import assistance_text
 
 log = logging.getLogger("painsense.alerts")
 
@@ -137,6 +140,27 @@ class AlertService:
         if self.explainer.enabled:
             self._spawn(self.upgrade_explanation(alert, event))
         return alert
+
+    async def request_assistance(self, request: AssistanceRequest, patient: Patient, request_id: str) -> Alert:
+        # Direct communication bypasses fusion thresholds and third-party APIs.
+        async with _locked(self._creating, request_id):
+            existing = await self.repo.get_alert(request_id)
+            if existing:
+                if (existing.patient_id != patient.patient_id or existing.source != "patient_request"
+                        or existing.need != request.need or existing.location != request.location
+                        or existing.selection_method != request.selection_method):
+                    raise PermissionError("Request identifier is already in use")
+                return existing
+            alert = Alert(alert_id=request_id, patient_id=patient.patient_id, created_at=utc_now(),
+                          score=0, signals={"face":0,"body":0,"sound":0}, reasons=[], duration_s=0,
+                          confirmed="yes", explanation=assistance_text(request.need, request.location, "en"),
+                          explanation_local=assistance_text(request.need, request.location, patient.language),
+                          language=patient.language, audio_url=None, status="open", acked_at=None, acked_by=None,
+                          source="patient_request", need=request.need, location=request.location,
+                          selection_method=request.selection_method)
+            await self.repo.save_alert(alert)
+            await self.manager.broadcast(AlertMessage(alert=alert))
+            return alert
 
     async def confirm(self, alert_id: str, confirmed: str) -> Alert | None:
         """Add the patient's answer. Only the first answer counts."""

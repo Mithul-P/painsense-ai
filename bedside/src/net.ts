@@ -194,3 +194,36 @@ export class TickSocket {
     this.ws?.close();
   }
 }
+
+
+export async function submitConfirmation(base:string, observationId:string, confirmed:"yes"|"no_response"):Promise<boolean> {
+  for(let attempt=0;attempt<3;attempt++){
+    try {
+      const res=await fetchWithTimeout(base+"/api/events/"+encodeURIComponent(observationId)+"/confirmation",
+        {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmed})},8000);
+      if(res.ok)return true;
+      if(res.status>=400 && res.status<500)return false;
+    } catch { /* retry transient failures */ }
+    await new Promise(r=>setTimeout(r,1000*(attempt+1)));
+  }
+  return false;
+}
+
+
+export interface CareReceipt {
+  alert_id: string;
+  created_at: string;
+  status: "open" | "acked";
+  acked_at: string | null;
+  acked_by: string | null;
+}
+
+/** null = no persisted request yet; undefined = connection unavailable. */
+export async function fetchCareReceipt(base:string, patientId:string, alertId?:string):Promise<CareReceipt|null|undefined> {
+  try {
+    const path=base+"/api/patients/"+encodeURIComponent(patientId)+"/care-receipt"+(alertId?"?alert_id="+encodeURIComponent(alertId):"");
+    const res=await fetchWithTimeout(path,{credentials:"same-origin",cache:"no-store"});
+    if(!res.ok)return undefined;
+    return await res.json() as CareReceipt|null;
+  } catch {return undefined;}
+}

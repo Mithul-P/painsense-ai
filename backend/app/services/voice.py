@@ -113,7 +113,7 @@ class VoiceService:
             return None
         return f"/api/audio/{clip_id}.mp3"
 
-    async def prompt_audio(self, language: str, text: str) -> Path | None:
+    async def prompt_audio(self, language: str, text: str, speech_language: str | None = None) -> Path | None:
         """Cached bedside question for one language. None when off or failing."""
         if not self.enabled:
             return None
@@ -126,7 +126,7 @@ class VoiceService:
                 return path
             try:
                 audio = await asyncio.wait_for(
-                    self.synthesize(text, language, self.prompt_timeout_s),
+                    self.synthesize(text, speech_language or language, self.prompt_timeout_s),
                     timeout=self.prompt_timeout_s,
                 )
             except Exception as exc:

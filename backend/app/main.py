@@ -96,7 +96,7 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
         if path.startswith("/api/") and settings.auth_required:
             if request.method not in ("GET", "HEAD", "OPTIONS") and not origin_ok(request):
                 return JSONResponse({"detail": "Origin not allowed"}, status_code=403)
-            public = {"/api/health", "/api/auth/login", "/api/auth/register"}
+            public = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/auth/patient/login"}
             if request.method != "OPTIONS" and path not in public:
                 user = await principal(request)
                 if not user:

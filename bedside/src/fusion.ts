@@ -79,3 +79,37 @@ export function combineCues(values: number[], weights?: number[]): number {
   const strongest = Math.max(...values.map(clamp01));
   return clamp01(0.6 * strongest + 0.4 * weighted);
 }
+
+
+export interface LearnedFusion {
+  features: ["face", "body", "sound"];
+  coefficients: number[];
+  intercept: number;
+  purpose: string;
+  clinical_validation: false;
+}
+export type Availability = Record<keyof Signals, boolean>;
+export function validateFusion(value: unknown): LearnedFusion | null {
+  if (!value || typeof value !== "object") return null;
+  const m = value as Partial<LearnedFusion>;
+  if (!Array.isArray(m.features) || m.features.join(",") !== "face,body,sound" ||
+      !Array.isArray(m.coefficients) || m.coefficients.length !== 3 ||
+      !m.coefficients.every(v => typeof v === "number" && Number.isFinite(v)) ||
+      typeof m.intercept !== "number" || !Number.isFinite(m.intercept) ||
+      m.clinical_validation !== false || typeof m.purpose !== "string") return null;
+  return m as LearnedFusion;
+}
+export function predictFusion(signals: Signals, available: Availability, model: LearnedFusion | null):
+    { score: number | null; mode: "learned" | "partial" | "rule" | "unavailable" } {
+  const keys = ["face", "body", "sound"] as const;
+  const usable = keys.filter(k => available[k] && Number.isFinite(signals[k]));
+  if (usable.length === 0) return {score:null, mode:"unavailable"};
+  if (usable.length === 3 && model) {
+    const z = model.intercept + keys.reduce((sum,k,i) => sum + model.coefficients[i] * clamp01(signals[k]),0);
+    return {score:10/(1+Math.exp(-Math.max(-60,Math.min(60,z)))), mode:"learned"};
+  }
+  const weights = CONFIG.fusion.weights;
+  const denom = usable.reduce((sum,k) => sum + weights[k],0);
+  const value = usable.reduce((sum,k) => sum + weights[k] * clamp01(signals[k]),0) / denom;
+  return {score:10*value, mode:usable.length === 3 ? "rule" : "partial"};
+}

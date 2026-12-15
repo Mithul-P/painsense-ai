@@ -52,6 +52,7 @@
         <button class="primary" id="start-btn">Start watching</button>
         <p class="private">Video and sound are checked on this phone and never leave it.</p>
       </footer>
+      <button type="button" id="communication-ready" class="quiet" hidden>Request assistance without camera</button>
     </main>
 
     <!-- Step 2: watching -->
@@ -121,6 +122,8 @@
             <p id="training-message" role="status"></p>
           </section>
 
+          <!-- SilentVoice (Mahi): the patient asks for something directly, without waiting for an alert -->
+          <section class="communication-entry"><div><h2>SilentVoice</h2><p>Tell the care team what you need, without waiting for an AI alert.</p></div><button type="button" id="communication-open">Request assistance</button></section>
           <button class="quiet test-alert" id="test-alert" hidden>Send a test alert</button>
           <pre class="debug" id="debug" hidden></pre>
         </section>
@@ -150,6 +153,23 @@
     <!-- A dark screen for the night. Monitoring keeps running behind it. -->
     <button class="dim" id="dim" hidden><span id="dim-text">Watching</span><small>Tap to wake the screen</small></button>
 
+  <dialog id="communication-board" class="communication-board" aria-labelledby="communication-title">
+    <div class="communication-inner">
+      <header class="communication-header"><div><p class="eyebrow">SilentVoice</p><h2 id="communication-title">What assistance do you need?</h2></div><button type="button" id="communication-close" class="communication-secondary">Close</button></header>
+      <p id="communication-hint"></p>
+      <div class="communication-tools"><button type="button" id="communication-scan" class="communication-secondary">Enable blink selection</button><button type="button" id="communication-calibrate" class="communication-secondary">Personalize blink control</button></div>
+      <div class="communication-settings"><label><input type="checkbox" id="communication-say"/><span id="communication-say-label">Read options aloud</span></label><label><input type="checkbox" id="communication-assisted"/><span id="communication-assisted-label">Caregiver-assisted selection</span></label></div>
+      <div id="communication-map" class="communication-map" hidden>
+        <svg viewBox="0 0 150 255" role="img" aria-label="Front body outline, choose a body area using the buttons">
+          <g fill="var(--soft)" stroke="var(--muted)" stroke-width="1.6"><circle cx="75" cy="25" r="20"/><path d="M63 46h24v13H63z"/><path d="M45 59Q75 48 105 59L98 110H52Z"/><path d="M52 110H98L102 150Q75 163 48 150Z"/><path d="M45 62L25 120L19 154M105 62L125 120L131 154" fill="none" stroke-width="18" stroke-linecap="round"/><path d="M60 155L55 201L50 243M90 155L95 201L100 243" fill="none" stroke-width="23" stroke-linecap="round"/></g>
+        </svg>
+        <button type="button" data-place="head" class="map-head">Head</button><button type="button" data-place="chest" class="map-chest">Chest</button><button type="button" data-place="abdomen" class="map-abdomen">Abdomen</button><button type="button" data-place="arms" class="map-arms">Arms</button><button type="button" data-place="legs" class="map-legs">Legs</button>
+      </div>
+      <p id="communication-summary" class="communication-summary"></p><div id="communication-options" class="communication-options"></div>
+      <p id="communication-status" role="status" aria-live="polite"></p>
+      <p class="care-note">If assistance is urgent or the request cannot be delivered, contact the care team directly.</p>
+    </div>
+  </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

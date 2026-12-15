@@ -146,6 +146,23 @@ class Alert(ContractModel):
     # Default None, so alerts saved before outcomes existed still load.
     outcome: Outcome | None = None
     outcome_at: Timestamp | None = None
+    source: Literal["patient_request"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    need: Literal["water", "position", "discomfort", "temperature", "restroom", "caregiver"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    location: Literal["head", "chest", "abdomen", "arms", "legs", "back", "unsure"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    selection_method: Literal["blink", "touch", "assisted"] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+Need = Literal["water", "position", "discomfort", "temperature", "restroom", "caregiver"]
+PainLocation = Literal["head", "chest", "abdomen", "arms", "legs", "back", "unsure"]
+SelectionMethod = Literal["blink", "touch", "assisted"]
+
+
+class AssistanceRequest(ContractModel):
+    patient_id: PatientId
+    request_id: Annotated[str, Field(pattern=r"^[0-9a-fA-F-]{36}$")]
+    need: Need
+    location: PainLocation | None = None
+    selection_method: SelectionMethod
 
 
 class AckRequest(ContractModel):

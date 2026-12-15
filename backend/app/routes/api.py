@@ -1,11 +1,14 @@
 """REST endpoints from shared/CONTRACT.md sections 1, 3 and 4."""
 
 import asyncio
+import json
+import math
 from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
+from fastapi.responses import FileResponse, Response
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
@@ -15,6 +18,7 @@ from ..auth import Login, email_key, own_patient_only
 from ..models import (
     AckRequest,
     Alert,
+    AssistanceRequest,
     ConfirmationRequest,
     Handover,
     Health,
@@ -122,6 +126,22 @@ async def check_integration(request: Request, provider: Literal["gemini", "eleve
     return {"provider": provider, "configured": configured, "verified": ok}
 
 
+@router.get("/fusion/model", summary="Experimental on-device fusion parameters")
+async def fusion_model(request: Request):
+    try:
+        model = json.loads(_state(request).settings.fusion_model_path.read_text())
+        coeff = model["coefficients"]
+        if (model["features"] != ["face", "body", "sound"] or len(coeff) != 3
+                or not all(math.isfinite(float(v)) for v in [*coeff, model["intercept"]])
+                or model.get("clinical_validation") is not False):
+            raise ValueError("Invalid experimental model")
+        return {"features": model["features"], "coefficients": coeff,
+                "intercept": model["intercept"], "purpose": model.get("purpose", "volunteer_research"),
+                "clinical_validation": False}
+    except (OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "Experimental fusion model unavailable; use labelled rule fallback") from None
+
+
 @router.get("/patients", response_model=list[Patient], summary="All patients")
 async def list_patients(request: Request) -> list[Patient]:
     patients = await _state(request).repo.list_patients()
@@ -196,6 +216,67 @@ async def patient_handover(
     return await s.explainer.handover(patient, alerts, hours)
 
 
+@router.get("/patients/{patient_id}/care-receipt", summary="Patient's own care request acknowledgement")
+async def care_receipt(patient_id: str, request: Request, alert_id: UUID | None = None):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    if await s.repo.get_patient(patient_id) is None:
+        raise HTTPException(404, "Patient not found")
+    if alert_id is not None:
+        alert = await s.repo.get_alert(str(alert_id))
+        if alert is not None and alert.patient_id != patient_id:
+            raise HTTPException(404, "Care request not found")
+    else:
+        alerts = await s.repo.list_alerts(patient_id=patient_id, limit=1)
+        alert = alerts[0] if alerts else None
+    if alert is None:
+        return None
+    # Minimal receipt, not the caregiver's clinical record or feedback.
+    return {key: value for key, value in alert.model_dump(mode="json").items()
+            if key in {"alert_id", "created_at", "status", "acked_at", "acked_by"}}
+
+
+@router.post("/assistance", status_code=201)
+async def assistance(body: AssistanceRequest, request: Request):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != body.patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    if body.location is not None and body.need != "discomfort":
+        raise HTTPException(422, "Location is only for a discomfort request")
+    patient = await s.repo.get_patient(body.patient_id)
+    if patient is None:
+        raise HTTPException(404, "Patient not found")
+    try:
+        identifier = str(UUID(body.request_id))
+    except ValueError:
+        raise HTTPException(422, "Invalid request identifier") from None
+    try:
+        alert = await s.alerts.request_assistance(body, patient, identifier)
+    except PermissionError:
+        raise HTTPException(409, "Request identifier already in use") from None
+    return {"alert_id": alert.alert_id, "status": alert.status}
+
+
+@router.get("/communication/voice")
+async def communication_voice(patient_id: str, option: str, request: Request):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    patient = await s.repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(404, "Patient not found")
+    actions = {"en":{"send":"Send request","back":"Start again"},"ta":{"send":"கோரிக்கையை அனுப்பவும்","back":"மீண்டும் தொடங்கவும்"},"hi":{"send":"अनुरोध भेजें","back":"फिर शुरू करें"}}
+    labels = {**phrases.NEED_LABELS[patient.language], **phrases.LOCATION_LABELS[patient.language], **actions[patient.language]}
+    if option not in labels:
+        raise HTTPException(422, "Unknown communication option")
+    path = await s.voice.prompt_audio(patient.language + "_communication_" + option, labels[option], speech_language=patient.language)
+    return FileResponse(path, media_type="audio/mpeg") if path else Response(status_code=204)
+
+
 @router.post(
     "/events",
     response_model=Alert,
@@ -247,6 +328,9 @@ async def alert_outcome(alert_id: str, body: OutcomeRequest, request: Request) -
 async def tts_prompt(patient_id: str, request: Request):
     own_patient_only(request, patient_id)
     s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
     patient = await s.repo.get_patient(patient_id)
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")

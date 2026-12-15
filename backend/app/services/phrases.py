@@ -106,3 +106,29 @@ HANDOVER: dict[str, str] = {
 
 SECONDS: dict[str, str] = {"en": "{n} seconds", "ta": "{n} விநாடிகள்", "hi": "{n} सेकंड"}
 NO_RESPONSE_YET: dict[str, str] = {"en": "none yet", "ta": "இன்னும் இல்லை", "hi": "अभी नहीं"}
+# New window assessments: duration describes observation, not persistence.
+WINDOW_SENTENCE = {
+    "en": "Possible discomfort: {cues} observed during a {duration}-second assessment. {confirmation}",
+    "ta": "சாத்தியமான அசௌகரியம்: {duration} விநாடி கண்காணிப்பில் {cues}. {confirmation}",
+    "hi": "संभावित असुविधा: {duration} सेकंड के अवलोकन में {cues}। {confirmation}",
+}
+
+
+# Fixed patient-selected vocabulary: no generative interpretation.
+NEED_LABELS = {
+    "en": {"water":"Water", "position":"Change position", "discomfort":"Pain or discomfort", "temperature":"Too hot or cold", "restroom":"Restroom assistance", "caregiver":"Need caregiver"},
+    "ta": {"water":"தண்ணீர்", "position":"உடல் நிலையை மாற்றவும்", "discomfort":"வலி அல்லது அசௌகரியம்", "temperature":"அதிக வெப்பம் அல்லது குளிர்", "restroom":"கழிப்பறை உதவி", "caregiver":"பராமரிப்பாளர் உதவி"},
+    "hi": {"water":"पानी", "position":"शरीर की स्थिति बदलें", "discomfort":"दर्द या असुविधा", "temperature":"बहुत गर्मी या ठंड", "restroom":"शौचालय के लिए सहायता", "caregiver":"देखभालकर्ता की सहायता"},
+}
+LOCATION_LABELS = {
+    "en": {"head":"Head", "chest":"Chest", "abdomen":"Abdomen", "arms":"Arms", "legs":"Legs", "back":"Back", "unsure":"Unsure"},
+    "ta": {"head":"தலை", "chest":"மார்பு", "abdomen":"வயிறு", "arms":"கைகள்", "legs":"கால்கள்", "back":"முதுகு", "unsure":"தெரியவில்லை"},
+    "hi": {"head":"सिर", "chest":"छाती", "abdomen":"पेट", "arms":"बाँहें", "legs":"पैर", "back":"पीठ", "unsure":"पता नहीं"},
+}
+
+def assistance_text(need: str, location: str | None, language: str) -> str:
+    prefix = {"en":"Patient requested assistance", "ta":"நோயாளி உதவி கோருகிறார்", "hi":"मरीज़ ने सहायता माँगी"}[language]
+    text = f"{prefix}: {NEED_LABELS[language][need]}"
+    if location:
+        text += f" — {LOCATION_LABELS[language][location]}"
+    return text + "."

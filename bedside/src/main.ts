@@ -9,6 +9,7 @@
 import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
+import { CommunicationBoard } from "./communication";
 import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
 import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
@@ -85,6 +86,10 @@ let patients: Patient[] = [];
 let patientId = params.get("patient") ?? "";
 let language: Language = "en";
 let chosenId = ""; // the bed picked on the setup screen
+// SilentVoice: the patient asks for water, a new position, help with pain (and where) and so on,
+// directly, by touch or by deliberate blinks, without waiting for an AI alert.
+// Created after the page loads (below), because it looks up its buttons.
+let communication: CommunicationBoard;
 let phase: Phase = "setup";
 let backendOnline = false;
 let tickSocket: TickSocket | null = null;
@@ -131,6 +136,7 @@ let fps = 0;
 
 // ----- setup: choose the bed, then start -----
 async function init(): Promise<void> {
+  communication = new CommunicationBoard(BACKEND, () => patientId, () => language, () => vision !== null && phase !== "setup" && phase !== "asking");
   const backCamera = params.get("camera") === "back";
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="camera"]')) {
     radio.checked = radio.value === (backCamera ? "back" : "front");
@@ -262,6 +268,7 @@ function choose(id: string): void {
   // Each patient agrees for themselves.
   if (id !== chosenId) ui.consent.checked = false;
   chosenId = id;
+  $("communication-ready").hidden = false; // the board works without the camera too
   $("sample-question").textContent = PROMPT_TEXT[language];
   $("sample-question").lang = language;
   ui.hearBtn.disabled = false;
@@ -441,10 +448,12 @@ function frameLoop(overlay: Overlay | null): void {
   if (lastFace.faceLandmarks.length) lastFaceAt = now;
   const shapes = blendshapeMap(lastFace);
   if (shapes) {
-    const calibrated = baseline.feed(rawFaceCues(shapes), now);
+    communication.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now);
+    // Deliberate blinks to choose on the board are not pain: keep them out of the face score.
+    const calibrated = communication.scanning ? null : baseline.feed(rawFaceCues(shapes), now);
     if (calibrated) faceCueHistory.push(now, calibrated);
-    if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now, calibrated?.brow_lowering)) renderBlinks();
-  }
+    if (listeningForBlinks && !communication.active && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now, calibrated?.brow_lowering)) renderBlinks();
+  } else communication.faceMissing();
 
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
@@ -474,7 +483,8 @@ function scoreLoop(): void {
   const bodySig = body.signal(now);
 
   // Ignore a sound result that is too old (e.g. the mic stopped).
-  const soundFresh = soundReady && now - sound.latest.at < CONFIG.sound.freshMs && !sound.muted(now);
+  // The board reading its options aloud is not the patient making a sound.
+  const soundFresh = soundReady && now - sound.latest.at < CONFIG.sound.freshMs && !sound.muted(now) && !communication.speaking;
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
