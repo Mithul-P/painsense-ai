@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG } from "../src/config";
+import { fuseScore } from "../src/fusion";
 import { levelled, resample, soundCues, YAMNET_NUM_CLASSES } from "../src/soundScore";
 
 function frames(n: number, set: Record<number, number>[]): Float32Array {
@@ -26,12 +28,28 @@ describe("soundCues", () => {
 
   it("maps YAMNet classes to reason codes and takes the max", () => {
     // frame 0: Groan 0.4; frame 1: Crying 0.2, Screaming 0.1
-    const { cues, signal } = soundCues(frames(2, [{ 33: 0.4 }, { 19: 0.2, 11: 0.1 }]), { fullScore: 0.5 } as never);
+    const { cues, signal } = soundCues(frames(2, [{ 33: 0.4 }, { 19: 0.2, 11: 0.1 }]), { ...CONFIG.sound, fullScore: 0.5 });
     expect(cues.groaning).toBeCloseTo(0.8);
     expect(cues.crying).toBeCloseTo(0.4);
     expect(cues.screaming).toBeCloseTo(0.2);
     expect(cues.heavy_breathing).toBe(0);
     expect(signal).toBeCloseTo(0.8);
+  });
+
+  it("shows breathing, gasping and wheezing, but never as a full pain sound", () => {
+    for (const index of [36, 37, 39]) {
+      const { cues, signal } = soundCues(frames(1, [{ [index]: 0.6 }]));
+      expect(cues.heavy_breathing).toBe(1);
+      expect(signal).toBeCloseTo(CONFIG.sound.breathingMax);
+    }
+    // A hand resting on the belly (body 0.73) and loud breathing, calm face or no face: no alert.
+    const sound = soundCues(frames(1, [{ 36: 0.6 }])).signal;
+    expect(fuseScore({ face: 0, body: 0.73, sound })).toBeLessThan(6);
+    expect(fuseScore({ face: 0, body: 0.73, sound }, undefined, false)).toBeLessThan(6);
+    // The same while asleep: closed eyes are a face signal of about 0.7.
+    expect(fuseScore({ face: 0.7, body: 0.73, sound }, undefined, true, false)).toBeLessThan(6);
+    // Groaning with the same hand on the belly still calls the nurse.
+    expect(fuseScore({ face: 0, body: 0.73, sound: soundCues(frames(1, [{ 33: 0.6, 36: 0.6 }])).signal })).toBeGreaterThan(6);
   });
 
   it("ignores unrelated classes such as Speech (0) and Music (132)", () => {

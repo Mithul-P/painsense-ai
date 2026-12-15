@@ -54,7 +54,8 @@ export function levelled(samples: Float32Array, cfg = CONFIG.sound): Float32Arra
 /**
  * `frameScores` is YAMNet's output for one window: one row of 521 class scores per 0.48 s frame,
  * flattened. Each class takes its highest score across the frames; each reason takes its
- * highest class; the sound signal is the highest reason.
+ * highest class; the sound signal is the highest reason. Heavy breathing is still shown as a sign,
+ * but adds only part of the signal: yawns and sighs sound the same.
  */
 export function soundCues(frameScores: ArrayLike<number>, cfg = CONFIG.sound): { cues: Record<SoundReason, number>; signal: number } {
   const frames = Math.floor(frameScores.length / YAMNET_NUM_CLASSES);
@@ -71,7 +72,8 @@ export function soundCues(frameScores: ArrayLike<number>, cfg = CONFIG.sound): {
     const best = highest(YAMNET_CLASSES[reason].map((c) => c.index));
     cues[reason] = laughter > best ? 0 : clamp01(best / cfg.fullScore);
   }
-  return { cues, signal: Math.max(...SOUND_REASONS.map((r) => cues[r])) };
+  const counts = (r: SoundReason) => (r === "heavy_breathing" ? Math.min(cues[r], cfg.breathingMax) : cues[r]);
+  return { cues, signal: Math.max(...SOUND_REASONS.map(counts)) };
 }
 
 /**

@@ -124,6 +124,10 @@ export const CONFIG = {
     targetPeak: 0.5,
     maxGain: 20,
     silencePeak: 0.004,
+    // Breathing, gasping and wheezing are as common in calm people as in people in pain
+    // (research/results/sound.json on main), so they add only a little: somebody asleep with a
+    // hand on the chest must not call the nurse.
+    breathingMax: 0.3,
   },
 
   blink: {
