@@ -58,8 +58,8 @@ export function PatientCard({ live, alert, now }: Props) {
           </p>
         </div>
 
-        <div className="patient-outcome text-sm" data-review={outcome?.status === 'review'}>
-          <p className="font-semibold">{quiet ? 'No current observation' : outcome?.status === 'review' ? 'Possible discomfort · review' : incomplete ? 'Observation incomplete' : outcome?.status === 'low' ? 'No strong cues observed' : 'Awaiting completed observation'}</p>
+        <div className="patient-outcome text-sm" data-review={outcome?.status === 'review' || outcome?.status === 'watch'}>
+          <p className="font-semibold">{quiet ? 'No current observation' : outcome?.status === 'review' ? 'Possible discomfort · review' : incomplete ? 'Observation incomplete' : outcome?.status === 'watch' ? 'Elevated cues · watch closely' : outcome?.status === 'low' ? 'No strong cues observed' : 'Awaiting completed observation'}</p>
           <p className="mt-1 text-xs">{outcome ? '10-second assessment · ' + Math.round(outcome.coverage*100) + '% sample coverage' : 'Check bedside connection and patient positioning.'}</p>
         </div>
         <div className="patient-trend"><div><span className="text-xs text-secondary">Observed cue score</span><div className="mt-1 text-3xl font-semibold tabular-nums">{visibleScore === null ? '—' : formatScore(visibleScore)}<span className="ml-1 text-xs font-normal text-muted">/10</span></div></div><MiniTrend history={quiet ? [] : live.history} now={now} /></div>
