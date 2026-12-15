@@ -92,3 +92,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 @media(max-width:900px){.layout{grid-template-columns:1fr}.camera{max-height:65vh}.intro-card{align-items:flex-start;flex-direction:column}.privacy-badge{width:100%}}
 @media(max-width:640px){.top{position:static;flex-wrap:wrap}.top-right{width:100%;justify-content:space-between;gap:8px}.patient{min-width:0}.card{padding:16px;border-radius:16px}.start{padding:12px;align-items:flex-start}.start-card{grid-template-columns:1fr;border-radius:18px}.start-intro,.start-content{padding:24px}.start-intro{gap:12px}.start-intro .eyebrow{margin-top:8px}.start-intro h1 br{display:none}.start-intro h1{font-size:36px}.start-privacy{padding-top:12px}.start-features{gap:10px;margin:16px 0}.score-caption{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+
+.bedside-form{display:grid;gap:10px;margin:16px 0}
+.bedside-form label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.bedside-form input,.bedside-form select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--surface);color:var(--text);font:inherit}
+.bedside-form small{color:var(--muted);font-size:12px}
+.logout-btn{border:1px solid var(--line);border-radius:9px;background:white;color:var(--deep);padding:8px 12px;font-size:12px;font-weight:600}
