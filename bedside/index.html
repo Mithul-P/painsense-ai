@@ -43,6 +43,13 @@
         <section class="card cues-card"><div class="card-head"><div><h2>Detected cues</h2><p>Reasons behind the score</p></div></div><div class="reasons" id="reasons"></div><p class="care-note">A low score does not rule out pain. Always use caregiver assessment.</p><button class="test-alert" id="test-alert" hidden>Test alert (debug)</button><pre class="debug" id="debug" hidden></pre></section>
       </section>
     </div>
+    <section id="training-capture" class="card training-card" hidden>
+      <div class="card-head"><div><h2>Volunteer training capture</h2><p>Independent observer labels · development only</p></div></div>
+      <p class="care-note">Use only consenting adult volunteers acting out neutral or possible discomfort cues. Do not induce pain, collect real patient data or use the AI score as a label.</p>
+      <div class="bedside-form"><label>Assigned anonymous volunteer code<input id="training-participant" placeholder="V-001" maxlength="26"/></label><label class="training-consent"><input type="checkbox" id="training-consent"/> The volunteer consents to saving these numeric observations.</label></div>
+      <div class="training-actions"><button type="button" id="training-neutral">Record neutral observation</button><button type="button" id="training-distress">Record acted distress cue</button><button type="button" id="training-export">Export CSV</button><button type="button" id="training-clear">Clear samples</button></div>
+      <p id="training-message" role="status" class="care-note">No observations collected.</p>
+    </section>
     <footer>PainSense AI · Hack Nexus <span>Experimental decision support · Not a diagnosis</span></footer>
   </main>
   <div class="ask" id="ask" hidden><div class="ask-panel"><span class="ask-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><p class="ask-label">Patient confirmation</p><div class="ask-text" id="ask-text" role="status"></div><div class="blinks"><span id="blink1"></span><span id="blink2"></span></div></div></div>
