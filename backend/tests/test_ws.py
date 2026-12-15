@@ -1,8 +1,11 @@
 """WebSockets: snapshot, tick forwarding, bedside status, alert and ack broadcasts."""
 
+import asyncio
+
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
+from app.connections import ConnectionManager
 from conftest import validate
 
 
@@ -164,3 +167,42 @@ def test_closed_dashboard_does_not_break_broadcast(client, event):
         dash.receive_json()
     # That dashboard is gone; a new event must still succeed.
     assert client.post("/api/events", json=event).status_code == 201
+
+
+def test_answer_and_outcome_are_broadcast(client, event):
+    with client.websocket_connect("/ws/dashboard") as dash:
+        dash.receive_json()
+        alert = client.post("/api/events", json={**event, "confirmed": "pending"}).json()
+        assert dash.receive_json()["type"] == "alert"
+
+        client.post(f"/api/alerts/{alert['alert_id']}/confirmation", json={"confirmed": "yes"})
+        msg = dash.receive_json()
+        validate(msg, "ws_dashboard_message")
+        assert msg["type"] == "alert_update" and msg["alert"]["confirmed"] == "yes"
+
+        client.post(f"/api/alerts/{alert['alert_id']}/outcome", json={"outcome": "real_pain"})
+        msg = dash.receive_json()
+        validate(msg, "ws_dashboard_message")
+        assert msg["type"] == "alert_update" and msg["alert"]["outcome"] == "real_pain"
+
+
+async def test_messages_during_the_snapshot_arrive_after_it():
+    """An alert raised while a dashboard is still getting its snapshot must not be lost."""
+
+    class Socket:
+        def __init__(self):
+            self.sent = []
+
+        async def send_json(self, data):
+            await asyncio.sleep(0)
+            self.sent.append(data)
+
+    manager, ws = ConnectionManager(), Socket()
+    manager.add_dashboard(ws)
+    await manager.broadcast({"n": 1})
+    await manager.broadcast({"n": 2})
+    assert ws.sent == []  # held: the snapshot goes first
+    await ws.send_json({"type": "snapshot"})
+    await asyncio.gather(manager.release(ws), manager.broadcast({"n": 3}))
+    await manager.broadcast({"n": 4})
+    assert ws.sent == [{"type": "snapshot"}, {"n": 1}, {"n": 2}, {"n": 3}, {"n": 4}]

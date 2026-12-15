@@ -65,16 +65,16 @@ async def dashboard_ws(websocket: WebSocket):
     manager = state.manager
     await websocket.accept()
 
-    patients = await state.repo.list_patients()
-    snapshot = SnapshotMessage(
-        patients=patients,
-        open_alerts=await state.repo.open_alerts(),
-        bedsides=manager.bedside_entries([p.patient_id for p in patients]),
-    )
-    await websocket.send_json(snapshot.model_dump(mode="json"))
-
-    manager.add_dashboard(websocket)
+    manager.add_dashboard(websocket)  # first, so nothing is lost while the snapshot is built
     try:
+        patients = await state.repo.list_patients()
+        snapshot = SnapshotMessage(
+            patients=patients,
+            open_alerts=await state.repo.open_alerts(),
+            bedsides=manager.bedside_entries([p.patient_id for p in patients]),
+        )
+        await websocket.send_json(snapshot.model_dump(mode="json"))
+        await manager.release(websocket)
         while True:
             # Dashboards send nothing in v1; reading just notices when they leave.
             await websocket.receive_text()

@@ -11,6 +11,7 @@ sockets are dropped quietly, so one dead screen never stops the others.
 import asyncio
 import logging
 
+import anyio
 from fastapi import WebSocket
 from pydantic import BaseModel
 
@@ -22,6 +23,8 @@ SEND_TIMEOUT_S = 2.0
 class ConnectionManager:
     def __init__(self) -> None:
         self.dashboards: set[WebSocket] = set()
+        # Messages waiting for dashboards that have not been sent their snapshot yet.
+        self.held: dict[WebSocket, list[dict]] = {}
         self.bedsides: dict[str, set[WebSocket]] = {}
         # Latest tick JSON per patient, kept in memory for the dashboard snapshot.
         self.last_ticks: dict[str, dict] = {}
@@ -29,10 +32,21 @@ class ConnectionManager:
     # --- dashboards ---------------------------------------------------------
 
     def add_dashboard(self, ws: WebSocket) -> None:
+        """Register before building the snapshot. Anything broadcast until release() is held
+        and sent right after it, so an alert raised at that moment is never missed."""
+        self.held[ws] = []
         self.dashboards.add(ws)
         log.info("Dashboard connected (%d open)", len(self.dashboards))
 
+    async def release(self, ws: WebSocket) -> None:
+        """The snapshot is out: send what was held, in order, then go live."""
+        while self.held.get(ws):
+            if not await self._deliver(ws, self.held[ws].pop(0)):
+                return
+        self.held.pop(ws, None)
+
     def remove_dashboard(self, ws: WebSocket) -> None:
+        self.held.pop(ws, None)
         if ws in self.dashboards:
             self.dashboards.discard(ws)
             log.info("Dashboard disconnected (%d open)", len(self.dashboards))
@@ -77,8 +91,15 @@ class ConnectionManager:
         return message.model_dump(mode="json") if isinstance(message, BaseModel) else message
 
     async def send(self, ws: WebSocket, message: BaseModel | dict) -> bool:
+        data = self.to_json(message)
+        if ws in self.held:
+            self.held[ws].append(data)
+            return True
+        return await self._deliver(ws, data)
+
+    async def _deliver(self, ws: WebSocket, data: dict) -> bool:
         try:
-            await asyncio.wait_for(ws.send_json(self.to_json(message)), timeout=SEND_TIMEOUT_S)
+            await asyncio.wait_for(ws.send_json(data), timeout=SEND_TIMEOUT_S)
             return True
         except Exception as exc:
             log.info("Dropping dashboard after failed send (%s)", type(exc).__name__)
@@ -86,10 +107,15 @@ class ConnectionManager:
             return False
 
     async def broadcast(self, message: BaseModel | dict) -> int:
-        """Send to every dashboard at once. Returns how many received it."""
+        """Send to every dashboard at once. Returns how many received it.
+
+        Shielded: once started it always finishes (each send is limited to SEND_TIMEOUT_S), even
+        if the connection that caused it closes at that moment. Otherwise a phone that drops off
+        could cut its own "offline" message short."""
         data = self.to_json(message)
         targets = list(self.dashboards)
         if not targets:
             return 0
-        results = await asyncio.gather(*(self.send(ws, data) for ws in targets))
+        with anyio.CancelScope(shield=True):
+            results = await asyncio.gather(*(self.send(ws, data) for ws in targets))
         return sum(results)
