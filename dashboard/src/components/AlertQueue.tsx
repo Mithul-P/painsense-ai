@@ -8,13 +8,14 @@ interface Props {
   acked: Alert[]
   patientFor: (id: string) => Patient | undefined
   now: number
+  caregiverName?: string
   onAck: (alertId: string, ackedBy: string) => Promise<unknown>
 }
 
 // Right-hand column: every open alert, oldest first (the patient waiting
 // longest is handled first), then the last few acknowledgements so the next
 // nurse can see what was already dealt with.
-export function AlertQueue({ open, acked, patientFor, now, onAck }: Props) {
+export function AlertQueue({ open, acked, patientFor, now, onAck, caregiverName }: Props) {
   return (
     <section aria-labelledby="queue-title" className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between">
@@ -42,6 +43,7 @@ export function AlertQueue({ open, acked, patientFor, now, onAck }: Props) {
             patient={patientFor(a.patient_id)}
             now={now}
             onAck={onAck}
+            caregiverName={caregiverName}
             waitingLongest={open.length > 1 && i === 0}
           />
         ))
