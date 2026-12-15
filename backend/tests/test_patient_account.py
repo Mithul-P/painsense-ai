@@ -56,3 +56,33 @@ def test_patient_sees_only_the_own_phone_page(tmp_path):
         client.post("/api/auth/login", json=NURSE)
         assert client.delete(account).json() == {"email": None}
         assert client.post("/api/auth/login", json=PHONE).status_code == 401
+
+
+def test_nurse_and_patient_side_by_side_in_one_browser(tmp_path):
+    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False, use_memory_storage=False, session_secure=False, registration_code=CODE)
+    phone_page = {"X-PainSense-Page": "bedside"}
+
+    def role(client, headers=None):
+        res = client.get("/api/auth/me", headers=headers)
+        return res.json()["role"] if res.status_code == 200 else None
+
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/auth/register", json={**NURSE, "name": "Nurse", "invite_code": CODE})
+        client.post("/api/patients", json={"patient_id": "bed-a", "name": "Patient", "bed": "A", "language": "en", "condition": "other"})
+        client.post("/api/patients/bed-a/account", json=PHONE)
+        assert role(client, phone_page) == "caregiver"  # no patient signed in yet: the nurse may set the phone up
+        client.post("/api/auth/login", json=PHONE, headers=phone_page)
+        assert (role(client), role(client, phone_page)) == ("caregiver", "patient")
+        assert client.get("/api/alerts", headers=phone_page).status_code == 403
+
+        practice = client.post("/api/events", json={**EVENT, "patient_id": "bed-a", "practice": True}, headers=phone_page).json()
+        assert practice["practice"] is True
+        assert client.get("/api/alerts").json()[0]["practice"] is True
+
+        client.post("/api/auth/logout", headers=phone_page)
+        assert (role(client), role(client, phone_page)) == ("caregiver", "caregiver")
+        client.post("/api/auth/login", json=PHONE, headers=phone_page)
+        client.post("/api/auth/login", json=NURSE, headers=phone_page)  # a nurse takes the phone over
+        assert role(client, phone_page) == "caregiver"
+        client.post("/api/auth/logout")
+        assert role(client) is None

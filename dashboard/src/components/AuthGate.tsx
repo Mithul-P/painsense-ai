@@ -32,8 +32,11 @@ export function AuthGate({ onSample, children }: Props) {
       try {
         const res = await fetch(`${BACKEND_URL}/api/auth/me`)
         if (!active) return
-        if (res.ok) setUser((await res.json()) as User)
-        else if (res.status === 401) setUser(null)
+        if (res.ok) {
+          const found = (await res.json()) as User
+          // A patient's phone page may be open in this browser too. Here a nurse signs in next to it.
+          setUser((before) => (found.role === 'patient' && before?.role !== 'patient' ? null : found))
+        } else if (res.status === 401) setUser(null)
         setState(res.ok || res.status === 401 ? 'ready' : 'offline')
       } catch {
         if (active) setState('offline') // someone signed in stays: the header shows the lost connection
@@ -53,14 +56,14 @@ export function AuthGate({ onSample, children }: Props) {
       .catch(() => window.alert('Could not sign out. Check the connection and try again.'))
   }
 
-  if (user?.role === 'patient') return <PatientsPhone name={user.name} onSignOut={signOut} />
+  if (user?.role === 'patient') return <PatientsPhone name={user.name} onNurse={() => setUser(null)} />
   if (user) return children(user.name, signOut)
   if (state === 'checking') return <main className="p-8 text-secondary">Opening the ward</main>
   return <SignIn offline={state === 'offline'} onUser={setUser} onSample={onSample} />
 }
 
 /** A patient's own sign-in is only for the phone page. The ward stays closed. */
-function PatientsPhone({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+function PatientsPhone({ name, onNurse }: { name: string; onNurse: () => void }) {
   return (
     <main className="grid min-h-screen place-items-center p-4">
       <section className="flex w-full max-w-[460px] flex-col gap-5 rounded-3xl bg-card p-8 ring-1 ring-line">
@@ -69,7 +72,7 @@ function PatientsPhone({ name, onSignOut }: { name: string; onSignOut: () => voi
           <h1 className="text-2xl font-semibold">This sign-in is for {name}'s phone</h1>
           <p className="mt-2 text-secondary">It opens the phone page at the bed. The ward page is for nurses only.</p>
         </div>
-        <Button size="lg" onClick={onSignOut}>
+        <Button size="lg" onClick={onNurse}>
           Sign in as a nurse
         </Button>
       </section>

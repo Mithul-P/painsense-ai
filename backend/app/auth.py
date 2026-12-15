@@ -18,6 +18,9 @@ from pydantic import BaseModel, Field
 from starlette.websockets import WebSocket
 
 COOKIE = "painsense_session"
+# A patient's sign-in has its own cookie, so one browser can show the ward and a patient's phone
+# page next to each other, each with the right account.
+PATIENT_COOKIE = "painsense_patient"
 # A session ends after 8 hours without use. Every use extends it, so a phone that is watching a
 # patient and a dashboard on the wall stay signed in.
 IDLE_S = 8 * 60 * 60
@@ -154,8 +157,23 @@ def origin_ok(connection) -> bool:
     return origin in connection.app.state.settings.cors_origin_list
 
 
+def from_phone_page(connection) -> bool:
+    """True for the page at the bed. It only decides which of the browser's own sign-ins is used first."""
+    return connection.headers.get("x-painsense-page") == "bedside" or connection.url.path.startswith("/ws/bedside/")
+
+
+async def current_session(connection) -> tuple[str | None, dict | None]:
+    """The cookie in use and its account: the patient's first on the phone page, the nurse's first elsewhere."""
+    names = (PATIENT_COOKIE, COOKIE) if from_phone_page(connection) else (COOKIE, PATIENT_COOKIE)
+    for name in names:
+        user = await asyncio.to_thread(connection.app.state.accounts.lookup, connection.cookies.get(name))
+        if user:
+            return name, user
+    return None, None
+
+
 async def principal(connection):
-    return await asyncio.to_thread(connection.app.state.accounts.lookup, connection.cookies.get(COOKIE))
+    return (await current_session(connection))[1]
 
 
 async def ws_authorized(ws: WebSocket, patient_id: str | None = None):
@@ -201,11 +219,20 @@ def _secure(request: Request) -> bool:
     return request.app.state.settings.session_secure and not request.headers.get("origin", "").startswith("http://")
 
 
+async def _forget(request: Request, response: Response, name: str):
+    await asyncio.to_thread(request.app.state.accounts.revoke, request.cookies.get(name))
+    response.delete_cookie(name, path="/", secure=_secure(request), httponly=True, samesite="strict")
+
+
 async def sign_in(request: Request, response: Response, user: dict):
     accounts = request.app.state.accounts
-    await asyncio.to_thread(accounts.revoke, request.cookies.get(COOKIE))
+    name = PATIENT_COOKIE if user["role"] == "patient" else COOKIE
+    await asyncio.to_thread(accounts.revoke, request.cookies.get(name))
+    if name == COOKIE and from_phone_page(request):
+        # A nurse signs in on the phone: the patient's sign-in there must not stay in front of it.
+        await _forget(request, response, PATIENT_COOKIE)
     token = await asyncio.to_thread(accounts.issue, user["email"])
-    response.set_cookie(COOKIE, token, max_age=COOKIE_AGE_S, httponly=True, secure=_secure(request), samesite="strict", path="/")
+    response.set_cookie(name, token, max_age=COOKIE_AGE_S, httponly=True, secure=_secure(request), samesite="strict", path="/")
     return user
 
 
@@ -245,6 +272,6 @@ async def me(request: Request):
 
 @router.post("/logout")
 async def logout(request: Request, response: Response):
-    await asyncio.to_thread(request.app.state.accounts.revoke, request.cookies.get(COOKIE))
-    response.delete_cookie(COOKIE, path="/", secure=_secure(request), httponly=True, samesite="strict")
+    name, _ = await current_session(request)
+    await _forget(request, response, name or COOKIE)
     return {"ok": True}

@@ -11,11 +11,14 @@ import type { HelpComing, Patient, Tick } from "./types";
 export const wsUrlFor = (base: string, patientId: string): string =>
   `${base.replace(/^http/, "ws")}/ws/bedside/${encodeURIComponent(patientId)}`;
 
+/** Tells the backend that this is the page at the bed, so a patient's sign-in goes before a nurse's. */
+const PAGE = { "X-PainSense-Page": "bedside" };
+
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 4000): Promise<Response> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: ctl.signal });
+    return await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), ...PAGE }, signal: ctl.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -79,7 +82,7 @@ export async function fetchAudio(url: string, timeoutMs: number = CONFIG.network
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: ctl.signal });
+    const res = await fetch(url, { headers: PAGE, signal: ctl.signal });
     if (res.status !== 200) return null;
     return await res.arrayBuffer();
   } catch {
