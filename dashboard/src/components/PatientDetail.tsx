@@ -1,9 +1,8 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Backend } from '../api/backend'
 import { wardHref } from '../hooks/useHashRoute'
-import { BAND_LABEL, bandFor, formatScore, PAIN_FROM } from '../lib/bands'
+import { formatScore, PAIN_FROM } from '../lib/bands'
 import { CONDITION_LABEL, CONFIRMATION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
 import { clockTime, formatDuration, responseTime } from '../lib/time'
 import { connectivity, HISTORY_MS, type WardState } from '../state/ward'
@@ -60,7 +59,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <p className="text-secondary">No patient with id {patientId} on this ward.</p>
+        <p className="text-secondary">{state.ready ? 'This patient is not registered in the ward.' : 'Waiting for ward records. Check the connection above.'}</p>
       </div>
     )
 
@@ -69,8 +68,8 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
   const avgResponse = responses.length ? responses.reduce((s, x) => s + x, 0) / responses.length : null
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
+    <div className="care-record flex flex-col gap-6">
+      <div className="record-heading flex flex-col gap-4">
         <BackLink />
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
@@ -105,66 +104,14 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
           Line chart of the observed cue score from received readings. {points.length} readings, peak {formatScore(peak)}. Score reference level is{' '}
           {PAIN_FROM}.
         </p>
-        <div className="h-[300px]" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
-              <CartesianGrid vertical={false} stroke="var(--c-line)" />
-              <XAxis
-                dataKey="t"
-                type="number"
-                scale="time"
-                domain={[now - HISTORY_MS, now]}
-                tickFormatter={hhmm}
-                ticks={timeTicks(now)}
-                allowDataOverflow
-                stroke="var(--c-line-strong)"
-                tick={{ fill: 'var(--c-text-3)', fontSize: 12, fontFamily: 'var(--font-mono)' }}
-                tickLine={false}
-              />
-              <YAxis
-                domain={[0, 10]}
-                ticks={[0, 2, 4, 6, 8, 10]}
-                stroke="transparent"
-                tick={{ fill: 'var(--c-text-3)', fontSize: 12, fontFamily: 'var(--font-mono)' }}
-                tickLine={false}
-              />
-              <ReferenceLine
-                y={PAIN_FROM}
-                stroke="var(--c-attention)"
-                strokeDasharray="4 4"
-                label={{ value: 'Cue score reference 6', position: 'insideTopRight', fill: 'var(--c-attention-text)', fontSize: 12 }}
-              />
-              {(history ?? [])
-                .filter((a) => Date.parse(a.created_at) >= now - HISTORY_MS)
-                .map((a) => (
-                  <ReferenceLine key={a.alert_id} x={Date.parse(a.created_at)} stroke="var(--c-attention)" strokeWidth={2} />
-                ))}
-              <Tooltip
-                cursor={{ stroke: 'var(--c-line-strong)' }}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const p = payload[0].payload as { t: number; score: number }
-                  return (
-                    <div className="rounded-lg bg-raised px-3 py-2 text-sm ring-1 ring-line-strong">
-                      <p className="font-mono text-xs text-muted tabular-nums">{clockTime(new Date(p.t).toISOString())}</p>
-                      <p className="font-mono tabular-nums">
-                        {formatScore(p.score)} <span className="text-secondary">{BAND_LABEL[bandFor(p.score)]}</span>
-                      </p>
-                    </div>
-                  )
-                }}
-              />
-              <Line type="monotone" dataKey="score" stroke="var(--c-watch)" strokeWidth={2} dot={false} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <p className="mt-3 text-[13px] text-muted">Kept in this browser only, from readings received since the page opened. Yellow lines mark alerts.</p>
+        <ObservationChart points={points} now={now} alerts={history ?? []} />
+        <p className="mt-3 text-sm text-muted">Readings received in this session. Amber markers indicate care requests.</p>
       </section>
 
       <section aria-labelledby="history-title" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="history-title" className="text-lg leading-6 font-medium">
-            Alert history
+            Care request history
           </h2>
           {avgResponse !== null && (
             <p className="text-sm text-secondary">
@@ -178,7 +125,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
             Could not load alert history: {error}
           </p>
         ) : history === null ? (
-          <p className="text-secondary">Loading alert history</p>
+          <p className="text-secondary">Retrieving care requests…</p>
         ) : history.length === 0 ? (
           <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">No alerts for this patient yet</p>
         ) : (
@@ -231,4 +178,20 @@ function BackLink() {
       <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" /> Ward overview
     </a>
   )
+}
+
+
+function ObservationChart({points,now,alerts}:{points:{t:number;score:number}[];now:number;alerts:Alert[]}) {
+  const x=(t:number)=>40+Math.max(0,Math.min(1,(t-(now-HISTORY_MS))/HISTORY_MS))*552
+  const y=(v:number)=>216-Math.max(0,Math.min(10,v))*19.2
+  const valid=points.filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.score)&&p.t>=now-HISTORY_MS&&p.t<=now)
+  if(!valid.length) return <div className="record-chart-empty"><strong>No observations received yet</strong><p>Start an observation at this patient's bedside to see the trend.</p></div>
+  return <svg className="record-chart" viewBox="0 0 616 248" role="img" aria-label="Observed cue scores during the last ten minutes">
+    {[0,2,4,6,8,10].map(v=><g key={v}><line x1="40" x2="592" y1={y(v)} y2={y(v)} stroke="var(--c-line)" /><text x="28" y={y(v)+4} textAnchor="end" fill="var(--c-text-3)" fontSize="11">{v}</text></g>)}
+    {timeTicks(now).map(t=><text key={t} x={x(t)} y="238" textAnchor="middle" fill="var(--c-text-3)" fontSize="10">{hhmm(t)}</text>)}
+    <line x1="40" x2="592" y1={y(PAIN_FROM)} y2={y(PAIN_FROM)} stroke="var(--c-line-strong)" strokeDasharray="4 4"/>
+    {alerts.filter(a=>Date.parse(a.created_at)>=now-HISTORY_MS&&Date.parse(a.created_at)<=now).map(a=><line key={a.alert_id} x1={x(Date.parse(a.created_at))} x2={x(Date.parse(a.created_at))} y1="24" y2="216" stroke="var(--c-attention-text)" strokeWidth="1.5"><title>{a.explanation}</title></line>)}
+    <polyline points={valid.map(p=>x(p.t)+','+y(p.score)).join(' ')} fill="none" stroke="var(--c-accent-text)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
+    <circle cx={x(valid[valid.length-1].t)} cy={y(valid[valid.length-1].score)} r="3" fill="var(--c-accent-text)"/>
+  </svg>
 }
