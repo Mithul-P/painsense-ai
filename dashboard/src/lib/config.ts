@@ -2,7 +2,7 @@
 
 const raw = (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? 'http://localhost:8000'
 
-export const BACKEND_URL = raw.replace(/\/+$/, '')
+export const BACKEND_URL = (raw === '' && typeof window !== 'undefined' ? window.location.origin : raw).replace(/\/+$/, '')
 export const USE_MOCK = String(import.meta.env.VITE_USE_MOCK ?? '').toLowerCase() === 'true'
 
 /** http -> ws, https -> wss, as the contract specifies. */
