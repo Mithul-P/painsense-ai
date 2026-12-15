@@ -53,8 +53,8 @@ export class SoundAnalyzer {
   }
 
   /** Must be called from a user gesture (a tap), because browsers block audio until then. */
-  async start(stream: MediaStream): Promise<AudioContext> {
-    this.ctx = new AudioContext();
+  async start(stream: MediaStream, context?: AudioContext): Promise<AudioContext> {
+    this.ctx = context ?? new AudioContext();
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -103,6 +103,9 @@ export class SoundAnalyzer {
       const { cues, signal } = soundCues(scores);
       this.latest = { signal, cues, at: performance.now() };
       this.onResult?.(this.latest);
+    } catch (err) {
+      this.latest.at = -Infinity;
+      console.warn("Sound observation unavailable",err);
     } finally {
       this.busy = false;
     }
@@ -110,6 +113,6 @@ export class SoundAnalyzer {
 
   stop(): void {
     window.clearInterval(this.timer);
-    void this.ctx?.close();
+    if(this.ctx && this.ctx.state !== "closed") void this.ctx.close().catch(()=>{});
   }
 }
