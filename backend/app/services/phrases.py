@@ -59,16 +59,19 @@ AND: dict[str, str] = {"en": "and", "ta": "மற்றும்", "hi": "और
 
 CONFIRMATION: dict[str, dict[str, str]] = {
     "en": {
+        "pending": "",  # still being asked; the answer is added when it arrives
         "yes": "Patient confirmed by blinking.",
         "no": "Patient answered no.",
         "no_response": "No blink response.",
     },
     "ta": {
+        "pending": "",
         "yes": "நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.",
         "no": "நோயாளி இல்லை என்று பதிலளித்தார்.",
         "no_response": "கண் சிமிட்டல் பதில் இல்லை.",
     },
     "hi": {
+        "pending": "",
         "yes": "मरीज़ ने पलकें झपकाकर पुष्टि की।",
         "no": "मरीज़ ने ना में जवाब दिया।",
         "no_response": "पलक झपकाकर कोई जवाब नहीं मिला।",

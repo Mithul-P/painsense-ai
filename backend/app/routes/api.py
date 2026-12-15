@@ -5,7 +5,16 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
-from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
+from ..models import (
+    AckRequest,
+    Alert,
+    ConfirmationRequest,
+    Health,
+    OutcomeRequest,
+    PainEvent,
+    Patient,
+    PatientMessage,
+)
 from ..services import phrases
 
 router = APIRouter(prefix="/api")
@@ -13,6 +22,12 @@ router = APIRouter(prefix="/api")
 
 def _state(request: Request):
     return request.app.state
+
+
+def _found(alert: Alert | None, alert_id: str) -> Alert:
+    if alert is None:
+        raise HTTPException(status_code=404, detail=f"Unknown alert: {alert_id}")
+    return alert
 
 
 @router.get("/health", response_model=Health, summary="Which services are switched on")
@@ -65,11 +80,17 @@ async def list_alerts(
 
 @router.post("/alerts/{alert_id}/ack", response_model=Alert, summary="Acknowledge an alert")
 async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
-    s = _state(request)
-    alert = await s.repo.get_alert(alert_id)
-    if alert is None:
-        raise HTTPException(status_code=404, detail=f"Unknown alert: {alert_id}")
-    return await s.alerts.acknowledge(alert, body.acked_by)
+    return _found(await _state(request).alerts.acknowledge(alert_id, body.acked_by), alert_id)
+
+
+@router.post("/alerts/{alert_id}/confirmation", response_model=Alert, summary="The patient's answer to the question")
+async def confirm_alert(alert_id: str, body: ConfirmationRequest, request: Request) -> Alert:
+    return _found(await _state(request).alerts.confirm(alert_id, body.confirmed), alert_id)
+
+
+@router.post("/alerts/{alert_id}/outcome", response_model=Alert, summary="Was it real pain or a false alarm?")
+async def alert_outcome(alert_id: str, body: OutcomeRequest, request: Request) -> Alert:
+    return _found(await _state(request).alerts.record_outcome(alert_id, body.outcome), alert_id)
 
 
 @router.get(

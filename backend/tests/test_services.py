@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.models import PainEvent
 from app.services import phrases
-from app.services.explain import Explainer, template_explanation
+from app.services.explain import Explainer, add_answer, template_explanation
 from conftest import EVENT, FakeElevenLabs, FakeGemini, make_settings, validate
 
 
@@ -53,6 +53,15 @@ def test_template_covers_every_reason_and_confirmation():
             assert phrases.CONFIRMATION[language][confirmed] in text
         empty = PainEvent.model_validate({**EVENT, "reasons": []})
         assert phrases.NO_CUES[language] in template_explanation(empty, language).explanation_local
+
+
+def test_pending_text_claims_no_answer():
+    for language in ("en", "ta", "hi"):
+        pending = template_explanation(PainEvent.model_validate({**EVENT, "confirmed": "pending"}), language)
+        assert phrases.CONFIRMATION[language]["no_response"] not in pending.explanation_local
+        assert pending.explanation_local == pending.explanation_local.strip()
+        answered = add_answer(pending.explanation_local, language, "yes")
+        assert answered == template_explanation(PainEvent.model_validate(EVENT), language).explanation_local
 
 
 def test_prompt_texts_match_contract():
@@ -120,8 +129,21 @@ def test_with_keys_alert_has_audio(tmp_path):
         assert audio.headers["content-type"] == "audio/mpeg"
         assert audio.content == b"ID3fake-mp3-bytes"
 
-        spoken = [r for r in voice.requests if r["text"] == "வலி இருக்கலாம்."]
-        assert spoken and spoken[0]["language_code"] == "ta" and spoken[0]["model_id"] == "eleven_flash_v2_5"
+        # The bed comes first. The patient's name is never sent to ElevenLabs.
+        spoken = [r for r in voice.requests if r["text"] == "Ward 3, Bed 1. Possible pain: grimacing."]
+        assert spoken and spoken[0]["language_code"] == "en" and spoken[0]["model_id"] == "eleven_flash_v2_5"
+        assert not any("Lakshmi" in r["text"] for r in voice.requests)
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_voice_can_speak_the_patients_language(tmp_path):
+    voice = FakeElevenLabs()
+    client = keyed_client(tmp_path, voice, alert_voice="patient")
+    try:
+        client.post("/api/events", json=EVENT)
+        spoken = [r for r in voice.requests if r["text"] == "Ward 3, Bed 1. வலி இருக்கலாம்."]
+        assert spoken and spoken[0]["language_code"] == "ta"
     finally:
         client.__exit__(None, None, None)
 

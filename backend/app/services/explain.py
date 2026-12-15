@@ -59,7 +59,7 @@ def _template_sentence(event: PainEvent, language: str) -> str:
         cues=cues,
         duration=_format_duration(event.duration_s),
         confirmation=phrases.CONFIRMATION[language][event.confirmed],
-    )
+    ).strip()
 
 
 def template_explanation(event: PainEvent, language: str) -> Explanation:
@@ -68,18 +68,25 @@ def template_explanation(event: PainEvent, language: str) -> Explanation:
     return Explanation(english, local, "template")
 
 
+def add_answer(text: str, language: str, confirmed: str) -> str:
+    """The explanation plus the patient's answer, once it is known."""
+    return f"{text.strip()} {phrases.CONFIRMATION[language][confirmed]}".strip()
+
+
 def build_prompt(event: PainEvent, language: str) -> str:
     cues = [phrases.CUE_LABELS["en"][c] for c in spoken_cues(event.reasons)] or ["high pain score only"]
-    confirmation = phrases.CONFIRMATION["en"][event.confirmed]
+    pending = event.confirmed == "pending"
+    says = "which cues were seen and for how long" if pending else "which cues were seen, for how long, and the blink answer"
+    answer = "" if pending else f"Blink answer: {phrases.CONFIRMATION['en'][event.confirmed]}\n"
     return (
         "You write alerts for nurses caring for a non-verbal patient. "
         "Write ONE short, calm sentence in plain English (under 25 words) that starts with "
-        "'Possible pain:' and says which cues were seen, for how long, and the blink answer. "
+        f"'Possible pain:' and says {says}. "
         "Do not diagnose, do not give medical advice, do not invent cues.\n"
         f"Cues: {', '.join(cues)}\n"
         f"Duration: {_format_duration(event.duration_s)} seconds\n"
         f"Pain score: {event.score:.1f} out of 10\n"
-        f"Blink answer: {confirmation}\n"
+        f"{answer}"
         f"Return JSON with 'explanation' (the English sentence) and 'explanation_local' "
         f"(the same sentence translated into {LANGUAGE_NAMES[language]}; "
         f"for English, repeat the English sentence)."
@@ -97,7 +104,9 @@ class Explainer:
 
             self._client = genai.Client(
                 api_key=api_key,
-                http_options=types.HttpOptions(timeout=int(timeout_s * 1000)),  # milliseconds
+                # This value is also sent to Google as a server deadline, and very short ones have
+                # been reported to fail with a 500. The real limit is asyncio.wait_for in explain().
+                http_options=types.HttpOptions(timeout=10_000),  # milliseconds
             )
 
     @property

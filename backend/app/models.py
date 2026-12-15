@@ -12,7 +12,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializ
 
 Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
-Confirmation = Literal["yes", "no", "no_response"]
+Confirmation = Literal["yes", "no", "no_response", "pending"]
+Answer = Literal["yes", "no", "no_response"]
+Outcome = Literal["real_pain", "false_alarm"]
 AlertStatus = Literal["open", "acked"]
 ReasonCode = Literal[
     "brow_lowering",
@@ -97,6 +99,8 @@ class Tick(ContractModel):
 
 
 class PainEvent(ContractModel):
+    # Made by the phone, so a retried event never creates a second alert.
+    event_id: Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")] | None = None
     patient_id: PatientId
     ts: Timestamp
     score: Score
@@ -122,10 +126,21 @@ class Alert(ContractModel):
     status: AlertStatus
     acked_at: Timestamp | None
     acked_by: str | None
+    # Default None, so alerts saved before outcomes existed still load.
+    outcome: Outcome | None = None
+    outcome_at: Timestamp | None = None
 
 
 class AckRequest(ContractModel):
     acked_by: Annotated[str, Field(min_length=1)]
+
+
+class ConfirmationRequest(ContractModel):
+    confirmed: Answer
+
+
+class OutcomeRequest(ContractModel):
+    outcome: Outcome
 
 
 class Health(ContractModel):
@@ -161,6 +176,11 @@ class AlertMessage(ContractModel):
     alert: Alert
 
 
+class AlertUpdateMessage(ContractModel):
+    type: Literal["alert_update"] = "alert_update"
+    alert: Alert
+
+
 class AlertAckMessage(ContractModel):
     type: Literal["alert_ack"] = "alert_ack"
     alert_id: str
@@ -176,4 +196,12 @@ class BedsideStatusMessage(ContractModel):
 
 
 # A tick is forwarded to dashboards unchanged, so Tick is also a dashboard message.
-DashboardMessage = SnapshotMessage | Tick | AlertMessage | AlertAckMessage | PatientMessage | BedsideStatusMessage
+DashboardMessage = (
+    SnapshotMessage
+    | Tick
+    | AlertMessage
+    | AlertUpdateMessage
+    | AlertAckMessage
+    | PatientMessage
+    | BedsideStatusMessage
+)

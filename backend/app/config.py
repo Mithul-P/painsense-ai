@@ -6,6 +6,7 @@ to its fallback (see README "Fallbacks"), so the server always starts.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     elevenlabs_model: str = "eleven_flash_v2_5"
     elevenlabs_timeout_s: float = 1.5
     prompt_timeout_s: float = 10.0
+    # Language of the spoken alert: "en", or "patient" for the patient's own language.
+    alert_voice: Literal["en", "patient"] = "en"
 
     # Firebase: path to the service-account JSON file. Empty = in-memory storage.
     firebase_credentials: str = ""

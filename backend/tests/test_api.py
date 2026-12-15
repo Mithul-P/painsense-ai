@@ -144,3 +144,68 @@ def test_cors_allows_dashboard_origin(client):
 def test_docs_page_loads(client):
     assert client.get("/docs").status_code == 200
     assert client.get("/openapi.json").json()["info"]["title"] == "PainSense AI backend"
+
+
+# --- alert first, answer later, and safe retries ---------------------------------
+
+EVENT_ID = "6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11"
+
+
+def test_pending_event_then_answer(client, event):
+    body = {**event, "event_id": EVENT_ID, "confirmed": "pending"}
+    validate(body, "pain_event")
+    r = client.post("/api/events", json=body)
+    assert r.status_code == 201
+    alert = r.json()
+    validate(alert, "alert")
+    assert alert["alert_id"] == EVENT_ID
+    assert alert["confirmed"] == "pending"
+    assert alert["explanation"].endswith("seconds.")  # no answer claimed yet
+    assert alert["outcome"] is None
+
+    answered = client.post(f"/api/alerts/{EVENT_ID}/confirmation", json={"confirmed": "yes"}).json()
+    validate(answered, "alert")
+    assert answered["confirmed"] == "yes"
+    assert answered["explanation"] == alert["explanation"] + " Patient confirmed by blinking."
+    assert answered["explanation_local"] != alert["explanation_local"]
+
+    # Only the first answer counts.
+    again = client.post(f"/api/alerts/{EVENT_ID}/confirmation", json={"confirmed": "no_response"}).json()
+    assert again == answered
+
+
+def test_retried_event_makes_one_alert(client, event):
+    body = {**event, "event_id": EVENT_ID}
+    first = client.post("/api/events", json=body).json()
+    second = client.post("/api/events", json=body)
+    assert second.status_code == 201
+    assert second.json() == first
+    assert len(client.get("/api/alerts").json()) == 1
+
+
+def test_event_id_must_be_a_uuid(client, event):
+    for bad in ("", "../../etc/passwd", "ABC"):
+        assert client.post("/api/events", json={**event, "event_id": bad}).status_code == 422
+
+
+def test_outcome_is_saved_and_can_be_corrected(client, event):
+    alert = client.post("/api/events", json=event).json()
+    url = f"/api/alerts/{alert['alert_id']}"
+    client.post(f"{url}/ack", json={"acked_by": "Nurse Priya"})
+
+    marked = client.post(f"{url}/outcome", json={"outcome": "false_alarm"}).json()
+    validate(marked, "alert")
+    assert marked["outcome"] == "false_alarm" and marked["outcome_at"]
+    assert marked["acked_by"] == "Nurse Priya"
+
+    assert client.post(f"{url}/outcome", json={"outcome": "real_pain"}).json()["outcome"] == "real_pain"
+    assert client.get("/api/alerts").json()[0]["outcome"] == "real_pain"
+
+
+def test_answer_and_outcome_reject_bad_requests(client, event):
+    alert = client.post("/api/events", json=event).json()
+    url = f"/api/alerts/{alert['alert_id']}"
+    assert client.post(f"{url}/outcome", json={"outcome": "maybe"}).status_code == 422
+    assert client.post(f"{url}/confirmation", json={"confirmed": "pending"}).status_code == 422
+    assert client.post("/api/alerts/nope/outcome", json={"outcome": "real_pain"}).status_code == 404
+    assert client.post("/api/alerts/nope/confirmation", json={"confirmed": "yes"}).status_code == 404

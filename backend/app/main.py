@@ -49,7 +49,12 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
             transport=voice_transport,
         )
         app.state.alerts = AlertService(
-            app.state.repo, app.state.manager, app.state.explainer, app.state.voice, settings.alert_budget_s
+            app.state.repo,
+            app.state.manager,
+            app.state.explainer,
+            app.state.voice,
+            settings.alert_budget_s,
+            voice_language=settings.alert_voice,
         )
         log.info(
             "PainSense backend ready. Gemini: %s, ElevenLabs: %s, storage: %s",

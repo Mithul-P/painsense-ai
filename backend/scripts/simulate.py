@@ -53,7 +53,7 @@ async def main() -> int:
     parser.add_argument("--patient", help="only this patient_id (default: every patient in ticks.json)")
     parser.add_argument("--interval", type=float, default=1.0, help="seconds between ticks")
     parser.add_argument("--loops", type=int, default=1, help="times to replay the ticks")
-    parser.add_argument("--confirmed", default="yes", choices=["yes", "no", "no_response"])
+    parser.add_argument("--confirmed", default="yes", choices=["yes", "no", "no_response", "pending"])
     parser.add_argument("--duration", type=float, default=12, help="duration_s of the pain event")
     parser.add_argument("--no-event", action="store_true", help="send ticks only, no pain event")
     args = parser.parse_args()
