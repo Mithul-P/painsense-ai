@@ -9,7 +9,7 @@ const controls=Array.from(document.querySelectorAll<HTMLButtonElement>("[data-th
 function apply(){
   document.documentElement.classList.toggle("dark",theme==="dark");
   document.documentElement.classList.toggle("light",theme==="light");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme==="dark"?"#141326":"#f5f4fa");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme==="dark"?"#171c20":"#f6f7f7");
   for(const button of controls){
     button.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");
     const label=button.querySelector("[data-theme-label]"); if(label)label.textContent=theme==="dark"?"Light mode":"Dark mode";
