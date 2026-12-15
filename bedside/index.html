@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B2A6F" />
+    <meta name="theme-color" content="#087e82" />
     <title>PainSense · Bedside</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <header class="top">
-      <div class="brand">PainSense</div>
+      <div class="brand">PainSense AI</div>
       <div class="patient" id="patient">Loading patient…</div>
       <div class="pill offline" id="backend">backend offline</div>
     </header>
@@ -24,17 +24,19 @@
       <section class="panel">
         <div class="score-box">
           <div class="score" id="score">–</div>
-          <div class="score-label">pain score / 10</div>
+          <div class="score-label">AI cue score / 10</div>
         </div>
         <div class="status" id="status">Tap Start to begin</div>
         <div class="progress" id="calib"><div></div></div>
 
+        <h2 class="signals-heading">Live detection signals</h2>
         <div class="bars">
           <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
           <div class="bar"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
           <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
         </div>
         <div class="reasons" id="reasons"></div>
+        <p class="care-note">Experimental decision support. A low score does not rule out pain.</p>
         <button class="test-alert" id="test-alert" hidden>Test alert (debug)</button>
         <pre class="debug" id="debug" hidden></pre>
       </section>
@@ -46,9 +48,13 @@
     </div>
 
     <div class="start" id="start">
-      <h1>PainSense bedside</h1>
+      <div class="start-mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M6 25h9l5-12 7 22 5-10h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <p class="start-eyebrow">PAINSENSE AI · BEDSIDE CARE</p>
+      <h1>Care that notices.</h1>
       <p>Place the phone so the patient's face and upper body are in view.<br />
         The first 20 seconds learn the patient's relaxed face.</p>
+      <div class="start-features"><span>Facial cues</span><span>Body movement</span><span>Sound patterns</span></div>
+      <p class="small">Camera and microphone are processed on this device. Only scores and alert reasons are shared.</p>
       <button id="start-btn">Start monitoring</button>
       <p class="small" id="start-note"></p>
     </div>
