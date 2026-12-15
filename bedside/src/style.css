@@ -2,14 +2,14 @@
    Green, amber and red mean the same here as on the nurse dashboard: calm, watch, pain.
    They always come with a word, never as colour alone. */
 :root {
-  --page: #0b1c3a;
-  --card: #13294f;
-  --raised: #1b3563;
-  --line: rgb(220 232 255 / 0.14);
-  --text: #f2f6fd;
-  --text-2: #b4c3df;
-  --brand: #ffd43b;
-  --on-brand: #14213d;
+  --page: #08272d;
+  --card: #10383f;
+  --raised: #1b4d56;
+  --line: rgb(214 240 242 / 0.14);
+  --text: #f0f8f8;
+  --text-2: #b5d0d3;
+  --brand: #9fe6d6;
+  --on-brand: #06292f;
   --calm: #63d2a8;
   --watch: #ffb84d;
   --pain: #ff7a70;
@@ -73,11 +73,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .undelivered { padding: 14px 16px; background: var(--pain); color: #2a0603; font-weight: 600; text-align: center; }
 
 .layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding: 16px 16px calc(20px + var(--safe-b)); }
-.camera { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 44dvh; background: #050d1c; border-radius: 16px; overflow: hidden; }
+.camera { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 44dvh; background: #04171b; border-radius: 16px; overflow: hidden; }
 .camera video, .camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .camera.mirror video, .camera.mirror canvas { transform: scaleX(-1); }
 .checks { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; }
-.checks li { display: flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13px; background: rgb(5 13 28 / 0.8); border-radius: 8px; color: var(--text-2); }
+.checks li { display: flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13px; background: rgb(4 23 27 / 0.8); border-radius: 8px; color: var(--text-2); }
 .checks li::before { content: "–"; font-weight: 700; }
 .checks li.on { color: var(--text); }
 .checks li.on::before { content: "✓"; color: var(--calm); }
@@ -103,11 +103,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .signal { display: grid; grid-template-columns: 52px 1fr 44px; align-items: center; gap: 12px; font-size: 15px; }
 .signal b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .track { height: 8px; background: var(--card); border-radius: 4px; overflow: hidden; }
-.track > div { height: 100%; width: 0; border-radius: 4px; background: #8fb6ff; transition: width 0.25s; }
+.track > div { height: 100%; width: 0; border-radius: 4px; background: #8fd0dc; transition: width 0.25s; }
 .reasons { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
 .reasons li { padding: 5px 11px; font-size: 14px; background: var(--raised); border-radius: 8px; }
 .test-alert { align-self: flex-start; }
-.debug { margin: 0; padding: 10px; font-size: 11px; line-height: 1.4; background: #050d1c; border-radius: 8px; color: var(--text-2); white-space: pre-wrap; }
+.debug { margin: 0; padding: 10px; font-size: 11px; line-height: 1.4; background: #04171b; border-radius: 8px; color: var(--text-2); white-space: pre-wrap; }
 
 @media (min-width: 860px), (orientation: landscape) and (min-width: 640px) {
   .layout { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 28px; padding: 20px 24px; }
@@ -127,14 +127,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .blinks { display: flex; gap: 28px; }
 .blinks span { width: 72px; height: 72px; border-radius: 50%; border: 5px solid var(--on-brand); transition: background 0.15s; }
 .blinks span.on { background: var(--on-brand); }
-.ask-time { width: min(420px, 80%); height: 8px; border-radius: 4px; background: rgb(20 33 61 / 0.18); overflow: hidden; visibility: hidden; }
+.ask-time { width: min(420px, 80%); height: 8px; border-radius: 4px; background: rgb(6 41 47 / 0.18); overflow: hidden; visibility: hidden; }
 .ask-time.on { visibility: visible; }
 .ask-time > div { height: 100%; width: 100%; border-radius: 4px; background: var(--on-brand); }
 .ask-note { font-size: 17px; }
 .ask.done .blinks, .ask.done .ask-time { display: none; }
 
 /* ---- night screen ---- */
-.dim { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12vh; border: 0; background: #000; color: #7786a3; font-size: 17px; }
+.dim { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12vh; border: 0; background: #000; color: #728d91; font-size: 17px; }
 .dim small { font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }

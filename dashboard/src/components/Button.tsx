@@ -6,7 +6,7 @@ type Size = 'sm' | 'md' | 'lg'
 const KIND: Record<Kind, string> = {
   primary: 'bg-accent text-on-accent hover:bg-accent-hover',
   secondary: 'bg-card text-primary ring-1 ring-line-strong ring-inset hover:bg-raised',
-  // For the navy header, which looks the same in both themes.
+  // For the teal header, which looks the same in both themes.
   bar: 'text-on-bar hover:bg-bar-raised',
 }
 

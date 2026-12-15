@@ -84,10 +84,10 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 | Tool | Job | Why this one |
 |---|---|---|
 | **React + TypeScript (Vite)** | UI | The dashboard has many parts that update live (patient cards, gauges, alert pop-ups, a history chart). React re-draws only what changed. |
-| **Tailwind CSS** | Styling | Fast to build consistent designs; the blue and yellow theme is defined once in the config. |
+| **Tailwind CSS** | Styling | Fast to build consistent designs; the teal theme is defined once in the config. |
 | **Recharts** | Score-over-time chart | Simple React charting library. |
 
-**Look:** navy and yellow brand, with green, amber and red for calm, watch and pain on both screens. Polished following the [heydamir/unslop](https://github.com/heydamir/unslop) guide.
+**Look:** deep teal and mint brand, with green, amber and red for calm, watch and pain on both screens. Polished following the [heydamir/unslop](https://github.com/heydamir/unslop) guide.
 
 ## Part 4: Hosting
 

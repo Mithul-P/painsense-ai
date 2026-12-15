@@ -18,7 +18,7 @@ npm run dev
 Open **http://localhost:5174/?patient=bed-01&debug=1**, check the patient, tap **Start watching** and allow the camera and microphone.
 
 - Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Learning the relaxed face").
-- With `debug=1` you see the face mesh (blue) and body skeleton (yellow) over the video, raw cue values, and a **Send a test alert** button that runs the alert → ask → blink flow immediately.
+- With `debug=1` you see the face mesh (light blue) and body skeleton (mint) over the video, raw cue values, and a **Send a test alert** button that runs the alert → ask → blink flow immediately.
 - Frown hard, squeeze your eyes, wrinkle your nose: the **Face** bar and the score rise. Sway side to side: **Body** rises. Groan or cry: **Sound** rises.
 
 No backend yet? Run the built-in stand-in in a second terminal:
@@ -206,7 +206,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `src/text.ts` | The words on the screen: replies to the patient in three languages, and plain names for each sign |
 | `src/messages.ts` | Builds `tick` and `pain_event` objects exactly as the contract says (rounded, clamped) |
 | `src/wakeLock.ts` | Keeps the phone screen on (Screen Wake Lock API) |
-| `src/style.css` | Navy and yellow look; green, amber and red for calm, watch and pain, as on the dashboard |
+| `src/style.css` | Deep teal and mint look; green, amber and red for calm, watch and pain, as on the dashboard |
 | `src/data/patients.json` | Copy of `shared/mock/patients.json`, used when the backend is unreachable |
 | `scripts/mock-backend.mjs` | Fake backend for working without the real one |
 | `tests/*.test.ts` | Unit tests (see below) |
@@ -229,7 +229,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 63 tests:
+`npm test` runs 68 tests:
 
 - **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
 - **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a dip restarts the count; the 5 min cooldown; can fire again after.

@@ -5,7 +5,7 @@
    themes are just two sets of values below.
 
    Colour rules:
-   - navy and white for the surfaces, blue for things you can press
+   - deep teal and white for the surfaces, teal for things you can press
    - green, amber and red mean one thing only: calm, watch, pain. The bedside
      phone uses the same three. They always come with a word or an icon.
    - a solid red surface means a patient is waiting for someone, nothing else */
@@ -50,27 +50,27 @@
 :root,
 .light {
   color-scheme: light;
-  --c-page: #eef2f8;
+  --c-page: #f2f6f6;
   --c-card: #ffffff;
-  --c-raised: #e8eef8;
-  --c-line: rgb(15 31 61 / 0.12);
-  --c-line-strong: rgb(15 31 61 / 0.26);
+  --c-raised: #e3eeee;
+  --c-line: rgb(12 51 58 / 0.13);
+  --c-line-strong: rgb(12 51 58 / 0.28);
 
-  --c-bar: #0b1c3a;
-  --c-on-bar: #f2f6fd;
-  --c-on-bar-2: #b4c3df;
-  --c-bar-raised: #1b3563;
-  --c-brand: #ffd43b;
-  --c-on-brand: #14213d;
+  --c-bar: #0c3c45;
+  --c-on-bar: #f0f8f8;
+  --c-on-bar-2: #b5d0d3;
+  --c-bar-raised: #1a5560;
+  --c-brand: #9fe6d6;
+  --c-on-brand: #06292f;
 
-  --c-text: #0f1f3d;
-  --c-text-2: #43516d;
-  --c-text-3: #596781;
+  --c-text: #0f272c;
+  --c-text-2: #3f565b;
+  --c-text-3: #556b70;
 
-  --c-accent: #1d4fd7;
-  --c-accent-hover: #173fae;
+  --c-accent: #0b6876;
+  --c-accent-hover: #084f5a;
   --c-on-accent: #ffffff;
-  --c-accent-text: #1d4fd7;
+  --c-accent-text: #0b6876;
 
   --c-calm: #1a9a70;
   --c-calm-text: #0b6b4c;
@@ -84,22 +84,22 @@
 
 .dark {
   color-scheme: dark;
-  --c-page: #081327;
-  --c-card: #12213d;
-  --c-raised: #1d3155;
-  --c-line: rgb(220 232 255 / 0.13);
-  --c-line-strong: rgb(220 232 255 / 0.28);
+  --c-page: #071b1f;
+  --c-card: #0f2a30;
+  --c-raised: #1a4048;
+  --c-line: rgb(214 240 242 / 0.13);
+  --c-line-strong: rgb(214 240 242 / 0.28);
 
-  --c-bar: #0b1c3a;
+  --c-bar: #0a2a31;
 
-  --c-text: #eef3fc;
-  --c-text-2: #b4c3df;
-  --c-text-3: #93a3c2;
+  --c-text: #ecf6f6;
+  --c-text-2: #b3cbce;
+  --c-text-3: #93adb1;
 
-  --c-accent: #2f63e6;
-  --c-accent-hover: #2453c9;
+  --c-accent: #107786;
+  --c-accent-hover: #0c6270;
   --c-on-accent: #ffffff;
-  --c-accent-text: #94b7ff;
+  --c-accent-text: #84d8e2;
 
   --c-calm: #4fc498;
   --c-calm-text: #7bdcb8;

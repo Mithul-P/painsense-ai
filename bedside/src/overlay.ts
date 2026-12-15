@@ -21,12 +21,12 @@ export class Overlay {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const lw = Math.max(1, this.canvas.width / 400);
     for (const lm of pose?.landmarks ?? []) {
-      this.draw.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: "#FFD43B", lineWidth: 2 * lw });
-      this.draw.drawLandmarks(lm, { color: "#1C64F2", fillColor: "#FFD43B", radius: 2 * lw, lineWidth: lw });
+      this.draw.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: "#9FE6D6", lineWidth: 2 * lw });
+      this.draw.drawLandmarks(lm, { color: "#0B6876", fillColor: "#9FE6D6", radius: 2 * lw, lineWidth: lw });
     }
     for (const lm of face?.faceLandmarks ?? []) {
       this.draw.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_TESSELATION, { color: "#ffffff30", lineWidth: 0.5 });
-      this.draw.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_CONTOURS, { color: "#7FB2FF", lineWidth: lw });
+      this.draw.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_CONTOURS, { color: "#84D8E2", lineWidth: lw });
     }
   }
 
