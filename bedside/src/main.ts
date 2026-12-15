@@ -359,8 +359,8 @@ function scoreLoop(): void {
       assessmentCount++;
       const review = assessment.status === "review";
       $("assessment-result").dataset.state = assessment.status;
-      $("assessment-title").textContent = review ? "Possible discomfort · caregiver review" : assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed";
-      $("assessment-detail").textContent = review ? "Repeated or combined signs observed. Caregiver assessment recommended." : assessment.status === "uncertain" ? "Reposition the camera or check microphone access. Pain cannot be ruled out." : "Continue observation. A low cue score does not rule out pain.";
+      $("assessment-title").textContent = review ? "Possible discomfort · caregiver review" : assessment.status === "watch" ? "Elevated cues · watch closely" : assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed";
+      $("assessment-detail").textContent = review ? "Repeated or combined signs observed. Caregiver assessment recommended." : assessment.status === "watch" ? "Elevated or rising cues observed. Continue close observation and assess directly if concerned." : assessment.status === "uncertain" ? "Reposition the camera or check microphone access. Pain cannot be ruled out." : "Continue observation. A low cue score does not rule out pain.";
       $("assessment-count").textContent = assessmentCount + " observation(s) completed";
       if (review && !inFlight && now-lastAlertAt>=60_000) {
         lastAlertAt=now;
