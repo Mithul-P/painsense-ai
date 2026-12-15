@@ -37,7 +37,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
   // Refetch the history whenever an alert for this patient appears or is acked.
   const alertKey = Object.values(state.alerts)
     .filter((a) => a.patient_id === patientId)
-    .map((a) => a.alert_id + a.status)
+    .map((a) => a.alert_id + a.status + a.confirmed)
     .join()
 
   useEffect(() => {
@@ -86,22 +86,23 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
             <div className="max-w-[260px]">
               <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No cues detected in last reading' : 'No readings yet'} />
             </div>
-            <ScoreGauge score={lastTick && connectivity(live, now) === 'online' ? lastTick.score : null} size="md" />
+            <ScoreGauge score={lastTick && connectivity(live, now) === 'online' && lastTick.assessment?.status !== 'uncertain' ? lastTick.score : null} size="md" />
           </div>
         </div>
       </div>
 
+      {lastTick?.assessment && connectivity(live, now) === "online" && <section className="rounded-2xl border border-line bg-card p-5"><h2 className="font-semibold">Latest completed observation</h2><p className="mt-2 text-lg">{lastTick.assessment.status === "review" ? "Possible discomfort · review requested" : lastTick.assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed"}</p><p className="mt-2 text-sm text-secondary">Sample coverage: {Math.round(lastTick.assessment.coverage*100)}%. Low scores do not rule out pain.</p></section>}
       <section aria-labelledby="chart-title" className="rounded-2xl bg-card p-5 ring-1 ring-line">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="chart-title" className="text-lg leading-6 font-medium">
-            Score, last 10 minutes
+            Observation trend · last 10 minutes
           </h2>
           <p className="font-mono text-[13px] text-secondary tabular-nums">
             {points.length ? `Peak ${formatScore(peak)} · now ${formatScore(points[points.length - 1].score)}` : 'No readings yet'}
           </p>
         </div>
         <p className="sr-only">
-          Line chart of the pain score from received readings. {points.length} readings, peak {formatScore(peak)}. Alert threshold is{' '}
+          Line chart of the observed cue score from received readings. {points.length} readings, peak {formatScore(peak)}. Score reference level is{' '}
           {PAIN_FROM}.
         </p>
         <div className="h-[300px]" aria-hidden="true">
@@ -131,7 +132,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
                 y={PAIN_FROM}
                 stroke="var(--c-attention)"
                 strokeDasharray="4 4"
-                label={{ value: 'Alert level 6', position: 'insideTopRight', fill: 'var(--c-attention-text)', fontSize: 12 }}
+                label={{ value: 'Cue score reference 6', position: 'insideTopRight', fill: 'var(--c-attention-text)', fontSize: 12 }}
               />
               {(history ?? [])
                 .filter((a) => Date.parse(a.created_at) >= now - HISTORY_MS)
