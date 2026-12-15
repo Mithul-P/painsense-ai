@@ -98,7 +98,8 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
                     allowed = {("GET", "/api/auth/me"), ("POST", "/api/auth/logout"),
                                ("GET", "/api/patients"), ("GET", "/api/tts/prompt"),
                                ("POST", "/api/events"), ("GET", "/api/fusion/model")}
-                    if (request.method, path) not in allowed:
+                    is_confirmation = request.method == "POST" and path.startswith("/api/events/") and path.endswith("/confirmation")
+                    if (request.method, path) not in allowed and not is_confirmation:
                         return JSONResponse({"detail": "Caregiver access required"}, status_code=403)
         response = await call_next(request)
         if path.startswith("/api/"):
