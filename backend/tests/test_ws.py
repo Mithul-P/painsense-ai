@@ -47,6 +47,20 @@ def test_bedside_tick_reaches_dashboard(client, tick):
         assert offline["type"] == "bedside_status" and offline["online"] is False
 
 
+def test_what_the_phone_cannot_see_reaches_dashboards_and_the_snapshot(client, tick):
+    blind = {**tick, "available": {"face": False, "body": True, "sound": True}}
+    for sent in (blind, tick):  # with it, and from an older phone without it
+        with client.websocket_connect("/ws/dashboard") as dash, client.websocket_connect("/ws/bedside/bed-01") as bed:
+            dash.receive_json()  # snapshot
+            dash.receive_json()  # phone online
+            bed.send_json(sent)
+            assert dash.receive_json() == sent
+            with client.websocket_connect("/ws/dashboard") as late:
+                entry = next(b for b in late.receive_json()["bedsides"] if b["patient_id"] == "bed-01")
+                assert entry["last_tick"].get("available") == sent.get("available")
+                assert ("available" in entry["last_tick"]) == ("available" in sent)
+
+
 def test_tick_reaches_every_dashboard(client, tick):
     with client.websocket_connect("/ws/dashboard") as d1, client.websocket_connect("/ws/dashboard") as d2:
         d1.receive_json()

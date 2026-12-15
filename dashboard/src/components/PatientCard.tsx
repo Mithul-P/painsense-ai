@@ -5,6 +5,7 @@ import { since } from '../lib/time'
 import { connectivity, type PatientLive } from '../state/ward'
 import type { Alert } from '../types'
 import { BedsideStatus } from './BedsideStatus'
+import { MissingSenses, nothingSensed } from './MissingSenses'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
 import { Sparkline } from './Sparkline'
@@ -21,6 +22,7 @@ export function PatientCard({ live, alert, now }: Props) {
   const { patient, lastTick } = live
   const status = connectivity(live, now)
   const old = status === 'offline' || status === 'stale'
+  const available = old ? undefined : lastTick?.available // an old reading says nothing about now
 
   return (
     <a
@@ -48,7 +50,7 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
 
         <div className={old ? 'opacity-45' : undefined}>
-          <ScoreGauge score={lastTick ? lastTick.score : null} />
+          <ScoreGauge score={lastTick && !nothingSensed(available) ? lastTick.score : null} />
           <div className="mt-4">
             <Sparkline points={live.history} now={now} />
             <p className="mt-1 flex justify-between text-[13px] leading-4 text-muted" aria-hidden="true">
@@ -58,8 +60,9 @@ export function PatientCard({ live, alert, now }: Props) {
           </div>
         </div>
 
-        <div className="min-h-8">
-          <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />
+        <div className="flex min-h-8 flex-col gap-2">
+          <MissingSenses available={available} />
+          {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
         </div>
 
         <div className="mt-auto border-t border-line pt-3">

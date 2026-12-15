@@ -124,6 +124,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
         score: f.smoothed,
         signals: f.signals,
         reasons: f.reasons,
+        available: { face: f.faceVisible, body: true, sound: true },
       })
     }
     if (f.reasons.length) setTimings((x) => (x.firstCueT === null ? { ...x, firstCueT: f.t } : x))

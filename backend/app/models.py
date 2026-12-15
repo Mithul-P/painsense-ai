@@ -8,7 +8,7 @@ silently accepted.
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, model_serializer
 
 Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
@@ -90,6 +90,13 @@ class Signals(ContractModel):
     sound: Unit
 
 
+class Available(ContractModel):
+    """Which senses the phone could use: a signal of 0 may mean "not visible"."""
+    face: bool
+    body: bool
+    sound: bool
+
+
 class Tick(ContractModel):
     type: Literal["tick"] = "tick"
     patient_id: PatientId
@@ -97,6 +104,14 @@ class Tick(ContractModel):
     score: Score
     signals: Signals
     reasons: Reasons
+    available: Available | None = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_unknown(self, handler):
+        data = handler(self)
+        if data.get("available") is None:
+            data.pop("available", None)  # optional in the contract, never null
+        return data
 
 
 class PainEvent(ContractModel):

@@ -40,6 +40,9 @@ export interface Signals {
   sound: number
 }
 
+/** Which senses the phone could use. A signal of 0 may just mean "not visible". */
+export type Available = Record<keyof Signals, boolean>
+
 export interface Alert {
   alert_id: string
   patient_id: string
@@ -91,6 +94,8 @@ export interface TickMessage {
   score: number
   signals: Signals
   reasons: ReasonCode[]
+  /** Missing means all three senses work. */
+  available?: Available
 }
 
 export interface AlertMessage {

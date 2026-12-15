@@ -68,9 +68,12 @@ What the caregiver found at the bedside: `"real_pain"` or `"false_alarm"`. `null
   "ts": "2026-12-15T21:04:05.123Z",
   "score": 6.4,
   "signals": { "face": 0.72, "body": 0.35, "sound": 0.80 },
-  "reasons": ["brow_lowering", "groaning"]
+  "reasons": ["brow_lowering", "groaning"],
+  "available": { "face": true, "body": true, "sound": true }
 }
 ```
+`available` (optional) says which senses the phone could use at that moment. A signal of 0 with `false` here means "could not see or hear", not "no pain", and the dashboard shows it that way. When it is missing, all three are taken as working.
+
 The backend does not store ticks. It forwards each one to dashboards so the live gauge moves, and remembers only the latest tick per patient for the dashboard snapshot.
 
 Rules:

@@ -130,6 +130,13 @@
         "signals": {
           "$ref": "#/$defs/signals"
         },
+        "available": {
+          "description": "Which senses the phone could use at this moment. Optional; missing means all three.",
+          "type": "object",
+          "required": ["face", "body", "sound"],
+          "properties": { "face": { "type": "boolean" }, "body": { "type": "boolean" }, "sound": { "type": "boolean" } },
+          "additionalProperties": false
+        },
         "reasons": {
           "$ref": "#/$defs/reasons"
         }

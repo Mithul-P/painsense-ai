@@ -25,6 +25,14 @@ function expectValid(def: string, value: unknown) {
 const at = new Date("2026-12-15T21:04:05.123Z");
 
 describe("contract: tick", () => {
+  it("can say what the phone cannot see or hear", () => {
+    const available = { face: false, body: true, sound: true };
+    const tick = buildTick("bed-01", at, 0, { face: 0, body: 0, sound: 0 }, [], available);
+    expect(tick.available).toEqual(available);
+    expectValid("tick", tick);
+    expect(validator("tick")({ ...tick, available: { face: false } })).toBe(false);
+  });
+
   it("a normal tick is valid", () => {
     expectValid("tick", buildTick("bed-01", at, 6.44, { face: 0.7234, body: 0.35, sound: 0.8 }, ["brow_lowering", "groaning"]));
   });

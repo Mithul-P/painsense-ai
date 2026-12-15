@@ -233,7 +233,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 78 tests:
+`npm test` runs 79 tests:
 
 - **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
 - **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a short dip does not restart the count, pain that comes and goes still alerts, and short moments far apart do not; the 5 min cooldown; can fire again after.

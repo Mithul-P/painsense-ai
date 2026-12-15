@@ -23,6 +23,7 @@ import {
   ALL_REASONS,
   FACE_REASONS,
   type Answer,
+  type Available,
   type Cues,
   type FaceReason,
   type HelpComing,
@@ -96,6 +97,11 @@ const outbox = new Outbox(BACKEND);
 let vision: Vision | null = null;
 const sound = new SoundAnalyzer();
 let soundReady = false;
+// What can be seen and heard now, so that "not visible" is never shown as "no pain".
+let available: Available = { face: false, body: false, sound: false };
+let lastFaceAt = -Infinity;
+let lastPoseAt = -Infinity;
+const SENSE_FRESH_MS = 2000; // a short gap is not "not visible"
 let allSignalsLive = false; // face, body and sound are all being read right now
 let audioCtx: AudioContext | null = null;
 
@@ -381,7 +387,7 @@ function connect(): void {
   };
   socket.connect();
   setInterval(() => {
-    socket.send(buildTick(patientId, new Date(), current.score, current.signals, current.reasons));
+    socket.send(buildTick(patientId, new Date(), current.score, current.signals, current.reasons, available));
   }, CONFIG.network.tickEveryMs);
 }
 
@@ -413,6 +419,7 @@ function frameLoop(overlay: Overlay | null): void {
   frameCount++;
 
   lastFace = vision.face.detectForVideo(video, now);
+  if (lastFace.faceLandmarks.length) lastFaceAt = now;
   const shapes = blendshapeMap(lastFace);
   if (shapes) {
     const calibrated = baseline.feed(rawFaceCues(shapes), now);
@@ -423,6 +430,7 @@ function frameLoop(overlay: Overlay | null): void {
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
     const lm = lastPose.landmarks?.[0];
+    if (lm) lastPoseAt = now;
     // MediaPipe gives x and y each as 0-1 of the picture. Put both on one scale, or movement up and
     // down would count differently from movement sideways.
     const aspect = video.videoWidth / video.videoHeight || 1;
@@ -451,6 +459,7 @@ function scoreLoop(): void {
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
+  available = { face: now - lastFaceAt < SENSE_FRESH_MS, body: now - lastPoseAt < SENSE_FRESH_MS, sound: soundFresh };
   const signals = { face, body: bodySig, sound: soundSig };
   allSignalsLive = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]);
   const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
@@ -547,7 +556,7 @@ function render(now: number): void {
   for (const k of ["face", "body", "sound"] as const) {
     const pct = `${Math.round(current.signals[k] * 100)}%`;
     $(`bar-${k}`).style.width = pct;
-    $(`val-${k}`).textContent = pct;
+    $(`val-${k}`).textContent = available[k] ? pct : "–";
   }
   ui.reasons.innerHTML = current.reasons.map((r) => `<li>${REASON_LABEL[r]}</li>`).join("");
   $("check-face").classList.toggle("on", faceInView());

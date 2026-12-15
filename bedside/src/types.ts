@@ -28,6 +28,9 @@ export interface Signals {
   sound: number;
 }
 
+/** Which senses the phone can use right now. A signal of 0 may just mean "not visible". */
+export type Available = Record<keyof Signals, boolean>;
+
 /** The patient's answer. An alert starts as "pending" while they are still being asked. */
 export type Answer = "yes" | "no" | "no_response";
 export type Confirmation = Answer | "pending";
@@ -47,6 +50,7 @@ export interface Tick {
   score: number;
   signals: Signals;
   reasons: ReasonCode[];
+  available?: Available;
 }
 
 export interface PainEvent {

@@ -4,6 +4,7 @@ import { WATCH_FROM } from '../lib/bands'
 import { formatDuration } from '../lib/time'
 import { alertStats, connectivity, type WardState } from '../state/ward'
 import type { Alert } from '../types'
+import { nothingSensed } from './MissingSenses'
 import { NurseName } from './NurseName'
 
 // The first thing a nurse reads: is anyone waiting for help? Then how the
@@ -17,7 +18,8 @@ export function WardSummary({ state, open, now }: { state: WardState; open: Aler
   for (const id of state.order) {
     if (waiting.has(id)) continue
     const live = state.patients[id]
-    if (connectivity(live, now) !== 'online' || !live.lastTick) dark++
+    // A phone that sees and hears nothing is not watching anybody.
+    if (connectivity(live, now) !== 'online' || !live.lastTick || nothingSensed(live.lastTick.available)) dark++
     else if (live.lastTick.score >= WATCH_FROM) watch++
     else calm++
   }

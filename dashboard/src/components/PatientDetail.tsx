@@ -12,6 +12,7 @@ import { AlertPanel } from './AlertPanel'
 import { BedsideStatus } from './BedsideStatus'
 import { HandoverCard } from './HandoverCard'
 import { OutcomeControl } from './OutcomeControl'
+import { MissingSenses, nothingSensed } from './MissingSenses'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
 import { SignalBars } from './SignalBars'
@@ -71,6 +72,9 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
     )
 
   const { patient, lastTick } = live
+  const status = connectivity(live, now)
+  // An old reading says nothing about now.
+  const available = status === 'offline' || status === 'stale' ? undefined : lastTick?.available
   const stats = alertStats(history ?? [])
   const open = openAlertFor(state, patientId)
 
@@ -85,7 +89,7 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
               {patient.bed} · {CONDITION_LABEL[patient.condition]} · Speaks {LANGUAGE_LABEL[patient.language]}
             </p>
           </div>
-          <BedsideStatus status={connectivity(live, now)} lastTickAt={lastTick?.ts ?? null} now={now} />
+          <BedsideStatus status={status} lastTickAt={lastTick?.ts ?? null} now={now} />
         </div>
       </div>
 
@@ -96,9 +100,10 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
             <h2 id="now-title" className="text-xl leading-7 font-semibold">
               Right now
             </h2>
-            <ScoreGauge score={lastTick ? lastTick.score : null} />
-            {lastTick && <SignalBars signals={lastTick.signals} />}
-            <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />
+            <ScoreGauge score={lastTick && !nothingSensed(available) ? lastTick.score : null} />
+            {lastTick && <SignalBars signals={lastTick.signals} available={available} />}
+            <MissingSenses available={available} />
+            {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
           </section>
         </div>
 
