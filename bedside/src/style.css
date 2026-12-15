@@ -308,3 +308,12 @@ h1,h2,h3{letter-spacing:normal;font-weight:500}
 
 .assessment-result[data-state=watch]{background:var(--amber-bg);border-color:var(--review-line)}
 .assessment-result[data-state=watch] strong{color:var(--amber)}
+
+/* Patient ready state: one clear action, no promotional or preview panels. */
+.start[data-stage="ready"] .start-card{width:min(520px,100%);grid-template-columns:minmax(0,1fr)}
+.start[data-stage="ready"] .start-intro,.start[data-stage="ready"] .start-features{display:none}
+.start[data-stage="ready"] .start-content{padding:clamp(20px,5vw,32px)}
+.start[data-stage="ready"] #start-btn{width:100%;margin-top:12px;min-height:48px}
+.start[data-stage="ready"] #switch-account{margin:10px 0 0;width:100%}
+.ready-patient{padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;font-weight:500;color:var(--text)}
+.start[data-stage="ready"] .consent-note{font-size:12px;margin-top:12px}
