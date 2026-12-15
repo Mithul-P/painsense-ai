@@ -5,6 +5,9 @@ import { HandoverCard } from '../components/HandoverCard'
 import { PatientCard } from '../components/PatientCard'
 import { Reasons } from '../components/Reasons'
 import { BandLabel } from '../components/ScoreGauge'
+import { SignalBars } from '../components/SignalBars'
+import { useTween } from '../hooks/useTween'
+import type { ReasonSource } from '../lib/reasons'
 import type { Mode } from '../hooks/useWard'
 import { CONDITION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
 import { openAlertFor, type WardState } from '../state/ward'
@@ -52,6 +55,7 @@ interface Timings {
 const NO_TIMINGS: Timings = { firstCueT: null, alertT: null, sentAt: null, sentWall: null, backendMs: null, screenMs: null }
 
 export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
+  const [focus, setFocus] = useState<ReasonSource | null>(null)
   const [scenario, setScenario] = useState<Scenario>(SCENARIOS[0])
   const [frames, setFrames] = useState<Frame[]>([])
   const [running, setRunning] = useState(false)
@@ -253,7 +257,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
 
       <div className="flex flex-wrap items-center gap-3">
         {running ? (
-          <button type="button" onClick={stop} className="inline-flex h-11 items-center gap-2 rounded-lg bg-raised px-5 font-medium ring-1 ring-line-strong">
+          <button type="button" onClick={stop} className="press inline-flex h-11 items-center gap-2 rounded-lg bg-raised px-5 font-medium ring-1 ring-line-strong">
             <Pause size={18} aria-hidden="true" /> Pause
           </button>
         ) : (
@@ -263,12 +267,12 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
               if (frame?.phase === 'done') reset() // refs are cleared at once, so play starts a fresh run
               play()
             }}
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 font-medium text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+            className="press inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 font-medium text-on-accent hover:bg-accent-hover"
           >
             <Play size={18} aria-hidden="true" /> {frame?.phase === 'done' ? 'Play again' : frames.length ? 'Resume' : 'Play'}
           </button>
         )}
-        <button type="button" onClick={reset} className="inline-flex h-11 items-center gap-2 rounded-lg px-4 text-secondary ring-1 ring-line hover:bg-raised hover:text-primary">
+        <button type="button" onClick={reset} className="press inline-flex h-11 items-center gap-2 rounded-lg px-4 text-secondary ring-1 ring-line hover:bg-raised hover:text-primary">
           <RotateCcw size={16} aria-hidden="true" /> Restart
         </button>
         <span className="text-sm text-muted">
@@ -278,10 +282,10 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
 
       {/* Narration: what to say at this moment, and which judging area it answers */}
       <div className="rounded-2xl bg-card p-6 ring-1 ring-line" aria-live="polite">
-        <p className="font-mono text-xs tracking-wide text-accent-text uppercase">
-          {frame ? AREA_LABEL[frame.area] : 'Problem understanding'}
-        </p>
-        <p className="mt-2 text-xl leading-8">{frame ? frame.caption : scenario.summary + ' Press Play.'}</p>
+        <div key={frame ? frame.caption : 'intro'} className="animate-enter">
+          <p className="text-sm text-accent-text">{frame ? AREA_LABEL[frame.area] : 'Problem understanding'}</p>
+          <p className="mt-2 text-xl leading-8">{frame ? frame.caption : scenario.summary + ' Press Play.'}</p>
+        </div>
         {error && <p className="mt-3 text-sm text-attention-text">Could not send the alert: {error}</p>}
       </div>
 
@@ -303,12 +307,12 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
                 t={frame?.t ?? 0}
               />
               {help && frame?.phase !== 'asking' ? (
-                <div className="absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={help.language}>
+                <div className="animate-enter absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={help.language}>
                   {help.text}
                 </div>
               ) : (
                 frame?.phase === 'asking' && (
-                  <div className="absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={language}>
+                  <div className="animate-enter absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={language}>
                     {PROMPT[language]}
                   </div>
                 )
@@ -317,13 +321,20 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
             <div className="flex min-w-0 flex-col gap-4">
               <div>
                 <p className="text-sm text-secondary">Pain score (smoothed)</p>
-                <p className="font-mono text-5xl tabular-nums">
-                  {frame ? frame.smoothed.toFixed(1) : '0.0'}
+                <p className="text-5xl tracking-tight tabular-nums">
+                  <TweenedScore value={frame ? frame.smoothed : 0} />
                   <span className="text-xl text-muted">/10</span>
                 </p>
                 {frame && <BandLabel score={frame.smoothed} />}
               </div>
-              <Bars signals={frame?.signals} faceVisible={frame?.faceVisible ?? true} />
+              <SignalBars
+                signals={frame?.signals ?? null}
+                score={frame ? frame.raw : null}
+                faceVisible={frame?.faceVisible ?? true}
+                highlight={focus}
+                onHighlight={setFocus}
+              />
+              <HoldBar heldS={frame?.heldS ?? 0} />
               {frame?.phase === 'asking' && (
                 <p className="flex items-center gap-2 text-sm" aria-live="polite">
                   Blinks:
@@ -338,7 +349,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
               )}
             </div>
           </div>
-          <Reasons codes={frame?.reasons ?? []} empty="No pain cues" />
+          <Reasons codes={frame?.reasons ?? []} empty="No pain cues" highlight={focus} onHighlight={setFocus} />
           <Timeline frames={frames} />
         </div>
 
@@ -360,7 +371,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
           <Measured timings={timings} acked={shownAlert?.status === 'acked'} />
           {frame?.phase === 'done' && alertId && <HandoverCard backend={backend} patientId={scenario.patientId} auto />}
           {frame?.phase === 'alerted' && (
-            <p className="rounded-xl bg-attention-soft p-4 text-sm ring-1 ring-attention">
+            <p className="animate-enter rounded-xl bg-attention-soft p-4 text-sm ring-1 ring-attention">
               Open the alert in the <strong>Open alerts</strong> panel and press <strong>Acknowledge</strong>, as the nurse would.
             </p>
           )}
@@ -388,28 +399,30 @@ function Services({ live, health }: { live: boolean; health: ServiceHealth | nul
   )
 }
 
-function Bars({ signals, faceVisible }: { signals?: { face: number; body: number; sound: number }; faceVisible: boolean }) {
-  const rows: [string, number, string][] = [
-    ['Face', signals?.face ?? 0, faceVisible ? `${Math.round(RULES.weights.face * 100)}%` : 'not in view'],
-    ['Body', signals?.body ?? 0, `${Math.round(RULES.weights.body * 100)}%`],
-    ['Sound', signals?.sound ?? 0, `${Math.round(RULES.weights.sound * 100)}%`],
-  ]
+function TweenedScore({ value }: { value: number }) {
+  const shown = useTween(value) ?? value
+  return <>{shown.toFixed(1)}</>
+}
+
+/** How long the smoothed score has stayed at or above the alert line, out of the 10 s needed. */
+function HoldBar({ heldS }: { heldS: number }) {
+  const held = Math.min(heldS, RULES.sustainS)
   return (
-    <dl className="grid gap-2">
-      {rows.map(([name, v, w]) => (
-        <div key={name} className="grid grid-cols-[52px_minmax(0,1fr)_76px] items-center gap-3 text-sm">
-          <dt className="text-secondary">{name}</dt>
-          <dd className="h-2 overflow-hidden rounded-full bg-raised">
-            <div className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: `${Math.round(v * 100)}%` }} />
-          </dd>
-          <dd className="text-right font-mono text-xs text-muted">{w}</dd>
-        </div>
-      ))}
-    </dl>
+    <div>
+      <div className="mb-1 flex items-baseline justify-between text-[13px] leading-5">
+        <span className="text-secondary">Held above {RULES.threshold}</span>
+        <span className="font-mono text-xs text-muted tabular-nums">
+          {held} of {RULES.sustainS} s
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line" role="meter" aria-label="Seconds held above the alert line"
+        aria-valuemin={0} aria-valuemax={RULES.sustainS} aria-valuenow={held}>
+        <div className="bar-fill rounded-full bg-attention" style={{ '--v': held / RULES.sustainS } as React.CSSProperties} />
+      </div>
+    </div>
   )
 }
 
-/** Raw and smoothed score over the scenario, with the alert line at 6. */
 function Timeline({ frames }: { frames: Frame[] }) {
   const W = 400
   const H = 90

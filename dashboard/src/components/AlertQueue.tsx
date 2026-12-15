@@ -30,7 +30,7 @@ export function AlertQueue({ open, acked, patientFor, now, onAck }: Props) {
       </div>
 
       {open.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-2xl bg-card p-5 ring-1 ring-line">
+        <div className="animate-enter flex items-center gap-3 rounded-2xl bg-card p-5 ring-1 ring-line">
           <CircleCheck size={18} strokeWidth={1.5} className="text-secondary" aria-hidden="true" />
           <p className="text-[15px] text-secondary">No patient is waiting for help</p>
         </div>
@@ -51,8 +51,8 @@ export function AlertQueue({ open, acked, patientFor, now, onAck }: Props) {
         <div className="mt-4">
           <h3 className="mb-2 text-sm text-secondary">Recently acknowledged</h3>
           <ul className="divide-y divide-line rounded-2xl bg-card ring-1 ring-line">
-            {acked.map((a) => (
-              <li key={a.alert_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+            {acked.map((a, i) => (
+              <li key={a.alert_id} className="animate-enter flex items-center justify-between gap-3 px-4 py-3 text-sm" style={{ '--i': i } as React.CSSProperties}>
                 <div className="min-w-0">
                   <p className="truncate text-primary">{patientFor(a.patient_id)?.name ?? a.patient_id}</p>
                   <p className="truncate text-[13px] text-muted">

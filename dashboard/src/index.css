@@ -4,14 +4,15 @@
    text-secondary, bg-attention ...), never raw colours, so the dark and
    light themes are just two sets of values below.
 
-   Colour rules (from the unslop guide, adapted to blue + yellow):
-   - one neutral graphite ramp for every surface, border and text
-   - blue is the single accent: the primary action, selection, live state
-   - yellow is reserved for attention: open alerts and the pain band only
-   - three text roles: primary, secondary, muted */
+   Look: a dark medical streaming-app feel (reference: the medclub Webflow
+   site), in our own colours instead of its violet.
+   - deep navy surfaces, a step lighter for cards and raised controls
+   - teal is the single accent: the primary action, selection, live state
+   - coral is reserved for pain: open alerts and the pain band only
+   - Poppins at 400/500; three text roles: primary, secondary, muted */
 
 @theme inline {
-  --font-sans: "IBM Plex Sans", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: "Poppins", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
 
   --color-page: var(--c-page);
@@ -46,58 +47,58 @@
 :root,
 .dark {
   color-scheme: dark;
-  --c-page: #141415;
-  --c-bar: #0f0f10;
-  --c-card: #19191b;
-  --c-raised: #232325;
-  --c-line: rgb(237 237 237 / 0.08);
-  --c-line-strong: rgb(237 237 237 / 0.16);
+  --c-page: #060c17;
+  --c-bar: #060c17;
+  --c-card: #0d1726;
+  --c-raised: #132033;
+  --c-line: #17243a;
+  --c-line-strong: #2b3d52;
 
-  --c-text: #ededed;
-  --c-text-2: #a1a1a6;
-  --c-text-3: #85858b;
+  --c-text: #eef3f8;
+  --c-text-2: #a9b6c5;
+  --c-text-3: #8193a7;
 
-  --c-accent: #2563eb;
-  --c-accent-hover: #1d4ed8;
-  --c-on-accent: #ffffff;
-  --c-accent-text: #7aa7ff;
+  --c-accent: #14b8a6;
+  --c-accent-hover: #2dd4bf;
+  --c-on-accent: #04201c;
+  --c-accent-text: #2dd4bf;
 
-  --c-attention: #f5c518;
-  --c-on-attention: #1a1400;
-  --c-attention-text: #f5c518;
-  --c-attention-soft: rgb(245 197 24 / 0.08);
+  --c-attention: #fb7a63;
+  --c-on-attention: #2a0a04;
+  --c-attention-text: #fb7a63;
+  --c-attention-soft: rgb(251 122 99 / 0.1);
 
-  --c-calm: #8b9bb8;
-  --c-watch: #5b9cff;
-  --c-offline: #85858b;
+  --c-calm: #5eead4;
+  --c-watch: #fbbf62;
+  --c-offline: #8193a7;
 }
 
 .light {
   color-scheme: light;
-  --c-page: #f4f4f5;
+  --c-page: #f5f7fa;
   --c-bar: #ffffff;
   --c-card: #ffffff;
-  --c-raised: #f4f4f5;
-  --c-line: rgb(23 23 23 / 0.09);
-  --c-line-strong: rgb(23 23 23 / 0.18);
+  --c-raised: #eef2f6;
+  --c-line: #e3e8ef;
+  --c-line-strong: #c9d2dd;
 
-  --c-text: #171717;
-  --c-text-2: #525252;
-  --c-text-3: #6b6b6b;
+  --c-text: #0f1b2b;
+  --c-text-2: #4a5a6c;
+  --c-text-3: #66778a;
 
-  --c-accent: #1d4ed8;
-  --c-accent-hover: #1e40af;
+  --c-accent: #0f766e;
+  --c-accent-hover: #0b5f58;
   --c-on-accent: #ffffff;
-  --c-accent-text: #1d4ed8;
+  --c-accent-text: #0f766e;
 
-  --c-attention: #f5c518;
-  --c-on-attention: #1a1400;
-  --c-attention-text: #8a5a00;
-  --c-attention-soft: rgb(245 197 24 / 0.14);
+  --c-attention: #e5533d;
+  --c-on-attention: #ffffff;
+  --c-attention-text: #c2412d;
+  --c-attention-soft: rgb(229 83 61 / 0.1);
 
-  --c-calm: #5b6b88;
-  --c-watch: #1d4ed8;
-  --c-offline: #6b6b6b;
+  --c-calm: #0f766e;
+  --c-watch: #b7791f;
+  --c-offline: #66778a;
 }
 
 html {
@@ -108,7 +109,7 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 22px;
+  line-height: 24px;
   color: var(--c-text);
   background: var(--c-page);
   -webkit-font-smoothing: antialiased;
@@ -121,7 +122,20 @@ body {
   outline-offset: 2px;
 }
 
-/* One entrance only: a new alert rises 8px and fades in once. No loops. */
+/* Motion (unslop): one easing curve, a few durations, only opacity, transform
+   and colour animate, nothing loops.
+     feedback (hover, press, toggles)   160ms
+     entrances, sheets                  360ms
+     bars and arcs settling             400ms
+     stagger between items              50ms, at most six items */
+:root {
+  --dur-feedback: 160ms;
+  --dur-enter: 360ms;
+  --dur-settle: 400ms;
+  --stagger: 50ms;
+}
+
+/* Entrance: rises 8px and fades in once. Set --i on siblings to stagger them. */
 @keyframes enter {
   from {
     opacity: 0;
@@ -129,7 +143,30 @@ body {
   }
 }
 .animate-enter {
-  animation: enter 360ms var(--ease-out) both;
+  animation: enter var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 6) * var(--stagger));
+}
+
+/* A bar that grows by scaling (never by animating width). Set --v from 0 to 1. */
+.bar-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--v, 0));
+  transition:
+    transform var(--dur-settle) var(--ease-out),
+    background-color var(--dur-settle) var(--ease-out);
+}
+
+/* Press feedback for buttons: a tiny scale down. Cards never scale. */
+.press {
+  transition:
+    background-color var(--dur-feedback) var(--ease-out),
+    color var(--dur-feedback) var(--ease-out),
+    transform var(--dur-feedback) var(--ease-out);
+}
+.press:active {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

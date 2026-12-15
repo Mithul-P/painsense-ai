@@ -1,10 +1,14 @@
 import { Check, Eye, TriangleAlert } from 'lucide-react'
+import { useTween } from '../hooks/useTween'
 import { BAND_LABEL, bandFor, formatScore, PAIN_FROM, WATCH_FROM, type Band } from '../lib/bands'
 
 // Half-circle gauge, 0 on the left and 10 on the right. The three bands are
 // drawn as a faint track so the eye knows where "pain" starts; the filled arc
 // shows the current score in its band's colour. The band is also written out
 // with an icon, so the state never depends on colour alone.
+//
+// Motion: the arc is one full-length path whose dash offset settles to the new
+// score (400ms, shared curve), and the number tweens with it. Nothing loops.
 
 const R = 44
 const CX = 56
@@ -61,6 +65,7 @@ interface Props {
 export function ScoreGauge({ score, size = 'lg' }: Props) {
   const has = score !== null && Number.isFinite(score)
   const value = has ? Math.min(10, Math.max(0, score)) : 0
+  const shown = useTween(has ? value : null) ?? value
   const band = bandFor(value)
   const width = size === 'lg' ? 176 : 128
 
@@ -75,15 +80,21 @@ export function ScoreGauge({ score, size = 'lg' }: Props) {
           <path d={arc(WATCH_FROM + gapUnits, PAIN_FROM - gapUnits)} />
           <path d={arc(PAIN_FROM + gapUnits, 10)} />
         </g>
-        {has && value > 0.05 && (
-          <path
-            d={arc(0, value)}
-            fill="none"
-            strokeWidth={8}
-            strokeLinecap="butt"
-            className={`${BAND_STROKE[band]} transition-colors duration-150`}
-          />
-        )}
+        {/* pathLength 10 makes the dash offset read in score units. */}
+        <path
+          d={arc(0, 10)}
+          pathLength={10}
+          fill="none"
+          strokeWidth={8}
+          strokeLinecap="butt"
+          strokeDasharray="10 10"
+          strokeDashoffset={has ? 10 - value : 10}
+          className={BAND_STROKE[band]}
+          style={{
+            transition:
+              'stroke-dashoffset var(--dur-settle) var(--ease-out), stroke var(--dur-settle) var(--ease-out)',
+          }}
+        />
         {/* tick marks at the band edges */}
         {[WATCH_FROM, PAIN_FROM].map((v) => {
           const [x1, y1] = point(v)
@@ -93,9 +104,9 @@ export function ScoreGauge({ score, size = 'lg' }: Props) {
           return <line key={v} x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-muted" strokeWidth={1} />
         })}
       </svg>
-      <div className="-mt-10 flex items-baseline gap-1 font-mono tabular-nums">
+      <div className="-mt-10 flex items-baseline gap-1 tracking-tight tabular-nums">
         <span className={size === 'lg' ? 'text-[40px] leading-[44px] font-medium' : 'text-[28px] leading-8 font-medium'}>
-          {has ? formatScore(value) : '–'}
+          {has ? formatScore(shown) : '–'}
         </span>
         <span className="text-sm text-muted">/10</span>
       </div>

@@ -1,11 +1,14 @@
-import { BellRing, Eye, EyeOff, Sparkles, Timer } from 'lucide-react'
+import { BellRing, Eye, EyeOff, Timer } from 'lucide-react'
+import { useState } from 'react'
 import { patientHref } from '../hooks/useHashRoute'
 import { formatScore } from '../lib/bands'
 import { CONFIRMATION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
+import type { ReasonSource } from '../lib/reasons'
 import { since } from '../lib/time'
 import type { Alert, Patient } from '../types'
 import { AckControl } from './AckControl'
 import { Reasons } from './Reasons'
+import { SignalBars } from './SignalBars'
 
 interface Props {
   alert: Alert
@@ -17,7 +20,10 @@ interface Props {
 
 // The alert itself: who, how bad, why (in English and the patient's
 // language), whether the patient confirmed, and how long it has waited.
+// Below the reason: what each model saw and how the three made one score.
+// Pointing at a model row highlights its cues, and the other way round.
 export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props) {
+  const [focus, setFocus] = useState<ReasonSource | null>(null)
   const name = patient?.name ?? alert.patient_id
   const confirmed = alert.confirmed === 'yes'
   const showLocal = alert.language !== 'en' && alert.explanation_local && alert.explanation_local !== alert.explanation
@@ -28,7 +34,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props
       className="animate-enter overflow-hidden rounded-2xl bg-card ring-[3px] ring-attention"
     >
       <header className="flex h-11 items-center justify-between gap-3 bg-attention px-5 text-on-attention">
-        <span className="inline-flex items-center gap-2 text-[15px] font-semibold">
+        <span className="inline-flex items-center gap-2 text-[15px] font-medium">
           <BellRing size={18} strokeWidth={2} aria-hidden="true" />
           Pain alert{waitingLongest ? ' · waiting longest' : ''}
         </span>
@@ -46,7 +52,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props
             <p className="text-[15px] text-secondary">{patient?.bed ?? 'Unknown bed'}</p>
           </div>
           <div className="text-right">
-            <p className="font-mono text-[32px] leading-9 font-medium tabular-nums text-attention-text">
+            <p className="text-[32px] leading-9 tracking-tight tabular-nums text-attention-text">
               {formatScore(alert.score)}
               <span className="text-sm text-muted">/10</span>
             </p>
@@ -62,32 +68,31 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props
               {alert.explanation_local}
             </p>
           )}
-          {alert.explanation_source === 'gemini' && (
-            <p className="inline-flex items-center gap-1.5 text-xs text-muted">
-              <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
-              Reason written by Gemini
-            </p>
-          )}
+          <p className="text-xs text-muted">
+            {alert.explanation_source === 'gemini' ? 'Reason written by Gemini' : 'Reason from the checked template'}
+          </p>
         </div>
 
-        <dl className="grid grid-cols-1 gap-2 text-sm">
-          <div className="flex items-center gap-2">
+        <dl className="grid grid-cols-2 gap-2 text-[13px]">
+          <div className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2">
             <dt className="sr-only">Confirmation</dt>
             {confirmed ? (
-              <Eye size={16} strokeWidth={1.75} className="text-accent-text" aria-hidden="true" />
+              <Eye size={16} strokeWidth={1.5} className="shrink-0 text-accent-text" aria-hidden="true" />
             ) : (
-              <EyeOff size={16} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
+              <EyeOff size={16} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
             )}
-            <dd className={confirmed ? 'font-medium text-primary' : 'text-secondary'}>{CONFIRMATION_LABEL[alert.confirmed]}</dd>
+            <dd className={confirmed ? 'text-primary' : 'text-secondary'}>{CONFIRMATION_LABEL[alert.confirmed]}</dd>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-lg bg-raised px-3 py-2">
             <dt className="sr-only">Duration</dt>
-            <Timer size={16} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
-            <dd className="text-secondary">Signs held for {alert.duration_s} s before the alert</dd>
+            <Timer size={16} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
+            <dd className="text-secondary">Held {alert.duration_s} s above the line</dd>
           </div>
         </dl>
 
-        <Reasons codes={alert.reasons} />
+        <Reasons codes={alert.reasons} grouped highlight={focus} onHighlight={setFocus} />
+
+        <SignalBars signals={alert.signals} score={alert.score} highlight={focus} onHighlight={setFocus} />
 
         <AckControl patientName={name} onAck={(who) => onAck(alert.alert_id, who)} />
 

@@ -7,11 +7,13 @@ import { BAND_LABEL, bandFor, formatScore, PAIN_FROM } from '../lib/bands'
 import { CONDITION_LABEL, CONFIRMATION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
 import { clockTime, formatDuration, responseTime } from '../lib/time'
 import { connectivity, HISTORY_MS, type WardState } from '../state/ward'
+import type { ReasonSource } from '../lib/reasons'
 import type { Alert } from '../types'
 import { BedsideStatus } from './BedsideStatus'
 import { HandoverCard } from './HandoverCard'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
+import { SignalBars } from './SignalBars'
 
 interface Props {
   patientId: string
@@ -34,6 +36,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
   const live = state.patients[patientId]
   const [history, setHistory] = useState<Alert[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [focus, setFocus] = useState<ReasonSource | null>(null)
 
   // Refetch the history whenever an alert for this patient appears or is acked.
   const alertKey = Object.values(state.alerts)
@@ -83,14 +86,28 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
               <BedsideStatus status={connectivity(live, now)} lastTickAt={lastTick?.ts ?? null} now={now} />
             </div>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="max-w-[260px]">
-              <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No pain cues right now' : 'No readings yet'} />
-            </div>
-            <ScoreGauge score={lastTick ? lastTick.score : null} size="md" />
-          </div>
+          <ScoreGauge score={lastTick ? lastTick.score : null} size="md" />
         </div>
       </div>
+
+      <section aria-labelledby="models-title" className="grid gap-6 rounded-2xl bg-card p-5 ring-1 ring-line md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div>
+          <h2 id="models-title" className="mb-3 text-lg leading-6 font-medium">
+            What each model sees
+          </h2>
+          <SignalBars signals={lastTick?.signals ?? null} score={lastTick?.score ?? null} highlight={focus} onHighlight={setFocus} />
+        </div>
+        <div>
+          <h3 className="mb-3 text-sm text-secondary">Signs right now</h3>
+          <Reasons
+            codes={lastTick?.reasons ?? []}
+            empty={lastTick ? 'No pain cues right now' : 'No readings yet'}
+            grouped
+            highlight={focus}
+            onHighlight={setFocus}
+          />
+        </div>
+      </section>
 
       <section aria-labelledby="chart-title" className="rounded-2xl bg-card p-5 ring-1 ring-line">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">

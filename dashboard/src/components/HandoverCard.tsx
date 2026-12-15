@@ -1,4 +1,4 @@
-import { FileText, RefreshCw, Sparkles } from 'lucide-react'
+import { FileText, PenLine, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Backend } from '../api/backend'
 import { LANGUAGE_LABEL } from '../lib/labels'
@@ -44,9 +44,9 @@ export function HandoverCard({ backend, patientId, hours = 12, auto = false }: P
           type="button"
           onClick={load}
           disabled={loading}
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
+          className="press inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60"
         >
-          {note ? <RefreshCw size={15} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+          {note ? <RefreshCw size={15} aria-hidden="true" /> : <PenLine size={15} aria-hidden="true" />}
           {loading ? 'Writing…' : note ? 'Write again' : `Write the last ${hours} h`}
         </button>
       </div>
@@ -54,7 +54,8 @@ export function HandoverCard({ backend, patientId, hours = 12, auto = false }: P
       {error && <p className="mt-3 text-sm text-attention-text">{error}</p>}
 
       {note ? (
-        <div className="mt-4 flex flex-col gap-3" aria-live="polite">
+        // Keyed on the time it was written, so each new note rises in once.
+        <div key={note.generated_at} className="animate-enter mt-4 flex flex-col gap-3" aria-live="polite">
           <p className="text-[15px] leading-6">{note.summary}</p>
           {note.summary_local !== note.summary && (
             <p className="text-[15px] leading-7 text-secondary" lang={note.language}>
@@ -63,7 +64,9 @@ export function HandoverCard({ backend, patientId, hours = 12, auto = false }: P
           )}
           <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted">
             <span>{note.source === 'gemini' ? 'Written by Gemini' : 'Template (Gemini off)'}</span>
-            <span>{note.stats.alerts} alerts · {note.stats.confirmed} confirmed · {note.stats.open} open</span>
+            <span>
+              {note.stats.alerts} alert{note.stats.alerts === 1 ? '' : 's'} · {note.stats.confirmed} confirmed · {note.stats.open} open
+            </span>
             {note.stats.median_response_s !== null && <span>median response {note.stats.median_response_s} s</span>}
             <span>also in {LANGUAGE_LABEL[note.language]}</span>
           </p>
