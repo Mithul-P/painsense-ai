@@ -78,6 +78,12 @@ export interface PatientMessage {
   patient: Patient
 }
 
+export interface AssessmentSummary {
+  status: 'review' | 'low' | 'uncertain'
+  coverage: number
+  available: {face:boolean; body:boolean; sound:boolean}
+}
+
 export interface TickMessage {
   type: 'tick'
   patient_id: string
@@ -85,6 +91,7 @@ export interface TickMessage {
   score: number
   signals: Signals
   reasons: ReasonCode[]
+  assessment?: AssessmentSummary
 }
 
 export interface AlertMessage {
