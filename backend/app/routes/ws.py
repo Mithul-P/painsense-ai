@@ -77,6 +77,9 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
 async def dashboard_ws(websocket: WebSocket):
     state = websocket.app.state
     manager = state.manager
+    if not await ws_authorized(websocket):
+        await websocket.close(code=4401)
+        return
     await websocket.accept()
 
     patients = await state.repo.list_patients()
