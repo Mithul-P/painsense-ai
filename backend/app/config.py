@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     elevenlabs_timeout_s: float = 1.5
     prompt_timeout_s: float = 10.0
 
+    # Adaption: offline training and read-only progress checks.
+    adaption_api_key: str = ""
+    adaption_dataset_id: str = "bcd11f3a-45b2-419c-87bf-72213aa8b031"
+    adaption_experiment_id: str = ""
+
     # Firebase: path to the service-account JSON file. Empty = in-memory storage.
     firebase_credentials: str = ""
 
@@ -53,7 +58,7 @@ class Settings(BaseSettings):
     audio_dir: Path = BACKEND_DIR / "audio_cache"
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"
 
-    @field_validator("gemini_api_key", "elevenlabs_api_key", "firebase_credentials", mode="before")
+    @field_validator("gemini_api_key", "elevenlabs_api_key", "adaption_api_key", "firebase_credentials", mode="before")
     @classmethod
     def _strip(cls, value: str | None) -> str:
         return (value or "").strip()
