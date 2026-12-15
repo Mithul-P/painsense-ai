@@ -6,6 +6,7 @@ import httpx
 from uuid import UUID
 
 from ..models import utc_now, Signals
+from ..auth import Login, email_key
 
 from pydantic import BaseModel
 
@@ -107,7 +108,12 @@ async def check_integration(request: Request, provider: Literal["gemini", "eleve
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
 async def list_patients(request: Request) -> list[Patient]:
-    return await _state(request).repo.list_patients()
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient":
+        patient = await s.repo.get_patient(user["patient_id"])
+        return [patient] if patient else []
+    return await s.repo.list_patients()
 
 
 @router.post(
@@ -124,6 +130,16 @@ async def create_patient(patient: Patient, request: Request) -> Patient:
     return saved
 
 
+@router.post("/patients/{patient_id}/account", status_code=201)
+async def provision_patient_account(patient_id: str, body: Login, request: Request):
+    s = _state(request)
+    patient = await s.repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(404, "Patient not found")
+    user = await asyncio.to_thread(s.accounts.create, email_key(body.email), patient.name, body.password, patient_id)
+    return {"email": user["email"], "patient_id": patient_id, "role": "patient"}
+
+
 @router.post(
     "/events",
     response_model=Alert,
@@ -132,6 +148,9 @@ async def create_patient(patient: Patient, request: Request) -> Patient:
 )
 async def create_event(event: PainEvent, request: Request) -> Alert:
     s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != event.patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
     patient = await s.repo.get_patient(event.patient_id)
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {event.patient_id}")
@@ -166,6 +185,9 @@ async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
 )
 async def tts_prompt(patient_id: str, request: Request):
     s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
     patient = await s.repo.get_patient(patient_id)
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")
