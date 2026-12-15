@@ -2,38 +2,55 @@
 // First choice: the backend's natural voice (ElevenLabs). Fallback: the browser's own voice.
 
 import { fetchPromptAudio } from "./net";
-import type { Language } from "./types";
-
-// Exact texts from shared/CONTRACT.md.
-export const PROMPT_TEXT: Record<Language, string> = {
-  en: "Are you in pain? Blink twice for yes.",
-  ta: "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள்.",
-  hi: "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।",
-};
+import { PROMPT_TEXT } from "./text";
+import type { HelpComing, Language } from "./types";
 
 const SPEECH_LANG: Record<Language, string> = { en: "en-IN", ta: "ta-IN", hi: "hi-IN" };
+
+/** Plays one clip and resolves when it has finished. */
+async function playClip(ctx: AudioContext, audio: ArrayBuffer): Promise<void> {
+  if (ctx.state === "suspended") await ctx.resume();
+  const buffer = await ctx.decodeAudioData(audio);
+  await new Promise<void>((resolve) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.onended = () => resolve();
+    src.start();
+    setTimeout(resolve, buffer.duration * 1000 + 500);
+  });
+}
 
 /** Plays the prompt and resolves when it has finished (or after a safety timeout). */
 export async function playPrompt(ctx: AudioContext | null, base: string, patientId: string, language: Language): Promise<"backend" | "browser"> {
   const audio = await fetchPromptAudio(base, patientId);
   if (audio && ctx) {
     try {
-      if (ctx.state === "suspended") await ctx.resume();
-      const buffer = await ctx.decodeAudioData(audio);
-      await new Promise<void>((resolve) => {
-        const src = ctx.createBufferSource();
-        src.buffer = buffer;
-        src.connect(ctx.destination);
-        src.onended = () => resolve();
-        src.start();
-        setTimeout(resolve, buffer.duration * 1000 + 500);
-      });
+      await playClip(ctx, audio);
       return "backend";
     } catch (err) {
       console.warn("Could not play backend prompt audio, using browser voice", err);
     }
   }
   await speak(PROMPT_TEXT[language], language);
+  return "browser";
+}
+
+/** "Help is coming, <nurse> is on the way": the ElevenLabs clip, or the browser voice if there is none. */
+export async function playHelpComing(ctx: AudioContext | null, base: string, m: HelpComing): Promise<"backend" | "browser"> {
+  if (m.audio_url && ctx) {
+    try {
+      const url = /^https?:\/\//.test(m.audio_url) ? m.audio_url : base + m.audio_url;
+      const res = await fetch(url);
+      if (res.ok) {
+        await playClip(ctx, await res.arrayBuffer());
+        return "backend";
+      }
+    } catch (err) {
+      console.warn("Could not play help-coming audio, using browser voice", err);
+    }
+  }
+  await speak(m.text, m.language);
   return "browser";
 }
 

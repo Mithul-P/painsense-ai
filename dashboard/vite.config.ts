@@ -8,16 +8,18 @@ import { fileURLToPath } from 'node:url'
 // mock data and JSON schema from there instead of copying them, so the
 // dashboard always demos exactly what the contract says.
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url))
+// The demo page runs the bedside phone's own scoring and alert rules.
+const bedsideDir = fileURLToPath(new URL('../bedside/src', import.meta.url))
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@shared': sharedDir },
+    alias: { '@shared': sharedDir, '@bedside': bedsideDir },
   },
   server: {
     port: 5173,
     strictPort: true,
-    fs: { allow: ['.', sharedDir] },
+    fs: { allow: ['.', sharedDir, bedsideDir] },
   },
   test: {
     environment: 'jsdom',

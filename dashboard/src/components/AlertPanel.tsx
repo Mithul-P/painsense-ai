@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Loader } from 'lucide-react'
+import { Eye, EyeOff, Loader, Sparkles } from 'lucide-react'
 import { patientHref } from '../hooks/useHashRoute'
 import { formatScore } from '../lib/bands'
 import { CONFIRMATION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
@@ -40,7 +40,8 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
       </header>
 
       <div className="flex flex-col gap-5 p-5">
-        <div className="flex flex-col gap-2">
+        {/* Keyed on the text so Gemini's wording fades in instead of jumping. */}
+        <div key={alert.explanation} className="flex animate-enter flex-col gap-2">
           <p className="text-lg leading-7 text-primary">{alert.explanation}</p>
           {showLocal && (
             <p lang={alert.language} className="text-base leading-7 text-secondary">
@@ -54,6 +55,12 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
             <AnswerIcon size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
             {CONFIRMATION_LABEL[alert.confirmed]}
           </p>
+          {alert.explanation_source === 'gemini' && (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <Sparkles size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              Reason written by Gemini
+            </p>
+          )}
         </div>
 
         <AckControl patientName={name} onAck={(who) => onAck(alert.alert_id, who)} />

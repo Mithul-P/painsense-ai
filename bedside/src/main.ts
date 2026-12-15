@@ -15,15 +15,16 @@ import { buildPainEvent, buildTick } from "./messages";
 import { loadPatients, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
-import { PROMPT_TEXT, playPrompt } from "./prompt";
+import { playHelpComing, playPrompt } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { LANGUAGE_NAME, REASON_LABEL, REPLY_TEXT } from "./text";
+import { LANGUAGE_NAME, PROMPT_TEXT, REASON_LABEL, REPLY_TEXT } from "./text";
 import {
   ALL_REASONS,
   FACE_REASONS,
   type Answer,
   type Cues,
   type FaceReason,
+  type HelpComing,
   type Language,
   type Patient,
   type ReasonCode,
@@ -96,6 +97,9 @@ const smoother = new ScoreSmoother();
 const alertRule = new AlertRule();
 const blinks = new BlinkCounter();
 let listeningForBlinks = false;
+// A nurse answered while the patient was still being asked: said right after the question.
+let helpWaiting: HelpComing | null = null;
+let hideAskTimer = 0;
 
 let monitoringStartedAt = 0;
 /** Ready to watch: face calibrated, or waited long enough without a face (body + sound only). */
@@ -282,10 +286,33 @@ function connect(): void {
     if (online) outbox.kick(); // deliver anything that is waiting, right away
     renderStatus();
   };
+  socket.onHelpComing = (m) => {
+    if (phase === "asking") helpWaiting = m;
+    else void showHelpComing(m);
+  };
   socket.connect();
   setInterval(() => {
     socket.send(buildTick(patientId, new Date(), current.score, current.signals, current.reasons));
   }, CONFIG.network.tickEveryMs);
+}
+
+/** A caregiver is on the way: tell the patient, on the screen and out loud. */
+async function showHelpComing(m: HelpComing): Promise<void> {
+  clearTimeout(hideAskTimer);
+  ui.ask.lang = m.language;
+  ui.ask.classList.add("done");
+  ui.askText.textContent = m.text;
+  ui.askNote.textContent = "";
+  ui.ask.hidden = false;
+  await playHelpComing(audioCtx, BACKEND, m);
+  hideAskSoon();
+}
+
+function hideAskSoon(): void {
+  clearTimeout(hideAskTimer);
+  hideAskTimer = window.setTimeout(() => {
+    if (phase !== "asking") ui.ask.hidden = true;
+  }, 4000);
 }
 
 // ----- per video frame: run the models -----
@@ -362,6 +389,7 @@ function scoreLoop(): void {
 // ----- alert: call the nurse first, then ask the patient and send the answer after it -----
 async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>): Promise<void> {
   phase = "asking";
+  helpWaiting = null;
   const id = crypto.randomUUID();
   const duration = (performance.now() - episodeStart) / 1000;
   const alert = { id, at: performance.now(), answer: "pending" as Answer | "pending" };
@@ -400,10 +428,11 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
   outbox.answer(id, answer);
   ui.askText.textContent = REPLY_TEXT[language][answer];
   ui.ask.classList.add("done");
-  setTimeout(() => (ui.ask.hidden = true), 4000);
 
   // Back to watching (or to calibrating, if a test alert interrupted calibration).
   phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
+  if (helpWaiting) void showHelpComing(helpWaiting);
+  else hideAskSoon();
   renderStatus();
 }
 

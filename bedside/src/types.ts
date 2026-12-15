@@ -60,3 +60,15 @@ export interface PainEvent {
   duration_s: number;
   confirmed: Confirmation;
 }
+
+/** Backend -> phone, when a caregiver acknowledges this patient's alert (shared/CONTRACT.md). */
+export interface HelpComing {
+  type: "help_coming";
+  patient_id: string;
+  alert_id: string;
+  acked_by: string;
+  language: Language;
+  text: string;
+  audio_url: string | null;
+  ts: string;
+}

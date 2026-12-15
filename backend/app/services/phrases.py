@@ -84,3 +84,25 @@ SENTENCE: dict[str, str] = {
     "ta": "சாத்தியமான வலி: {duration} விநாடிகள் {cues}. {confirmation}",
     "hi": "संभावित दर्द: {duration} सेकंड से {cues}। {confirmation}",
 }
+
+
+# What the nurse found, as told to Gemini for the handover note.
+OUTCOME: dict[str, str] = {"real_pain": "real pain", "false_alarm": "a false alarm"}
+
+# Spoken to the patient by the bedside phone when a caregiver acknowledges the
+# alert (help_coming). {name} is the caregiver's name as they typed it.
+HELP_COMING: dict[str, str] = {
+    "en": "Help is coming. {name} is on the way.",
+    "ta": "உதவி வருகிறது. {name} வந்துகொண்டிருக்கிறார்.",
+    "hi": "मदद आ रही है। {name} आ रहे हैं।",
+}
+
+# Fallback shift-handover summary (when Gemini is off or fails).
+HANDOVER: dict[str, str] = {
+    "en": "{name}: {alerts} pain alerts in the last {hours} hours, {confirmed} confirmed by blinking, {open} still open. Median response time: {response}.",
+    "ta": "{name}: கடந்த {hours} மணி நேரத்தில் {alerts} வலி எச்சரிக்கைகள், {confirmed} கண் சிமிட்டி உறுதிப்படுத்தப்பட்டன, {open} இன்னும் கவனிக்கப்படவில்லை. சராசரி பதில் நேரம்: {response}.",
+    "hi": "{name}: पिछले {hours} घंटों में {alerts} दर्द अलर्ट, {confirmed} की पलक झपकाकर पुष्टि, {open} अभी खुले हैं। औसत प्रतिक्रिया समय: {response}।",
+}
+
+SECONDS: dict[str, str] = {"en": "{n} seconds", "ta": "{n} விநாடிகள்", "hi": "{n} सेकंड"}
+NO_RESPONSE_YET: dict[str, str] = {"en": "none yet", "ta": "இன்னும் இல்லை", "hi": "अभी नहीं"}

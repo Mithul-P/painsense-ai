@@ -5,6 +5,13 @@ import type { Answer, Language, ReasonCode } from "./types";
 
 export const LANGUAGE_NAME: Record<Language, string> = { en: "English", ta: "Tamil", hi: "Hindi" };
 
+/** The question to the patient: exact texts from shared/CONTRACT.md. */
+export const PROMPT_TEXT: Record<Language, string> = {
+  en: "Are you in pain? Blink twice for yes.",
+  ta: "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள்.",
+  hi: "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।",
+};
+
 /** What the patient sees once the question is over. The nurse has already been called by then. */
 export const REPLY_TEXT: Record<Language, Record<Answer, string>> = {
   en: { yes: "Thank you. Help is coming.", no: "Thank you.", no_response: "A nurse has been called to check on you." },

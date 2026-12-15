@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextBackoff, resolveBackendUrl, wsUrlFor } from "../src/net";
+import { nextBackoff, parseHelpComing, resolveBackendUrl, wsUrlFor } from "../src/net";
 
 describe("backend URL", () => {
   const httpPage = { protocol: "http:", origin: "http://localhost:5174" };
@@ -32,5 +32,27 @@ describe("nextBackoff", () => {
     expect(first).toBeLessThanOrEqual(1200);
     expect(nextBackoff(4000)).toBeGreaterThanOrEqual(6400);
     expect(nextBackoff(30_000)).toBeLessThanOrEqual(36_000);
+  });
+});
+
+describe("parseHelpComing", () => {
+  const good = {
+    type: "help_coming",
+    patient_id: "bed-01",
+    alert_id: "a1",
+    acked_by: "Nurse Priya",
+    language: "ta",
+    text: "உதவி வருகிறது. Nurse Priya வந்துகொண்டிருக்கிறார்.",
+    audio_url: null,
+    ts: "2026-12-15T21:05:02.000Z",
+  };
+  it("accepts a help_coming message", () => {
+    expect(parseHelpComing(JSON.stringify(good))?.acked_by).toBe("Nurse Priya");
+  });
+  it("ignores other messages and junk", () => {
+    expect(parseHelpComing("not json")).toBeNull();
+    expect(parseHelpComing(JSON.stringify({ ...good, type: "tick" }))).toBeNull();
+    expect(parseHelpComing(JSON.stringify({ ...good, language: "fr" }))).toBeNull();
+    expect(parseHelpComing(JSON.stringify({ ...good, text: "" }))).toBeNull();
   });
 });

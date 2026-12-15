@@ -279,6 +279,12 @@
               "type": "null"
             }
           ]
+        },
+        "explanation_source": {
+          "enum": [
+            "gemini",
+            "template"
+          ]
         }
       },
       "additionalProperties": false
@@ -429,6 +435,36 @@
             }
           },
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "alert_id",
+            "explanation",
+            "explanation_local",
+            "explanation_source"
+          ],
+          "properties": {
+            "type": {
+              "const": "alert_explanation"
+            },
+            "alert_id": {
+              "type": "string"
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "explanation_local": {
+              "type": "string",
+              "minLength": 1
+            },
+            "explanation_source": {
+              "const": "gemini"
+            }
+          },
+          "additionalProperties": false
         }
       ]
     },
@@ -507,6 +543,123 @@
       "properties": {
         "outcome": {
           "$ref": "#/$defs/outcome"
+        }
+      },
+      "additionalProperties": false
+    },
+    "help_coming": {
+      "type": "object",
+      "required": [
+        "type",
+        "patient_id",
+        "alert_id",
+        "acked_by",
+        "language",
+        "text",
+        "audio_url",
+        "ts"
+      ],
+      "properties": {
+        "type": {
+          "const": "help_coming"
+        },
+        "patient_id": {
+          "$ref": "#/$defs/patient_id"
+        },
+        "alert_id": {
+          "type": "string"
+        },
+        "acked_by": {
+          "type": "string"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audio_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ts": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "additionalProperties": false
+    },
+    "handover": {
+      "type": "object",
+      "required": [
+        "patient_id",
+        "generated_at",
+        "hours",
+        "summary",
+        "summary_local",
+        "language",
+        "source",
+        "stats"
+      ],
+      "properties": {
+        "patient_id": {
+          "$ref": "#/$defs/patient_id"
+        },
+        "generated_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "hours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary_local": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "source": {
+          "enum": [
+            "gemini",
+            "template"
+          ]
+        },
+        "stats": {
+          "type": "object",
+          "required": [
+            "alerts",
+            "confirmed",
+            "open",
+            "median_response_s"
+          ],
+          "properties": {
+            "alerts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "open": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "median_response_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

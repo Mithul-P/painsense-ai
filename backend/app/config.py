@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"
     elevenlabs_model: str = "eleven_flash_v2_5"
-    elevenlabs_timeout_s: float = 1.5
+    elevenlabs_timeout_s: float = 2.5
     prompt_timeout_s: float = 10.0
     # Language of the spoken alert: "en", or "patient" for the patient's own language.
     alert_voice: Literal["en", "patient"] = "en"

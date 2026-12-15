@@ -167,6 +167,25 @@ export function wardReducer(state: WardState, action: WardAction): WardState {
       }
     }
 
+    case 'alert_explanation': {
+      // Gemini's better wording for an alert we already have. Text only: the
+      // status, ack and audio stay as they are.
+      const existing = state.alerts[action.alert_id]
+      if (!existing) return state
+      return {
+        ...state,
+        alerts: {
+          ...state.alerts,
+          [action.alert_id]: {
+            ...existing,
+            explanation: action.explanation,
+            explanation_local: action.explanation_local,
+            explanation_source: action.explanation_source,
+          },
+        },
+      }
+    }
+
     case 'patient': {
       // Added or replaced patient: update the card, or add a new one at the end.
       const id = action.patient.patient_id

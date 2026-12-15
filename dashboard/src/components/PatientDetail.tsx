@@ -10,6 +10,7 @@ import { alertStats, connectivity, HISTORY_MS, openAlertFor, type WardState } fr
 import type { Alert, Outcome } from '../types'
 import { AlertPanel } from './AlertPanel'
 import { BedsideStatus } from './BedsideStatus'
+import { HandoverCard } from './HandoverCard'
 import { OutcomeControl } from './OutcomeControl'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
@@ -170,6 +171,8 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
         <p className="mt-3 text-sm text-muted">Readings since this page was opened. Red upright lines are alerts.</p>
       </section>
       </div>
+
+      <HandoverCard backend={backend} patientId={patientId} />
 
       <section aria-labelledby="history-title" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">

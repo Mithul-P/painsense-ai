@@ -13,12 +13,13 @@ import { BACKEND_URL } from './lib/config'
 import { awaitingOutcome, openAlerts, recentlyAcked } from './state/ward'
 
 // The detail page carries the charting library; load it only when opened.
+const DemoStage = lazy(() => import('./demo/DemoStage').then((m) => ({ default: m.DemoStage })))
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
 
 export default function App() {
   const { state, conn, mode, backend, ack, recordOutcome, retryLive } = useWard()
   const now = useNow(1000)
-  const { patientId } = useHashRoute()
+  const { patientId, demo } = useHashRoute()
   const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'light')
   const [soundOn, setSoundOn] = useLocalStorage<boolean>('painsense.sound', true)
 
@@ -39,6 +40,18 @@ export default function App() {
   useEffect(() => {
     document.title = open.length ? `(${open.length}) Pain alert · PainSense ward` : 'PainSense ward'
   }, [open.length])
+
+  const queue = (
+    <AlertQueue
+      open={open}
+      unanswered={unanswered}
+      acked={acked}
+      patientFor={patientFor}
+      now={now}
+      onAck={ack}
+      onOutcome={recordOutcome}
+    />
+  )
 
   return (
     <div className="min-h-screen">
@@ -65,7 +78,14 @@ export default function App() {
             <span className="underline underline-offset-4">Show</span>
           </a>
         )}
-        {patientId ? (
+        {demo ? (
+          <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <Suspense fallback={<p className="text-secondary">Loading demo</p>}>
+              <DemoStage state={state} backend={backend} mode={mode} now={now} soundOn={soundOn} />
+            </Suspense>
+            <aside>{queue}</aside>
+          </div>
+        ) : patientId ? (
           <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
             <PatientDetail patientId={patientId} state={state} backend={backend} now={now} onAck={ack} onOutcome={recordOutcome} />
           </Suspense>
@@ -73,15 +93,7 @@ export default function App() {
           <>
             <WardSummary state={state} open={open} now={now} />
             <div className="grid gap-8 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]">
-              <AlertQueue
-                open={open}
-                unanswered={unanswered}
-                acked={acked}
-                patientFor={patientFor}
-                now={now}
-                onAck={ack}
-                onOutcome={recordOutcome}
-              />
+              {queue}
               <WardGrid state={state} now={now} />
             </div>
           </>

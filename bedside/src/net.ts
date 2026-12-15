@@ -3,7 +3,7 @@
 
 import { CONFIG } from "./config";
 import mockPatients from "./data/patients.json";
-import type { Patient, Tick } from "./types";
+import type { HelpComing, Patient, Tick } from "./types";
 
 /**
  * Where the backend is. Uses VITE_BACKEND_URL, except when the page is on https and the backend
@@ -63,6 +63,19 @@ export function nextBackoff(previousMs: number, cfg = CONFIG.network): number {
   return Math.round(doubled * (0.8 + Math.random() * 0.4));
 }
 
+/** Returns the message if it is a well-formed help_coming, otherwise null (anything else is ignored). */
+export function parseHelpComing(data: unknown): HelpComing | null {
+  if (typeof data !== "string") return null;
+  try {
+    const m = JSON.parse(data) as Partial<HelpComing>;
+    if (m.type !== "help_coming" || typeof m.text !== "string" || !m.text) return null;
+    if (m.language !== "en" && m.language !== "ta" && m.language !== "hi") return null;
+    return m as HelpComing;
+  } catch {
+    return null;
+  }
+}
+
 /** Keeps a WebSocket open to /ws/bedside/{patient_id}, reconnecting with backoff when it drops. */
 export class TickSocket {
   private ws: WebSocket | null = null;
@@ -71,6 +84,8 @@ export class TickSocket {
   private stopped = false;
   online = false;
   onStatus: ((online: boolean) => void) | null = null;
+  /** The backend says a caregiver acknowledged the alert and is coming. */
+  onHelpComing: ((m: HelpComing) => void) | null = null;
 
   constructor(private url: string) {}
 
@@ -93,6 +108,10 @@ export class TickSocket {
       this.scheduleReconnect();
     };
     ws.onerror = () => ws.close();
+    ws.onmessage = (e) => {
+      const m = parseHelpComing(e.data);
+      if (m) this.onHelpComing?.(m);
+    };
   }
 
   private scheduleReconnect(): void {

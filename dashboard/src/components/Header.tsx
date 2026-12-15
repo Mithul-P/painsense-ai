@@ -1,6 +1,6 @@
 import { Moon, Sun, Volume2, VolumeX } from 'lucide-react'
 import type { ConnectionState } from '../api/backend'
-import { wardHref } from '../hooks/useHashRoute'
+import { demoHref, wardHref } from '../hooks/useHashRoute'
 import { Button } from './Button'
 import { ConnectionIndicator } from './ConnectionIndicator'
 
@@ -29,6 +29,16 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
           <span className="text-lg font-semibold">PainSense</span>
         </a>
 
+        <nav className="mr-2 hidden items-center sm:flex" aria-label="Pages">
+          {[
+            ['Ward', wardHref],
+            ['Demo', demoHref],
+          ].map(([label, href]) => (
+            <a key={href} href={href} className="inline-flex h-11 items-center rounded-[10px] px-3 text-[15px] font-medium hover:bg-bar-raised">
+              {label}
+            </a>
+          ))}
+        </nav>
         <ConnectionIndicator conn={conn} now={now} />
 
         {needsUnlock ? (

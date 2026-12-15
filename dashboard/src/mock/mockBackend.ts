@@ -2,7 +2,8 @@ import mockAlerts from '@shared/mock/alerts.json'
 import mockPatients from '@shared/mock/patients.json'
 import mockTicks from '@shared/mock/ticks.json'
 import type { Backend, ConnectionState } from '../api/backend'
-import type { Alert, Confirmation, DashboardMessage, Language, Outcome, Patient, ReasonCode, Signals, TickMessage } from '../types'
+import type { PainEvent } from '../demo/engine'
+import type { Alert, Confirmation, DashboardMessage, Handover, Language, Outcome, Patient, ReasonCode, Signals, TickMessage } from '../types'
 
 // In-browser stand-in for the backend, used when VITE_USE_MOCK=true or when
 // the real backend cannot be reached. It starts from the contract's own
@@ -64,22 +65,25 @@ const PROFILES: Record<string, Profile> = {
 
 const DEFAULT_PROFILE: Profile = { base: 1.5, reasons: ['brow_lowering', 'groaning'], en: 'grimacing and groaning', local: {} }
 
+// The patient's answer, in the same words as backend/app/services/phrases.py.
+const ANSWER: Record<Language, Record<Confirmation, string>> = {
+  en: { pending: '', yes: ' Patient confirmed by blinking.', no: ' Patient answered no.', no_response: ' No blink response.' },
+  ta: { pending: '', yes: ' நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.', no: ' நோயாளி இல்லை என்று பதிலளித்தார்.', no_response: ' கண் சிமிட்டல் பதில் இல்லை.' },
+  hi: { pending: '', yes: ' मरीज़ ने पलकें झपकाकर पुष्टि की।', no: ' मरीज़ ने ना में जवाब दिया।', no_response: ' पलक झपकाकर कोई जवाब नहीं मिला।' },
+}
+
 export function buildExplanation(
   profile: Profile,
   language: Language,
   duration: number,
   confirmed: Confirmation,
 ): { explanation: string; explanation_local: string } {
-  const pending = confirmed === 'pending'
-  const yes = confirmed === 'yes'
-  const explanation = `Possible pain: ${profile.en} for ${duration} seconds.${pending ? '' : yes ? ' Patient confirmed by blinking.' : ' No blink response.'}`
+  const answer = ANSWER[language][confirmed]
+  const explanation = `Possible pain: ${profile.en} for ${duration} seconds.${ANSWER.en[confirmed]}`
   const phrase = profile.local[language]
   let explanation_local = explanation
-  if (language === 'ta' && phrase) {
-    explanation_local = `சாத்தியமான வலி: ${duration} விநாடிகள் ${phrase}.${pending ? '' : yes ? ' நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.' : ' கண் சிமிட்டல் பதில் இல்லை.'}`
-  } else if (language === 'hi' && phrase) {
-    explanation_local = `संभावित दर्द: ${duration} सेकंड तक ${phrase}।${pending ? '' : yes ? ' मरीज़ ने पलकें झपकाकर पुष्टि की।' : ' पलकों से कोई जवाब नहीं।'}`
-  }
+  if (language === 'ta' && phrase) explanation_local = `சாத்தியமான வலி: ${duration} விநாடிகள் ${phrase}.${answer}`
+  else if (language === 'hi' && phrase) explanation_local = `संभावित दर्द: ${duration} सेकंड से ${phrase}।${answer}`
   return { explanation, explanation_local }
 }
 
@@ -179,6 +183,68 @@ export class MockBackend implements Backend {
         peak: open ? (lastSample.get(patient.patient_id) ?? 7) : 0,
         offlineUntil: 0,
       }
+    })
+  }
+
+  // ---- demo control (the #/demo page drives one patient by script) ----
+
+  /** Patients whose ticks come from the demo script instead of the simulation. */
+  private directed = new Set<string>()
+
+  direct(patientId: string, on: boolean) {
+    if (!on) {
+      this.directed.delete(patientId)
+      return
+    }
+    this.directed.add(patientId)
+    // Start the story clean: close any sample alert still open for this patient.
+    const at = new Date(this.now()).toISOString()
+    this.alerts = this.alerts.map((a) => {
+      if (a.patient_id !== patientId || a.status !== 'open') return a
+      this.emit({ type: 'alert_ack', alert_id: a.alert_id, acked_at: at, acked_by: 'Demo reset' })
+      return { ...a, status: 'acked', acked_at: at, acked_by: 'Demo reset' }
+    })
+  }
+
+  injectTick(t: TickMessage) {
+    this.emit(t)
+  }
+
+  /** What POST /api/events does, in the browser: build the alert and broadcast it. */
+  raiseEvent(e: PainEvent): Promise<Alert> {
+    return this.later(() => {
+      const patient = SEED_PATIENTS.find((p) => p.patient_id === e.patient_id)
+      if (!patient) throw new Error(`Unknown patient: ${e.patient_id}`)
+      const alert: Alert = {
+        alert_id: e.event_id,
+        patient_id: e.patient_id,
+        created_at: new Date(this.now()).toISOString(),
+        score: e.score,
+        signals: e.signals,
+        reasons: e.reasons,
+        duration_s: e.duration_s,
+        confirmed: e.confirmed,
+        ...buildExplanation(PROFILES[e.patient_id] ?? DEFAULT_PROFILE, patient.language, e.duration_s, e.confirmed),
+        language: patient.language,
+        audio_url: null,
+        status: 'open',
+        acked_at: null,
+        acked_by: null,
+        outcome: null,
+        outcome_at: null,
+      }
+      this.alerts.push(alert)
+      this.emit({ type: 'alert', alert })
+      return alert
+    })
+  }
+
+  /** What POST /api/alerts/{id}/confirmation does: add the patient's answer. */
+  answerEvent(alertId: string, confirmed: Confirmation): Promise<void> {
+    return this.later(() => {
+      const a = this.change(alertId, {})
+      const text = buildExplanation(PROFILES[a.patient_id] ?? DEFAULT_PROFILE, a.language, a.duration_s, confirmed)
+      this.emit({ type: 'alert_update', alert: this.change(alertId, { confirmed, ...text }) })
     })
   }
 
@@ -306,7 +372,8 @@ export class MockBackend implements Backend {
     const out: DashboardMessage[] = []
     this.elapsedTicks += 1
 
-    if (t >= this.nextEpisodeAt) {
+    // No surprise episodes while the demo page is telling its story.
+    if (t >= this.nextEpisodeAt && this.directed.size === 0) {
       this.startEpisode()
       this.nextEpisodeAt = t + EPISODE_EVERY_MS
     }
@@ -319,6 +386,7 @@ export class MockBackend implements Backend {
     }
 
     for (const sim of this.sims) {
+      if (this.directed.has(sim.patient.patient_id)) continue // the demo script sends this one
       if (sim.offlineUntil) {
         if (t < sim.offlineUntil) continue
         sim.offlineUntil = 0
@@ -399,6 +467,37 @@ export class MockBackend implements Backend {
       const alert = this.change(alertId, { outcome, outcome_at: new Date(this.now()).toISOString() })
       this.emit({ type: 'alert_update', alert })
       return alert
+    })
+  }
+
+  getHandover(patientId: string, hours = 12): Promise<Handover> {
+    return this.later(() => {
+      const patient = SEED_PATIENTS.find((p) => p.patient_id === patientId)
+      if (!patient) throw new Error(`Unknown patient: ${patientId}`)
+      const since = this.now() - hours * 3600_000
+      const rows = this.alerts.filter((a) => a.patient_id === patientId && Date.parse(a.created_at) >= since)
+      const responses = rows
+        .filter((a) => a.acked_at)
+        .map((a) => (Date.parse(a.acked_at!) - Date.parse(a.created_at)) / 1000)
+        .sort((x, y) => x - y)
+      const median = responses.length ? Math.round(responses[Math.floor(responses.length / 2)]) : null
+      const stats = {
+        alerts: rows.length,
+        confirmed: rows.filter((a) => a.confirmed === 'yes').length,
+        open: rows.filter((a) => a.status === 'open').length,
+        median_response_s: median,
+      }
+      const summary = `${patient.name}: ${stats.alerts} pain alerts in the last ${hours} hours, ${stats.confirmed} confirmed by blinking, ${stats.open} still open. Median response time: ${median === null ? 'none yet' : `${median} seconds`}.`
+      return {
+        patient_id: patientId,
+        generated_at: new Date(this.now()).toISOString(),
+        hours,
+        summary,
+        summary_local: summary,
+        language: patient.language,
+        source: 'template' as const,
+        stats,
+      }
     })
   }
 
