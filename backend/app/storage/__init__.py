@@ -10,7 +10,7 @@ log = logging.getLogger("painsense.storage")
 
 
 async def create_repository(settings: Settings) -> Repository:
-    seed = load_seed_patients(settings.seed_patients_path)
+    seed = load_seed_patients(settings.seed_patients_path) if settings.demo_seed_patients else []
     if settings.firebase_credentials:
         try:
             from .firestore import FirestoreRepository
@@ -20,9 +20,14 @@ async def create_repository(settings: Settings) -> Repository:
             log.info("Storage: Firestore")
             return repo
         except Exception as exc:
-            log.error("Firestore unavailable (%s: %s); falling back to in-memory storage", type(exc).__name__, exc)
-    log.info("Storage: in-memory (%d seed patients; data is lost on restart)", len(seed))
-    return MemoryRepository(seed)
+            log.error("Configured Firestore is unavailable (%s); refusing to start with a different database", type(exc).__name__)
+            raise
+    if settings.use_memory_storage:
+        log.info("Storage: in-memory (%d seed patients)", len(seed))
+        return MemoryRepository(seed)
+    from .sqlite import SQLiteRepository
+    log.info("Storage: SQLite")
+    return SQLiteRepository(settings.data_dir / "ward.sqlite3", seed)
 
 
 __all__ = ["Repository", "MemoryRepository", "create_repository"]
