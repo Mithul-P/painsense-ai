@@ -22,7 +22,7 @@ export function PatientCard({ live, alert, now }: Props) {
   const { patient, lastTick } = live
   const status = connectivity(live, now)
   const old = status === 'offline' || status === 'stale'
-  const available = old ? undefined : lastTick?.available // an old reading says nothing about now
+  const available = lastTick?.available
 
   return (
     <a
@@ -61,7 +61,7 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
 
         <div className="flex min-h-8 flex-col gap-2">
-          <MissingSenses available={available} />
+          {!old && <MissingSenses available={available} /> /* an old reading says nothing about now */}
           {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
         </div>
 

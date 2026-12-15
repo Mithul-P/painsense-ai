@@ -96,7 +96,7 @@ The phone does not wait for the blink check: the caregiver is told first, and th
 }
 ```
 - `event_id` (optional) is a UUID made by the phone. The alert gets the same id. Sending the same event again returns the existing alert and creates nothing, so the phone can safely retry until it gets an answer.
-- `duration_s` is the number of seconds from the moment the smoothed score first reached the alert threshold (6) until the event is sent.
+- `duration_s` is how many seconds the smoothed score was at or above the alert threshold (6), in total within the last 20 seconds. Pain can come and go, so there may be short breaks.
 - `confirmed` is `"pending"` when the patient is still being asked. A final answer is accepted too.
 
 Response `201`: the created **Alert** (see below).

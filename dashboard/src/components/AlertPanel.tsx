@@ -69,7 +69,7 @@ export function AlertPanel({ alert, patient, now, onAck }: Props) {
           <p className="flex items-baseline justify-between gap-3">
             <span className="font-semibold">Why</span>
             <span className="text-[15px] text-secondary">
-              Pain score <span className="font-semibold text-primary tabular-nums">{formatScore(alert.score)}</span>, held for {alert.duration_s} s
+              Pain score <span className="font-semibold text-primary tabular-nums">{formatScore(alert.score)}</span>, for {alert.duration_s} s in total
             </span>
           </p>
           <SignalBars signals={alert.signals} />

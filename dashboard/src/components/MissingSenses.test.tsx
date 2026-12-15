@@ -40,6 +40,13 @@ describe('what the phone cannot see or hear', () => {
     expect(screen.queryByText('Calm')).toBeNull()
   })
 
+  it('that bed is still not called calm when its phone loses the connection', () => {
+    render(<PatientCard live={{ ...card({ face: false, body: false, sound: false }), online: false }} now={now + 60_000} />)
+    expect(screen.queryByText('No signs of pain')).toBeNull()
+    expect(screen.queryByText('Calm')).toBeNull()
+    expect(screen.queryByText('The phone cannot see the patient or hear any sound')).toBeNull()
+  })
+
   it('the ward count says that bed is not being watched', () => {
     const state = { patients: { 'bed-01': card({ face: false, body: false, sound: false }) }, order: ['bed-01'], alerts: {}, ready: true } as unknown as WardState
     const { container } = render(<WardSummary state={state} open={[]} now={now} />)

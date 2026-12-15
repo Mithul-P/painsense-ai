@@ -94,7 +94,7 @@ def build_handover_prompt(patient: Patient, alerts: list[Alert], hours: float, s
         )
         found = f" The nurse found: {phrases.OUTCOME[a.outcome]}." if a.outcome else ""
         lines.append(
-            f"- {a.created_at:%H:%M} UTC, score {a.score:.1f}, cues: {cues}, held {a.duration_s:g} s, "
+            f"- {a.created_at:%H:%M} UTC, score {a.score:.1f}, cues: {cues}, {a.duration_s:g} s in total, "
             f"blink: {phrases.CONFIRMATION['en'][a.confirmed] or 'still asking.'} {acked}.{found}"
         )
     return (
@@ -200,7 +200,7 @@ def build_prompt(event: PainEvent, language: str) -> str:
         f"'Possible pain:' and says {says}. "
         "Do not diagnose, do not give medical advice, do not invent cues.\n"
         f"Cues: {', '.join(cues)}\n"
-        f"Duration: {_format_duration(event.duration_s)} seconds\n"
+        f"Duration: {_format_duration(event.duration_s)} seconds in total, possibly with short breaks\n"
         f"Pain score: {event.score:.1f} out of 10\n"
         f"{answer}"
         f"Return JSON with 'explanation' (the English sentence) and 'explanation_local' "

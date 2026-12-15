@@ -73,8 +73,8 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
 
   const { patient, lastTick } = live
   const status = connectivity(live, now)
-  // An old reading says nothing about now.
-  const available = status === 'offline' || status === 'stale' ? undefined : lastTick?.available
+  const old = status === 'offline' || status === 'stale'
+  const available = lastTick?.available
   const stats = alertStats(history ?? [])
   const open = openAlertFor(state, patientId)
 
@@ -102,7 +102,7 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
             </h2>
             <ScoreGauge score={lastTick && !nothingSensed(available) ? lastTick.score : null} />
             {lastTick && <SignalBars signals={lastTick.signals} available={available} />}
-            <MissingSenses available={available} />
+            {!old && <MissingSenses available={available} /> /* an old reading says nothing about now */}
             {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
           </section>
         </div>
