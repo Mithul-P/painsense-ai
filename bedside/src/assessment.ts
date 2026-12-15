@@ -35,9 +35,9 @@ export class ObservationWindow {
     const average = (k:keyof Signals) => mean(rows.filter(r=>r.available[k]).map(r=>r.signals[k]));
     const signals: Signals = {face:average("face"),body:average("body"),sound:average("sound")};
     const reasons = ALL_REASONS.filter(k=>rows.filter(r=>(r.cues[k]??0)>=.4).length>=8);
-    const strong = modalities.some(k=>rows.filter(r=>r.available[k] && r.signals[k]>=(k === "face" ? .42 : .55) && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.5)).length>=12);
+    const strong = (["face","sound"] as const).some(k=>rows.filter(r=>r.available[k] && r.signals[k]>=(k === "face" ? .42 : .55) && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.5)).length>=12);
     const corroborated = modalities.filter(k=>rows.filter(r=>r.available[k] && r.signals[k]>=.35 && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.4)).length>=8).length>=2;
-    const elevated = valid.filter(r=>r.score>=6).length>=12;
+    const elevated = valid.filter(r=>r.score>=6 && modalities.filter(k=>r.available[k] && r.signals[k]>=.30 && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.4)).length>=2).length>=12;
     const score = round(mean(valid.map(r=>r.score)));
     const adequate = coverage>=.7 && modalities.every(k=>available[k]);
     this.previous = this.previous.filter(p=>p.at>=row.at-180_000);
@@ -45,7 +45,7 @@ export class ObservationWindow {
     else this.previous=[];
     const first=this.previous[0];
     const rising=Boolean(first && row.at-first.at>=120_000 && score>=3 && score-first.score>=1.5);
-    const status:AssessmentStatus = coverage>=.7 && reasons.length>0 && (strong || corroborated || elevated) ? "review" : !adequate ? "uncertain" : score>=4 || rising || (reasons.length>0 && valid.filter(r=>r.score>=4).length>=8) ? "watch" : "low";
+    const status:AssessmentStatus = coverage>=.7 && reasons.length>0 && (strong || corroborated || elevated) ? "review" : !adequate ? "uncertain" : score>=4 || rising || (reasons.length>0 && valid.filter(r=>r.score>=4 || (r.available.body && r.signals.body>=.55)).length>=8) ? "watch" : "low";
     return {status,score,signals,reasons,coverage,duration:Math.round(duration),available};
   }
 }
