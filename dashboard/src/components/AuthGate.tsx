@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { HeartPulse, ShieldCheck } from 'lucide-react'
+import { HeartPulse, ShieldCheck, Moon, Sun, Activity, BellRing } from 'lucide-react'
 import { BACKEND_URL, USE_MOCK } from '../lib/config'
 
 export interface User { email: string; name: string; role?: "patient" | "caregiver" }
@@ -18,7 +18,7 @@ export async function apiRequest<T>(path: string, body?: object): Promise<T> {
 export const fieldClass = 'w-full rounded-xl border border-line-strong bg-card px-3 py-2.5 text-primary'
 export const actionClass = 'rounded-xl bg-accent px-4 py-3 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60'
 
-export function AuthGate({ children }: { children: (user: User, logout: () => Promise<void>) => ReactNode }) {
+export function AuthGate({ children, theme, onToggleTheme }: { children: (user: User, logout: () => Promise<void>) => ReactNode; theme: "light" | "dark"; onToggleTheme: () => void }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [register, setRegister] = useState(false)
@@ -59,15 +59,17 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
   if (loading) return <main className="p-8 text-secondary">Checking your session…</main>
   if (user) return children(user, logout)
   return (
-    <main className="grid min-h-screen place-items-center bg-page p-4">
-      <div className="grid w-full max-w-[920px] overflow-hidden rounded-3xl border border-line bg-card md:grid-cols-[.9fr_1.1fr]">
-        <section className="clinical-hero flex flex-col gap-6 p-8 md:p-12">
+    <main className="auth-shell grid min-h-screen place-items-center bg-page p-4 sm:p-8">
+      <div className="auth-card grid w-full max-w-[1080px] overflow-hidden rounded-3xl border border-line bg-card md:grid-cols-[1fr_1fr]">
+        <section className="clinical-hero auth-story flex flex-col gap-6 p-8 md:p-12">
           <div className="flex items-center gap-3"><HeartPulse size={34} aria-hidden="true" /><strong className="text-xl">PainSense AI</strong></div>
-          <div className="mt-8"><p className="hero-kicker text-xs font-semibold uppercase tracking-widest">Caregiver portal</p><h1 className="mt-3 text-4xl font-semibold leading-tight">Care that notices.</h1><p className="mt-4 leading-7">A private ward workspace for observing possible discomfort and coordinating caregiver alerts.</p></div>
+          <div className="mt-8"><p className="hero-kicker text-xs font-semibold uppercase tracking-widest">Caregiver portal</p><h1 className="mt-3 text-4xl font-semibold leading-tight">See the signs.\nRespond with care.</h1><p className="mt-4 leading-7">A thoughtful care workspace for patients whose discomfort may go unheard.</p></div>
+          <div className="auth-story-features"><div><Activity size={21}/><span><strong>Observe with context</strong><small>Facial, movement and vocal signs</small></span></div><div><BellRing size={21}/><span><strong>Respond with clarity</strong><small>Prioritized care requests</small></span></div></div>
           <p className="mt-auto flex items-center gap-2 border-t border-white/20 pt-5 text-sm"><ShieldCheck size={20} /> Camera and microphone stay at the bedside</p>
         </section>
-        <section className="p-7 md:p-10">
-          <h2 className="text-2xl font-semibold">{register ? 'Create caregiver account' : 'Welcome back'}</h2>
+        <section className="auth-form p-7 md:p-12">
+          <div className="mb-8 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-accent-text">Secure ward access</span><button type="button" onClick={onToggleTheme} className="theme-control" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span></button></div>
+          <h2 className="text-3xl font-semibold">{register ? 'Create caregiver account' : 'Welcome back'}</h2>
           <p className="mt-2 text-sm text-secondary">{register ? 'Use the ward invitation code provided by your team.' : 'Sign in to access your ward.'}</p>
           <form className="mt-6 grid gap-4" onSubmit={submit} key={String(register)}>
             {register && <label className="grid gap-1 text-sm">Full name<input name="name" required minLength={2} maxLength={80} autoComplete="name" className={fieldClass} /></label>}
