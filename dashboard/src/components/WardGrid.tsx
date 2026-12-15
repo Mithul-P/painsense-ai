@@ -35,7 +35,7 @@ export function WardGrid({ state, now }: { state: WardState; now: number }) {
       {!state.ready && state.order.length === 0 ? (
         <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">Waiting for the ward list from the backend</p>
       ) : visible.length === 0 ? (
-        <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">No patients match this view.</p>
+        <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">{state.order.length === 0 ? 'No patients registered. Add a patient to begin.' : 'No patients match this view.'}</p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {visible.map((id) => (
