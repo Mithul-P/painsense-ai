@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
-from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
+from ..models import AssistanceRequest, AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
 from ..services import phrases
 from ..services.explain import Explainer
 
@@ -178,6 +178,44 @@ async def provision_patient_account(patient_id: str, body: Login, request: Reque
         raise HTTPException(404, "Patient not found")
     user = await asyncio.to_thread(s.accounts.create, email_key(body.email), patient.name, body.password, patient_id)
     return {"email": user["email"], "patient_id": patient_id, "role": "patient"}
+
+
+@router.post("/assistance", status_code=201)
+async def assistance(body: AssistanceRequest, request: Request):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != body.patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    if body.location is not None and body.need != "discomfort":
+        raise HTTPException(422, "Location is only for a discomfort request")
+    patient = await s.repo.get_patient(body.patient_id)
+    if patient is None:
+        raise HTTPException(404, "Patient not found")
+    try:
+        identifier = str(UUID(body.request_id))
+    except ValueError:
+        raise HTTPException(422, "Invalid request identifier") from None
+    try:
+        alert = await s.alerts.request_assistance(body, patient, identifier)
+    except PermissionError:
+        raise HTTPException(409, "Request identifier already in use") from None
+    return {"alert_id": alert.alert_id, "status": alert.status}
+
+
+@router.get("/communication/voice")
+async def communication_voice(patient_id: str, option: str, request: Request):
+    s = _state(request)
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    patient = await s.repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(404, "Patient not found")
+    labels = {**phrases.NEED_LABELS[patient.language], **phrases.LOCATION_LABELS[patient.language]}
+    if option not in labels:
+        raise HTTPException(422, "Unknown communication option")
+    path = await s.voice.prompt_audio(patient.language + "_communication_" + option, labels[option], speech_language=patient.language)
+    return FileResponse(path, media_type="audio/mpeg") if path else Response(status_code=204)
 
 
 @router.post(
