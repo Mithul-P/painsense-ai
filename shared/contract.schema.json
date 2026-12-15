@@ -310,6 +310,39 @@
         "feedback_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "patient_request"
+          ]
+        },
+        "need": {
+          "enum": [
+            "water",
+            "position",
+            "discomfort",
+            "temperature",
+            "restroom",
+            "caregiver"
+          ]
+        },
+        "location": {
+          "enum": [
+            "head",
+            "chest",
+            "abdomen",
+            "arms",
+            "legs",
+            "back",
+            "unsure"
+          ]
+        },
+        "selection_method": {
+          "enum": [
+            "blink",
+            "touch",
+            "assisted"
+          ]
         }
       },
       "additionalProperties": false
