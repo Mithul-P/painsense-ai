@@ -1,0 +1,163 @@
+{
+  "source": "MediaPipe Face Landmarker (face_landmarker.task, float16) over SynPAIN Part 1 (neutral vs expression halves)",
+  "face_on_means": "face signal >= 0.5 (adds at least 2.25 of 10 points)",
+  "pairs": {
+    "used": 2639,
+    "pain": 2609,
+    "no_pain": 30,
+    "skipped_no_face": 38
+  },
+  "current": {
+    "weights": {
+      "brow_lowering": 0.25,
+      "eye_tightening": 0.25,
+      "nose_wrinkle": 0.2,
+      "lip_raise": 0.15,
+      "mouth_open_tense": 0.15
+    },
+    "full_scale_delta": 0.5,
+    "dead_zone": 0.05,
+    "smile_veto": 0.0,
+    "auc": 0.737,
+    "pain_face_on": 0.626,
+    "no_pain_face_on": 0.233,
+    "mean_signal_pain": 0.572,
+    "mean_signal_no_pain": 0.342,
+    "by_group": {
+      "age:old": {
+        "pairs": 1583,
+        "auc": 0.583
+      },
+      "ethnicity:East Asian": {
+        "pairs": 544,
+        "auc": 0.716
+      }
+    }
+  },
+  "tuned_on_unseen_folds": {
+    "auc": 0.703,
+    "pain_face_on": 0.437,
+    "no_pain_face_on": 0.133,
+    "mean_signal_pain": 0.46,
+    "mean_signal_no_pain": 0.307,
+    "by_group": {
+      "age:old": {
+        "pairs": 1583,
+        "auc": 0.64
+      },
+      "ethnicity:East Asian": {
+        "pairs": 544,
+        "auc": 0.707
+      }
+    },
+    "fold_picks": [
+      {
+        "weights": {
+          "brow_lowering": 0.25,
+          "eye_tightening": 0.25,
+          "nose_wrinkle": 0.2,
+          "lip_raise": 0.15,
+          "mouth_open_tense": 0.15
+        },
+        "full_scale_delta": 0.4,
+        "dead_zone": 0.02,
+        "smile_veto": 0.25
+      },
+      {
+        "weights": {
+          "brow_lowering": 0.25,
+          "eye_tightening": 0.25,
+          "nose_wrinkle": 0.2,
+          "lip_raise": 0.15,
+          "mouth_open_tense": 0.15
+        },
+        "full_scale_delta": 0.4,
+        "dead_zone": 0.0,
+        "smile_veto": 0.25
+      },
+      {
+        "weights": {
+          "brow_lowering": 0.25,
+          "eye_tightening": 0.25,
+          "nose_wrinkle": 0.2,
+          "lip_raise": 0.15,
+          "mouth_open_tense": 0.15
+        },
+        "full_scale_delta": 0.5,
+        "dead_zone": 0.05,
+        "smile_veto": 0.75
+      },
+      {
+        "weights": {
+          "brow_lowering": 0.25,
+          "eye_tightening": 0.25,
+          "nose_wrinkle": 0.2,
+          "lip_raise": 0.15,
+          "mouth_open_tense": 0.15
+        },
+        "full_scale_delta": 0.4,
+        "dead_zone": 0.0,
+        "smile_veto": 0.5
+      },
+      {
+        "weights": {
+          "brow_lowering": 0.25,
+          "eye_tightening": 0.25,
+          "nose_wrinkle": 0.2,
+          "lip_raise": 0.15,
+          "mouth_open_tense": 0.15
+        },
+        "full_scale_delta": 0.5,
+        "dead_zone": 0.0,
+        "smile_veto": 0.5
+      }
+    ]
+  },
+  "tuned_final": {
+    "weights": {
+      "brow_lowering": 0.25,
+      "eye_tightening": 0.25,
+      "nose_wrinkle": 0.2,
+      "lip_raise": 0.15,
+      "mouth_open_tense": 0.15
+    },
+    "full_scale_delta": 0.5,
+    "dead_zone": 0.0,
+    "smile_veto": 0.5
+  },
+  "ceiling_all_52_blendshapes_auc": 0.925,
+  "strongest_blendshapes": [
+    {
+      "blendshape": "browDownRight",
+      "direction": "pain"
+    },
+    {
+      "blendshape": "browOuterUpLeft",
+      "direction": "pain"
+    },
+    {
+      "blendshape": "browDownLeft",
+      "direction": "pain"
+    },
+    {
+      "blendshape": "browOuterUpRight",
+      "direction": "pain"
+    },
+    {
+      "blendshape": "eyeLookOutRight",
+      "direction": "no pain"
+    },
+    {
+      "blendshape": "jawOpen",
+      "direction": "no pain"
+    },
+    {
+      "blendshape": "mouthSmileRight",
+      "direction": "no pain"
+    },
+    {
+      "blendshape": "eyeLookInRight",
+      "direction": "pain"
+    }
+  ]
+}

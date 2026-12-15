@@ -1,0 +1,528 @@
+{
+  "source": "bedside YAMNet (TF.js, tfhub google/yamnet/tfjs/1) over VIVAE full_set and the Deeply NonverbalVocalization sample",
+  "sound_on_means": "sound signal >= 0.5 (adds at least 1.5 of 10 points)",
+  "clips": {
+    "total": 1812,
+    "should_react": 263,
+    "should_stay_calm": 1113,
+    "reported_only": 436
+  },
+  "current": {
+    "full_score": 0.5,
+    "auc": 0.697,
+    "react_sound_on": 0.696,
+    "calm_sound_on": 0.391,
+    "per_label": {
+      "nvv:coughing": {
+        "clips": 50,
+        "sound_on": 0.36,
+        "mean_signal": 0.413
+      },
+      "nvv:crying": {
+        "clips": 24,
+        "sound_on": 0.958,
+        "mean_signal": 0.947
+      },
+      "nvv:laughing": {
+        "clips": 25,
+        "sound_on": 0.6,
+        "mean_signal": 0.686
+      },
+      "nvv:lip-popping": {
+        "clips": 54,
+        "sound_on": 0.0,
+        "mean_signal": 0.032
+      },
+      "nvv:lip-smacking": {
+        "clips": 45,
+        "sound_on": 0.022,
+        "mean_signal": 0.038
+      },
+      "nvv:moaning": {
+        "clips": 45,
+        "sound_on": 0.867,
+        "mean_signal": 0.825
+      },
+      "nvv:nose-blowing": {
+        "clips": 48,
+        "sound_on": 0.729,
+        "mean_signal": 0.737
+      },
+      "nvv:panting": {
+        "clips": 44,
+        "sound_on": 0.977,
+        "mean_signal": 0.974
+      },
+      "nvv:screaming": {
+        "clips": 51,
+        "sound_on": 0.784,
+        "mean_signal": 0.779
+      },
+      "nvv:sighing": {
+        "clips": 51,
+        "sound_on": 0.863,
+        "mean_signal": 0.851
+      },
+      "nvv:sneezing": {
+        "clips": 52,
+        "sound_on": 0.481,
+        "mean_signal": 0.544
+      },
+      "nvv:teeth-chattering": {
+        "clips": 46,
+        "sound_on": 0.022,
+        "mean_signal": 0.053
+      },
+      "nvv:teeth-grinding": {
+        "clips": 43,
+        "sound_on": 0.093,
+        "mean_signal": 0.13
+      },
+      "nvv:throat-clearing": {
+        "clips": 54,
+        "sound_on": 0.407,
+        "mean_signal": 0.458
+      },
+      "nvv:tongue-clicking": {
+        "clips": 47,
+        "sound_on": 0.021,
+        "mean_signal": 0.023
+      },
+      "nvv:yawning": {
+        "clips": 48,
+        "sound_on": 0.938,
+        "mean_signal": 0.913
+      },
+      "vivae:achievement:low": {
+        "clips": 43,
+        "sound_on": 0.209,
+        "mean_signal": 0.286
+      },
+      "vivae:achievement:moderate": {
+        "clips": 40,
+        "sound_on": 0.25,
+        "mean_signal": 0.277
+      },
+      "vivae:achievement:peak": {
+        "clips": 39,
+        "sound_on": 0.564,
+        "mean_signal": 0.586
+      },
+      "vivae:achievement:strong": {
+        "clips": 39,
+        "sound_on": 0.462,
+        "mean_signal": 0.445
+      },
+      "vivae:anger:low": {
+        "clips": 42,
+        "sound_on": 0.19,
+        "mean_signal": 0.204
+      },
+      "vivae:anger:moderate": {
+        "clips": 44,
+        "sound_on": 0.341,
+        "mean_signal": 0.394
+      },
+      "vivae:anger:peak": {
+        "clips": 44,
+        "sound_on": 0.568,
+        "mean_signal": 0.577
+      },
+      "vivae:anger:strong": {
+        "clips": 44,
+        "sound_on": 0.545,
+        "mean_signal": 0.541
+      },
+      "vivae:fear:low": {
+        "clips": 42,
+        "sound_on": 0.429,
+        "mean_signal": 0.439
+      },
+      "vivae:fear:moderate": {
+        "clips": 43,
+        "sound_on": 0.349,
+        "mean_signal": 0.407
+      },
+      "vivae:fear:peak": {
+        "clips": 46,
+        "sound_on": 0.87,
+        "mean_signal": 0.811
+      },
+      "vivae:fear:strong": {
+        "clips": 45,
+        "sound_on": 0.622,
+        "mean_signal": 0.599
+      },
+      "vivae:pain:low": {
+        "clips": 42,
+        "sound_on": 0.333,
+        "mean_signal": 0.356
+      },
+      "vivae:pain:moderate": {
+        "clips": 47,
+        "sound_on": 0.34,
+        "mean_signal": 0.382
+      },
+      "vivae:pain:peak": {
+        "clips": 45,
+        "sound_on": 0.711,
+        "mean_signal": 0.717
+      },
+      "vivae:pain:strong": {
+        "clips": 51,
+        "sound_on": 0.647,
+        "mean_signal": 0.667
+      },
+      "vivae:pleasure:low": {
+        "clips": 42,
+        "sound_on": 0.143,
+        "mean_signal": 0.185
+      },
+      "vivae:pleasure:moderate": {
+        "clips": 54,
+        "sound_on": 0.296,
+        "mean_signal": 0.346
+      },
+      "vivae:pleasure:peak": {
+        "clips": 52,
+        "sound_on": 0.731,
+        "mean_signal": 0.768
+      },
+      "vivae:pleasure:strong": {
+        "clips": 54,
+        "sound_on": 0.556,
+        "mean_signal": 0.559
+      },
+      "vivae:surprise:low": {
+        "clips": 51,
+        "sound_on": 0.333,
+        "mean_signal": 0.356
+      },
+      "vivae:surprise:moderate": {
+        "clips": 41,
+        "sound_on": 0.317,
+        "mean_signal": 0.344
+      },
+      "vivae:surprise:peak": {
+        "clips": 46,
+        "sound_on": 0.63,
+        "mean_signal": 0.651
+      },
+      "vivae:surprise:strong": {
+        "clips": 49,
+        "sound_on": 0.327,
+        "mean_signal": 0.382
+      }
+    }
+  },
+  "tuned": {
+    "dropped_classes": [
+      "Gasp",
+      "Groan"
+    ],
+    "full_score": 0.4,
+    "auc": 0.707,
+    "react_sound_on": 0.692,
+    "calm_sound_on": 0.346,
+    "per_label": {
+      "nvv:coughing": {
+        "clips": 50,
+        "sound_on": 0.28,
+        "mean_signal": 0.363
+      },
+      "nvv:crying": {
+        "clips": 24,
+        "sound_on": 0.917,
+        "mean_signal": 0.94
+      },
+      "nvv:laughing": {
+        "clips": 25,
+        "sound_on": 0.72,
+        "mean_signal": 0.68
+      },
+      "nvv:lip-popping": {
+        "clips": 54,
+        "sound_on": 0.0,
+        "mean_signal": 0.037
+      },
+      "nvv:lip-smacking": {
+        "clips": 45,
+        "sound_on": 0.0,
+        "mean_signal": 0.042
+      },
+      "nvv:moaning": {
+        "clips": 45,
+        "sound_on": 0.844,
+        "mean_signal": 0.804
+      },
+      "nvv:nose-blowing": {
+        "clips": 48,
+        "sound_on": 0.792,
+        "mean_signal": 0.758
+      },
+      "nvv:panting": {
+        "clips": 44,
+        "sound_on": 1.0,
+        "mean_signal": 0.971
+      },
+      "nvv:screaming": {
+        "clips": 51,
+        "sound_on": 0.843,
+        "mean_signal": 0.818
+      },
+      "nvv:sighing": {
+        "clips": 51,
+        "sound_on": 0.843,
+        "mean_signal": 0.842
+      },
+      "nvv:sneezing": {
+        "clips": 52,
+        "sound_on": 0.423,
+        "mean_signal": 0.484
+      },
+      "nvv:teeth-chattering": {
+        "clips": 46,
+        "sound_on": 0.0,
+        "mean_signal": 0.062
+      },
+      "nvv:teeth-grinding": {
+        "clips": 43,
+        "sound_on": 0.116,
+        "mean_signal": 0.157
+      },
+      "nvv:throat-clearing": {
+        "clips": 54,
+        "sound_on": 0.259,
+        "mean_signal": 0.352
+      },
+      "nvv:tongue-clicking": {
+        "clips": 47,
+        "sound_on": 0.021,
+        "mean_signal": 0.029
+      },
+      "nvv:yawning": {
+        "clips": 48,
+        "sound_on": 0.896,
+        "mean_signal": 0.896
+      },
+      "vivae:achievement:low": {
+        "clips": 43,
+        "sound_on": 0.116,
+        "mean_signal": 0.216
+      },
+      "vivae:achievement:moderate": {
+        "clips": 40,
+        "sound_on": 0.2,
+        "mean_signal": 0.25
+      },
+      "vivae:achievement:peak": {
+        "clips": 39,
+        "sound_on": 0.487,
+        "mean_signal": 0.545
+      },
+      "vivae:achievement:strong": {
+        "clips": 39,
+        "sound_on": 0.462,
+        "mean_signal": 0.444
+      },
+      "vivae:anger:low": {
+        "clips": 42,
+        "sound_on": 0.048,
+        "mean_signal": 0.121
+      },
+      "vivae:anger:moderate": {
+        "clips": 44,
+        "sound_on": 0.273,
+        "mean_signal": 0.341
+      },
+      "vivae:anger:peak": {
+        "clips": 44,
+        "sound_on": 0.477,
+        "mean_signal": 0.523
+      },
+      "vivae:anger:strong": {
+        "clips": 44,
+        "sound_on": 0.477,
+        "mean_signal": 0.469
+      },
+      "vivae:fear:low": {
+        "clips": 42,
+        "sound_on": 0.31,
+        "mean_signal": 0.357
+      },
+      "vivae:fear:moderate": {
+        "clips": 43,
+        "sound_on": 0.326,
+        "mean_signal": 0.405
+      },
+      "vivae:fear:peak": {
+        "clips": 46,
+        "sound_on": 0.848,
+        "mean_signal": 0.806
+      },
+      "vivae:fear:strong": {
+        "clips": 45,
+        "sound_on": 0.556,
+        "mean_signal": 0.596
+      },
+      "vivae:pain:low": {
+        "clips": 42,
+        "sound_on": 0.214,
+        "mean_signal": 0.249
+      },
+      "vivae:pain:moderate": {
+        "clips": 47,
+        "sound_on": 0.298,
+        "mean_signal": 0.325
+      },
+      "vivae:pain:peak": {
+        "clips": 45,
+        "sound_on": 0.689,
+        "mean_signal": 0.711
+      },
+      "vivae:pain:strong": {
+        "clips": 51,
+        "sound_on": 0.667,
+        "mean_signal": 0.661
+      },
+      "vivae:pleasure:low": {
+        "clips": 42,
+        "sound_on": 0.119,
+        "mean_signal": 0.177
+      },
+      "vivae:pleasure:moderate": {
+        "clips": 54,
+        "sound_on": 0.185,
+        "mean_signal": 0.277
+      },
+      "vivae:pleasure:peak": {
+        "clips": 52,
+        "sound_on": 0.731,
+        "mean_signal": 0.736
+      },
+      "vivae:pleasure:strong": {
+        "clips": 54,
+        "sound_on": 0.519,
+        "mean_signal": 0.544
+      },
+      "vivae:surprise:low": {
+        "clips": 51,
+        "sound_on": 0.176,
+        "mean_signal": 0.28
+      },
+      "vivae:surprise:moderate": {
+        "clips": 41,
+        "sound_on": 0.244,
+        "mean_signal": 0.29
+      },
+      "vivae:surprise:peak": {
+        "clips": 46,
+        "sound_on": 0.587,
+        "mean_signal": 0.597
+      },
+      "vivae:surprise:strong": {
+        "clips": 49,
+        "sound_on": 0.204,
+        "mean_signal": 0.316
+      }
+    }
+  },
+  "tuned_on_unseen_speakers": {
+    "react_sound_on": 0.669,
+    "calm_sound_on": 0.37,
+    "fold_picks": [
+      {
+        "dropped": [
+          "Gasp",
+          "Groan"
+        ],
+        "full_score": 0.4
+      },
+      {
+        "dropped": [
+          "Breathing",
+          "Gasp"
+        ],
+        "full_score": 0.3
+      },
+      {
+        "dropped": [
+          "Gasp",
+          "Whimper"
+        ],
+        "full_score": 0.5
+      },
+      {
+        "dropped": [
+          "Gasp",
+          "Groan"
+        ],
+        "full_score": 0.4
+      },
+      {
+        "dropped": [
+          "Gasp",
+          "Groan"
+        ],
+        "full_score": 0.4
+      }
+    ]
+  },
+  "per_class": {
+    "Shout": {
+      "auc": 0.716,
+      "calm_mean": 0.005,
+      "react_mean": 0.019
+    },
+    "Yell": {
+      "auc": 0.711,
+      "calm_mean": 0.002,
+      "react_mean": 0.016
+    },
+    "Screaming": {
+      "auc": 0.73,
+      "calm_mean": 0.046,
+      "react_mean": 0.17
+    },
+    "Crying, sobbing": {
+      "auc": 0.765,
+      "calm_mean": 0.073,
+      "react_mean": 0.246
+    },
+    "Baby cry, infant cry": {
+      "auc": 0.762,
+      "calm_mean": 0.034,
+      "react_mean": 0.14
+    },
+    "Whimper": {
+      "auc": 0.75,
+      "calm_mean": 0.075,
+      "react_mean": 0.216
+    },
+    "Wail, moan": {
+      "auc": 0.659,
+      "calm_mean": 0.086,
+      "react_mean": 0.164
+    },
+    "Groan": {
+      "auc": 0.635,
+      "calm_mean": 0.121,
+      "react_mean": 0.188
+    },
+    "Breathing": {
+      "auc": 0.486,
+      "calm_mean": 0.117,
+      "react_mean": 0.125
+    },
+    "Wheeze": {
+      "auc": 0.508,
+      "calm_mean": 0.03,
+      "react_mean": 0.02
+    },
+    "Gasp": {
+      "auc": 0.525,
+      "calm_mean": 0.128,
+      "react_mean": 0.117
+    }
+  }
+}
