@@ -31,7 +31,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
       <header className="flex h-11 items-center justify-between gap-3 bg-attention px-5 text-on-attention">
         <span className="inline-flex items-center gap-2 text-[15px] font-semibold">
           <BellRing size={18} strokeWidth={2} aria-hidden="true" />
-          Pain alert{waitingLongest ? ' · waiting longest' : ''}
+          Review requested{waitingLongest ? ' · waiting longest' : ''}
         </span>
         <span className="font-mono text-sm tabular-nums" aria-label={`Raised ${since(alert.created_at, now)} ago`}>
           {since(alert.created_at, now)}
@@ -75,11 +75,12 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
           <div className="flex items-center gap-2">
             <dt className="sr-only">Duration</dt>
             <Timer size={16} strokeWidth={1.75} className="text-muted" aria-hidden="true" />
-            <dd className="text-secondary">Signs held for {alert.duration_s} s before the alert</dd>
+            <dd className="text-secondary">Observation duration: {alert.duration_s} seconds</dd>
           </div>
         </dl>
 
         <Reasons codes={alert.reasons} />
+        <p className="rounded-xl border border-line bg-raised p-3 text-sm text-secondary">Assess the patient directly. The observation score and blink response support, but do not replace, clinical assessment.</p>
 
         <AckControl patientName={name} caregiverName={caregiverName} onAck={(who) => onAck(alert.alert_id, who)} />
 
