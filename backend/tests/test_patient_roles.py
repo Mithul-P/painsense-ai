@@ -22,6 +22,10 @@ def test_patient_isolation(tmp_path):
         alert=client.post("/api/events",json=observation).json()
         alert_id=alert["alert_id"]
         path=f"/api/alerts/{alert_id}/feedback"
+        receipt_path="/api/patients/bed-a/care-receipt"
+        pending=client.get(receipt_path).json()
+        assert pending["alert_id"] == alert_id and pending["status"] == "open"
+        assert pending["acked_by"] is None
         assert client.post(path,json={"outcome":"supported"}).status_code == 409
         assert client.post(f"/api/alerts/{alert_id}/ack",json={"acked_by":"Ignored client name"}).status_code == 200
         result=client.post(path,json={"outcome":"supported"})
@@ -35,6 +39,12 @@ def test_patient_isolation(tmp_path):
         assert client.post("/api/auth/patient/login",json=credentials).status_code == 200
         assert client.get("/api/auth/me").json()["role"] == "patient"
         assert [p["patient_id"] for p in client.get("/api/patients").json()] == ["bed-a"]
+        receipt=client.get(receipt_path).json()
+        assert receipt["alert_id"] == alert_id and receipt["status"] == "acked"
+        assert receipt["acked_by"] == "Caregiver" and receipt["acked_at"]
+        assert set(receipt) == {"alert_id","created_at","status","acked_at","acked_by"}
+        assert client.get(receipt_path,params={"alert_id":alert_id}).json() == receipt
+        assert client.get("/api/patients/bed-b/care-receipt").status_code == 403
         assert client.get("/api/alerts").status_code == 403
         assert client.get("/api/status").status_code == 403
         assert client.post(path,json={"outcome":"false_alarm"}).status_code == 403
