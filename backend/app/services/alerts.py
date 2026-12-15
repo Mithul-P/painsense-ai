@@ -103,7 +103,9 @@ class AlertService:
         async with self._create_lock:
             existing = await self.repo.get_alert(request_id)
             if existing:
-                if existing.patient_id != patient.patient_id or existing.source != "patient_request":
+                if (existing.patient_id != patient.patient_id or existing.source != "patient_request"
+                        or existing.need != request.need or existing.location != request.location
+                        or existing.selection_method != request.selection_method):
                     raise PermissionError("Request identifier is already in use")
                 return existing
             alert = Alert(alert_id=request_id, patient_id=patient.patient_id, created_at=utc_now(),
@@ -140,6 +142,8 @@ class AlertService:
             current = await self.repo.get_alert(alert_id)
             if current is None:
                 raise LookupError("Alert no longer exists")
+            if current.source == "patient_request":
+                raise ValueError("Direct requests are not AI detections")
             if current.status != "acked":
                 raise ValueError("Acknowledge the care request before recording feedback")
             updated = current.model_copy(update={"feedback": outcome, "feedback_by": caregiver, "feedback_at": utc_now()})
