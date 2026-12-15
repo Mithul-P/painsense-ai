@@ -54,21 +54,25 @@ class Accounts:
                 CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, name TEXT NOT NULL, salt BLOB NOT NULL, password BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, email TEXT NOT NULL, expires REAL NOT NULL);
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+            if "patient_id" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN patient_id TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_patient_unique ON users(patient_id) WHERE patient_id IS NOT NULL")
 
     def db(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         return db
 
-    def create(self, email: str, name: str, password: str):
+    def create(self, email: str, name: str, password: str, patient_id: str | None = None):
         salt = secrets.token_bytes(16)
         hashed = password_hash(password, salt)
         try:
             with self.db() as db:
-                db.execute("INSERT INTO users VALUES (?, ?, ?, ?)", (email, name, salt, hashed))
+                db.execute("INSERT INTO users(email,name,salt,password,patient_id) VALUES (?, ?, ?, ?, ?)", (email, name, salt, hashed, patient_id))
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Account already exists") from None
-        return {"email": email, "name": name}
+        return {"email": email, "name": name, "role": "patient" if patient_id else "caregiver", "patient_id": patient_id}
 
     def verify(self, email: str, password: str):
         with self.db() as db:
@@ -76,7 +80,7 @@ class Accounts:
         calculated = password_hash(password, row["salt"] if row else b"\0" * 16)
         if row is None or not hmac.compare_digest(calculated, row["password"]):
             return None
-        return {"email": row["email"], "name": row["name"]}
+        return {"email": row["email"], "name": row["name"], "role": "patient" if row["patient_id"] else "caregiver", "patient_id": row["patient_id"]}
 
     def issue(self, email: str):
         token = secrets.token_urlsafe(32)
@@ -89,8 +93,8 @@ class Accounts:
         if not token or len(token) > 128:
             return None
         with self.db() as db:
-            row = db.execute("SELECT u.email,u.name FROM sessions s JOIN users u ON u.email=s.email WHERE s.token=? AND s.expires>?", (digest(token), time.time())).fetchone()
-        return dict(row) if row else None
+            row = db.execute("SELECT u.email,u.name,u.patient_id FROM sessions s JOIN users u ON u.email=s.email WHERE s.token=? AND s.expires>?", (digest(token), time.time())).fetchone()
+        return {**dict(row), "role": "patient" if row["patient_id"] else "caregiver"} if row else None
 
     def revoke(self, token: str | None):
         if token:
@@ -109,10 +113,13 @@ async def principal(connection):
     return await asyncio.to_thread(connection.app.state.accounts.lookup, connection.cookies.get(COOKIE))
 
 
-async def ws_authorized(ws: WebSocket):
+async def ws_authorized(ws: WebSocket, patient_id: str | None = None):
     if not ws.app.state.settings.auth_required:
         return True
-    return origin_ok(ws) and bool(await principal(ws))
+    if not origin_ok(ws):
+        return False
+    user = await principal(ws)
+    return bool(user and (user["role"] == "caregiver" or (patient_id is not None and user["patient_id"] == patient_id)))
 
 
 def throttle(request: Request):
@@ -156,8 +163,17 @@ async def register(body: Register, request: Request, response: Response):
 async def login(body: Login, request: Request, response: Response):
     throttle(request)
     user = await asyncio.to_thread(request.app.state.accounts.verify, email_key(body.email), body.password)
-    if not user:
-        raise HTTPException(401, "Incorrect email or password")
+    if not user or user["role"] != "caregiver":
+        raise HTTPException(401, "Incorrect caregiver email or password")
+    return await sign_in(request, response, user)
+
+
+@router.post("/patient/login")
+async def patient_login(body: Login, request: Request, response: Response):
+    throttle(request)
+    user = await asyncio.to_thread(request.app.state.accounts.verify, email_key(body.email), body.password)
+    if not user or user["role"] != "patient":
+        raise HTTPException(401, "Incorrect patient email or password")
     return await sign_in(request, response, user)
 
 
