@@ -115,6 +115,18 @@ class AlertService:
             await self.manager.broadcast(AlertMessage(alert=updated))
             return updated
 
+    async def record_feedback(self, alert_id: str, outcome: str, caregiver: str) -> Alert:
+        async with self._ack_lock:
+            current = await self.repo.get_alert(alert_id)
+            if current is None:
+                raise LookupError("Alert no longer exists")
+            if current.status != "acked":
+                raise ValueError("Acknowledge the care request before recording feedback")
+            updated = current.model_copy(update={"feedback": outcome, "feedback_by": caregiver, "feedback_at": utc_now()})
+            await self.repo.save_alert(updated)
+            await self.manager.broadcast(AlertMessage(alert=updated))
+            return updated
+
     async def acknowledge(self, alert: Alert, acked_by: str) -> Alert:
         """Keep the first acknowledgement even when two dashboards click together."""
         async with self._ack_lock:
