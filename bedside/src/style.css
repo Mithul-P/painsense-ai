@@ -128,3 +128,101 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 .score-box .score-top{margin-top:8px}
 @media(min-width:901px){.layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.panel{position:sticky;top:84px}}
 @media(max-width:900px){.panel{display:contents}.score-box{grid-row:1}.camera-card{grid-row:2}.signals-card{grid-row:3}.cues-card{grid-row:4}}
+
+/* PainSense Iris: shared clinical identity with independently persisted themes. */
+:root,.light{
+  color-scheme:light;--page:#f5f4fa;--surface:#fff;--soft:#eeedf7;--line:#e1dfed;
+  --text:#232039;--muted:#57536d;--teal:#5542a6;--deep:#312551;
+  --amber:#864715;--amber-bg:#fff1e2;--red:#a12f46;--green:#21776c;
+  --action-text:#fff;--action-hover:#443287;--shadow:0 12px 34px #29204c0b;
+  --review-line:#e2b17f;--uncertain-bg:#f1eff8;--uncertain-line:#bcb6cf;--mint:#b5ecdc;
+}
+.dark{
+  color-scheme:dark;--page:#141326;--surface:#211f37;--soft:#2c2946;--line:#403b59;
+  --text:#f2f0ff;--muted:#c2bddb;--teal:#b7a9fa;--deep:#e9e3ff;
+  --amber:#ffce9d;--amber-bg:#403028;--red:#ffafbf;--green:#85ddc7;
+  --action-text:#231846;--action-hover:#c9bfff;--shadow:0 12px 34px #08071630;
+  --review-line:#946c47;--uncertain-bg:#302d46;--uncertain-line:#6b6385;--mint:#b5ecdc;
+}
+:root{font-family:Inter,"Segoe UI","Nirmala UI","Noto Sans Tamil",system-ui,sans-serif}
+body{background:var(--page);color:var(--text)}
+.top{padding:14px clamp(16px,3vw,40px);box-shadow:0 3px 18px #1f16400a}
+.brand-mark{background:#5542a6;color:#fff;border-radius:14px;width:44px;height:44px}
+.brand{letter-spacing:-.03em;font-size:20px}.brand-sub{font-weight:500}
+.theme-control,.start .theme-control{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:42px;padding:8px 12px;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+.theme-control:hover,.start .theme-control:hover{background:var(--surface);border-color:var(--teal)}
+.theme-control svg{display:block}
+.logout-btn{background:var(--surface);color:var(--deep);min-height:42px}
+.pill.online{background:var(--soft);color:var(--green)}
+.pill.offline{background:var(--soft);color:var(--red)}
+.page-shell{max-width:1400px}
+.intro-card{background:radial-gradient(ellipse at 95% 0%,#594783 0%,transparent 60%),linear-gradient(115deg,#211c40,#342750);color:#fff;border-radius:25px;padding:clamp(22px,4vw,36px);margin-bottom:24px;box-shadow:0 14px 34px #20183d20}
+.intro-card h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.05em}
+.intro-card .eyebrow{color:var(--mint)}.intro-card p:not(.eyebrow){color:#e2def4}
+.intro-card .privacy-badge{background:#ffffff0e;border-color:#ffffff30;color:#fff}
+.intro-card .privacy-badge svg{color:var(--mint);flex:none}
+.card{border-radius:22px;padding:clamp(18px,2.3vw,26px);box-shadow:var(--shadow)}
+.card-head h2{font-size:20px;letter-spacing:-.025em}.card-head{margin-bottom:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel{display:contents}
+.camera-card{grid-column:1;grid-row:1}
+.score-box{grid-column:2;grid-row:1;border-top:1px solid var(--line);position:relative;overflow:hidden}
+.signals-card{grid-column:1;grid-row:2}.cues-card{grid-column:2;grid-row:2}
+.camera{aspect-ratio:16/11;border-radius:17px;background:#131125}
+.camera-live{position:absolute;top:12px;left:12px;background:#17132de6;color:white;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px}
+.camera-live span{width:7px;height:7px;border-radius:50%;background:#b5ecdc}
+.viewfinder{position:absolute;inset:12%;pointer-events:none;opacity:.68}
+.viewfinder i{position:absolute;width:24px;height:24px;border:2px solid #dfd6ff}
+.viewfinder i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:8px}
+.viewfinder i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:8px}
+.viewfinder i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:8px}
+.viewfinder i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:8px}
+.score-box .score-top{display:grid;grid-template-columns:1fr auto;gap:6px 12px;background:var(--soft);padding:14px 17px;border-radius:16px;margin:8px 0}
+.score-kicker{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.10em;color:var(--muted)}
+.score{font-size:clamp(46px,5.5vw,70px);line-height:1.05;color:var(--deep)}
+.score.low{color:var(--green)}.score.mid{color:var(--amber)}.score.high{color:var(--amber)}
+.score-caption{align-self:end;padding-bottom:5px}
+.assessment-result{padding:16px;border-radius:16px;border-left:4px solid var(--teal)}
+.assessment-result[data-state=review]{background:var(--amber-bg);border-color:var(--review-line);border-left-color:var(--amber)}
+.assessment-result[data-state=review] strong,.assessment-result[data-state=review] .eyebrow{color:var(--amber)}
+.assessment-result[data-state=uncertain]{background:var(--uncertain-bg);border-color:var(--uncertain-line);border-left-color:var(--muted)}
+.assessment-result[data-state=low]{border-left-color:var(--green)}
+.assessment-result strong{color:var(--deep)}
+.observation-label{font-weight:600}
+.status{font-size:13px;font-weight:550;padding:10px 12px;margin-top:8px}
+.progress{height:9px}
+.bar-card{background:var(--soft);border-color:var(--line);padding:14px}
+.bar-card:nth-child(2) .track>div{background:var(--green)}
+.bar-card:nth-child(3) .track>div{background:#8977d0}
+.dark .bar-card:nth-child(3) .track>div{background:#c7b7f9}
+.bar-head b{color:var(--text)}
+.ask-panel{background:var(--amber-bg);border-color:var(--review-line);border-top:4px solid var(--amber);color:var(--text)}
+.ask-panel .voice-status{color:var(--amber)}
+.start{background:radial-gradient(ellipse at 15% 15%,color-mix(in srgb,var(--teal) 9%,transparent),transparent 55%),var(--page)}
+.start-card{width:min(1080px,100%);grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);border-radius:28px;box-shadow:0 24px 90px #22174325}
+.start-intro{background:radial-gradient(ellipse at 20% 10%,#5a4583,transparent 58%),linear-gradient(140deg,#211c40,#342750);padding:clamp(26px,4vw,48px);color:#fff}
+.start-intro .eyebrow{color:var(--mint)}.start-intro p:not(.eyebrow),.start-privacy{color:#e2def4}
+.start-intro h1{letter-spacing:-.055em}
+.start-content{padding:clamp(24px,4vw,44px)}
+.setup-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.care-journey{display:grid;gap:12px;margin:12px 0 22px}
+.care-journey>div{display:flex;align-items:center;gap:12px;border:1px solid #ffffff2b;border-radius:14px;background:#ffffff0b;padding:13px}
+.care-journey>div>span{font-size:14px;color:var(--mint);font-weight:700;letter-spacing:.05em}
+.care-journey strong,.care-journey small{display:block}
+.care-journey small{font-size:12px;line-height:1.4;color:#ded9ef}
+.start-features{gap:10px}
+.feature{background:var(--soft);min-width:0;align-items:flex-start}.feature .icon-tile{width:34px;height:34px;background:var(--surface)}
+.bedside-form input,.bedside-form select{min-height:46px;border-color:var(--line)}
+.start button{background:var(--teal);color:var(--action-text);min-height:44px}
+.start button:hover{background:var(--action-hover)}
+.start .switch-account{background:var(--surface);color:var(--text)}
+.start .switch-account:hover{background:var(--soft)}
+.caregiver-toggle input{accent-color:var(--teal)}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}.score-box{grid-column:1;grid-row:1}.camera-card{grid-column:1;grid-row:2}.signals-card{grid-column:1;grid-row:3}.cues-card{grid-column:1;grid-row:4}
+  .intro-card .privacy-badge{width:auto}
+}
+@media(max-width:640px){
+  .start-card{grid-template-columns:1fr;border-radius:20px}.care-journey{display:none}.start-intro h1{font-size:35px}.start-intro h1 br{display:block}.start-intro,.start-content{padding:24px}
+  .top-right{justify-content:flex-start;flex-wrap:wrap}.patient{order:3;width:100%}.pill{font-size:11px}.theme-control,.start .theme-control{font-size:12px}.intro-card{border-radius:20px}
+}
