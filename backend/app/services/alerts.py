@@ -14,7 +14,7 @@ import uuid
 from ..connections import ConnectionManager
 from ..models import Alert, AlertAckMessage, AlertMessage, PainEvent, Patient, utc_now
 from ..storage import Repository
-from .explain import Explainer
+from .explain import Explainer, template_explanation
 from .voice import VoiceService
 
 log = logging.getLogger("painsense.alerts")
@@ -36,10 +36,20 @@ class AlertService:
         self.budget_s = budget_s
         # Single-process demo: serialize acknowledgement read/modify/write.
         self._ack_lock = asyncio.Lock()
+        self._create_lock = asyncio.Lock()
 
-    async def create(self, event: PainEvent, patient: Patient) -> Alert:
+    async def create(self, event: PainEvent, patient: Patient, alert_id: str | None = None) -> Alert:
+        async with self._create_lock:
+            if alert_id:
+                existing = await self.repo.get_alert(alert_id)
+                if existing:
+                    if existing.patient_id != event.patient_id:
+                        raise PermissionError("Alert identifier belongs to another patient")
+                    return existing
+            return await self._create(event, patient, alert_id or str(uuid.uuid4()))
+
+    async def _create(self, event: PainEvent, patient: Patient, alert_id: str) -> Alert:
         start = time.perf_counter()
-        alert_id = str(uuid.uuid4())
 
         explanation = await self.explainer.explain(event, patient.language, timeout_s=self.budget_s)
         t_explain = time.perf_counter() - start
@@ -86,6 +96,24 @@ class AlertService:
             sent,
         )
         return alert
+
+    async def confirm(self, alert: Alert, confirmation: str) -> Alert:
+        async with self._ack_lock:
+            current = await self.repo.get_alert(alert.alert_id)
+            if current is None:
+                raise LookupError("Alert no longer exists")
+            if current.confirmed != "pending":
+                return current
+            event = PainEvent(patient_id=current.patient_id, ts=current.created_at,
+                              score=current.score, signals=current.signals, reasons=current.reasons,
+                              duration_s=current.duration_s, confirmed=confirmation)
+            explanation = template_explanation(event, current.language)
+            updated = current.model_copy(update={"confirmed": confirmation,
+                "explanation": explanation.explanation, "explanation_local": explanation.explanation_local,
+                "audio_url": None})
+            await self.repo.save_alert(updated)
+            await self.manager.broadcast(AlertMessage(alert=updated))
+            return updated
 
     async def acknowledge(self, alert: Alert, acked_by: str) -> Alert:
         """Keep the first acknowledgement even when two dashboards click together."""
