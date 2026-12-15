@@ -1,17 +1,19 @@
 import { CheckCircle2, CircleDashed, Pause, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from '../api/backend'
+import { HandoverCard } from '../components/HandoverCard'
 import { PatientCard } from '../components/PatientCard'
 import { Reasons } from '../components/Reasons'
 import { BandLabel } from '../components/ScoreGauge'
 import type { Mode } from '../hooks/useWard'
 import { CONDITION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
 import { openAlertFor, type WardState } from '../state/ward'
-import type { Language } from '../types'
+import { playVoice } from '../lib/speak'
+import type { HelpComingMessage, Language } from '../types'
 import { AREA_LABEL, DemoRun, RULES, type Frame, type Scenario } from './engine'
 import { PhoneFace } from './PhoneFace'
 import { SCENARIOS } from './scenarios'
-import { createSink, fetchHealth, type DemoSink, type ServiceHealth } from './sink'
+import { createSink, fetchHealth, fetchPromptAudio, type DemoSink, type ServiceHealth } from './sink'
 
 // The question the bedside phone asks (text from shared/CONTRACT.md).
 const PROMPT: Record<Language, string> = {
@@ -20,11 +22,21 @@ const PROMPT: Record<Language, string> = {
   hi: 'क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।',
 }
 
+// What the phone says after the nurse acknowledges (same text as backend/app/services/phrases.py),
+// used only on the demo data, where no backend sends help_coming.
+const HELP_COMING: Record<Language, string> = {
+  en: 'Help is coming. {name} is on the way.',
+  ta: 'உதவி வருகிறது. {name} வந்துகொண்டிருக்கிறார்.',
+  hi: 'मदद आ रही है। {name} आ रहे हैं।',
+}
+
 interface Props {
   state: WardState
   backend: Backend
   mode: Mode
   now: number
+  /** The header's voice switch: off = the demo stays silent. */
+  soundOn: boolean
 }
 
 interface Timings {
@@ -39,7 +51,7 @@ interface Timings {
 
 const NO_TIMINGS: Timings = { firstCueT: null, alertT: null, sentAt: null, sentWall: null, backendMs: null, screenMs: null }
 
-export function DemoStage({ state, backend, mode, now }: Props) {
+export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
   const [scenario, setScenario] = useState<Scenario>(SCENARIOS[0])
   const [frames, setFrames] = useState<Frame[]>([])
   const [running, setRunning] = useState(false)
@@ -47,6 +59,9 @@ export function DemoStage({ state, backend, mode, now }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [timings, setTimings] = useState<Timings>(NO_TIMINGS)
   const [health, setHealth] = useState<ServiceHealth | null>(null)
+  const [help, setHelp] = useState<HelpComingMessage | null>(null)
+  const askedRef = useRef(false)
+  const voiceRef = useRef({ soundOn, language: 'en' as Language })
 
   const runRef = useRef<DemoRun | null>(null)
   const sinkRef = useRef<DemoSink | null>(null)
@@ -56,6 +71,7 @@ export function DemoStage({ state, backend, mode, now }: Props) {
   const frame = frames[frames.length - 1] ?? null
   const patientLive = state.patients[scenario.patientId]
   const language = patientLive?.patient.language ?? 'en'
+  voiceRef.current = { soundOn, language }
 
   useEffect(() => {
     if (!live) {
@@ -80,6 +96,8 @@ export function DemoStage({ state, backend, mode, now }: Props) {
     setAlertId(null)
     setError(null)
     setTimings(NO_TIMINGS)
+    setHelp(null)
+    askedRef.current = false
   }, [stop])
 
   useEffect(() => reset, [reset]) // leave the page: stop and disconnect
@@ -90,6 +108,16 @@ export function DemoStage({ state, backend, mode, now }: Props) {
     if (!run || !sink) return
     const f = run.step()
     setFrames((prev) => [...prev, f])
+
+    // The phone asks the patient out loud: ElevenLabs' voice from the backend, or the browser's.
+    if (f.phase === 'asking' && !askedRef.current) {
+      askedRef.current = true
+      const { soundOn: on, language: lang } = voiceRef.current
+      if (on) {
+        const audio = sink.kind === 'live' ? fetchPromptAudio(run.scenario.patientId) : Promise.resolve(null)
+        void audio.then((src) => playVoice(src, PROMPT[lang], lang))
+      }
+    }
 
     if (f.phase !== 'done') {
       sink.tick({
@@ -120,6 +148,11 @@ export function DemoStage({ state, backend, mode, now }: Props) {
     if (!runRef.current) {
       runRef.current = new DemoRun(scenario)
       sinkRef.current = createSink(backend, scenario.patientId)
+      // help_coming from the backend: show it on the phone and say it to the patient.
+      sinkRef.current.onHelpComing = (m) => {
+        setHelp(m)
+        if (voiceRef.current.soundOn) void playVoice(m.audio_url ? backend.audioSrc(m.audio_url) : null, m.text, m.language)
+      }
     }
     setRunning(true)
     tickOnce()
@@ -143,8 +176,25 @@ export function DemoStage({ state, backend, mode, now }: Props) {
 
   // The nurse acknowledged it: the patient is cared for and settles.
   useEffect(() => {
-    if (shownAlert?.status === 'acked') runRef.current?.acknowledged()
-  }, [shownAlert?.status])
+    if (shownAlert?.status !== 'acked') return
+    runRef.current?.acknowledged()
+    // On the demo data there is no backend to send help_coming, so the page plays that part.
+    const sink = sinkRef.current
+    if (sink?.kind === 'mock' && shownAlert.acked_by) {
+      const lang = voiceRef.current.language
+      const text = HELP_COMING[lang].replace('{name}', shownAlert.acked_by)
+      sink.onHelpComing?.({
+        type: 'help_coming',
+        patient_id: shownAlert.patient_id,
+        alert_id: shownAlert.alert_id,
+        acked_by: shownAlert.acked_by,
+        language: lang,
+        text,
+        audio_url: null,
+        ts: new Date().toISOString(),
+      })
+    }
+  }, [shownAlert?.status, shownAlert?.acked_by, shownAlert?.alert_id, shownAlert?.patient_id])
 
   // Switching scenario or backend starts clean.
   useEffect(() => {
@@ -252,10 +302,16 @@ export function DemoStage({ state, backend, mode, now }: Props) {
                 eyesClosed={frame?.eyesClosed ?? false}
                 t={frame?.t ?? 0}
               />
-              {frame?.phase === 'asking' && (
-                <div className="absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent">
-                  {PROMPT[language]}
+              {help && frame?.phase !== 'asking' ? (
+                <div className="absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={help.language}>
+                  {help.text}
                 </div>
+              ) : (
+                frame?.phase === 'asking' && (
+                  <div className="absolute inset-x-2 bottom-2 rounded-lg bg-accent p-2 text-center text-[13px] leading-5 text-on-accent" lang={language}>
+                    {PROMPT[language]}
+                  </div>
+                )
               )}
             </div>
             <div className="flex min-w-0 flex-col gap-4">
@@ -302,6 +358,7 @@ export function DemoStage({ state, backend, mode, now }: Props) {
             <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">Waiting for the ward to load…</p>
           )}
           <Measured timings={timings} acked={shownAlert?.status === 'acked'} />
+          {frame?.phase === 'done' && alertId && <HandoverCard backend={backend} patientId={scenario.patientId} auto />}
           {frame?.phase === 'alerted' && (
             <p className="rounded-xl bg-attention-soft p-4 text-sm ring-1 ring-attention">
               Open the alert in the <strong>Open alerts</strong> panel and press <strong>Acknowledge</strong>, as the nurse would.
@@ -315,8 +372,8 @@ export function DemoStage({ state, backend, mode, now }: Props) {
 
 function Services({ live, health }: { live: boolean; health: ServiceHealth | null }) {
   const items: [string, string, boolean | null][] = [
-    ['Gemini', 'writes each alert reason, in English and the patient\'s language', live ? (health?.gemini ?? null) : null],
-    ['ElevenLabs', 'speaks the question to the patient and the alert to the nurse', live ? (health?.elevenlabs ?? null) : null],
+    ['Gemini', 'writes each alert reason and the shift-handover note, in English and the patient\'s language', live ? (health?.gemini ?? null) : null],
+    ['ElevenLabs', 'speaks to the patient (the blink question, "help is coming") and the alert to the nurse', live ? (health?.elevenlabs ?? null) : null],
   ]
   return (
     <ul className="flex flex-wrap gap-2" aria-label="AI services">

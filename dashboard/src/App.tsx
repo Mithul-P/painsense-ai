@@ -59,7 +59,7 @@ export default function App() {
         <div className="order-2 min-w-0 lg:order-1">
           {demo ? (
             <Suspense fallback={<p className="text-secondary">Loading demo</p>}>
-              <DemoStage state={state} backend={backend} mode={mode} now={now} />
+              <DemoStage state={state} backend={backend} mode={mode} now={now} soundOn={soundOn} />
             </Suspense>
           ) : patientId ? (
             <Suspense fallback={<p className="text-secondary">Loading patient</p>}>

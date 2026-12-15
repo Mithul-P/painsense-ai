@@ -4,7 +4,7 @@ import mockTicks from '@shared/mock/ticks.json'
 import type { Backend, ConnectionState } from '../api/backend'
 import type { PainEvent } from '../demo/engine'
 import { reasonLabel } from '../lib/reasons'
-import type { Alert, Confirmation, DashboardMessage, Language, Patient, ReasonCode, Signals, TickMessage } from '../types'
+import type { Alert, Confirmation, DashboardMessage, Handover, Language, Patient, ReasonCode, Signals, TickMessage } from '../types'
 
 // In-browser stand-in for the backend, used when VITE_USE_MOCK=true or when
 // the real backend cannot be reached. It starts from the contract's own
@@ -425,6 +425,37 @@ export class MockBackend implements Backend {
       this.alerts[i] = acked
       this.emit({ type: 'alert_ack', alert_id: alertId, acked_at: acked.acked_at!, acked_by: ackedBy })
       return acked
+    })
+  }
+
+  getHandover(patientId: string, hours = 12): Promise<Handover> {
+    return this.later(() => {
+      const patient = SEED_PATIENTS.find((p) => p.patient_id === patientId)
+      if (!patient) throw new Error(`Unknown patient: ${patientId}`)
+      const since = this.now() - hours * 3600_000
+      const rows = this.alerts.filter((a) => a.patient_id === patientId && Date.parse(a.created_at) >= since)
+      const responses = rows
+        .filter((a) => a.acked_at)
+        .map((a) => (Date.parse(a.acked_at!) - Date.parse(a.created_at)) / 1000)
+        .sort((x, y) => x - y)
+      const median = responses.length ? Math.round(responses[Math.floor(responses.length / 2)]) : null
+      const stats = {
+        alerts: rows.length,
+        confirmed: rows.filter((a) => a.confirmed === 'yes').length,
+        open: rows.filter((a) => a.status === 'open').length,
+        median_response_s: median,
+      }
+      const summary = `${patient.name}: ${stats.alerts} pain alerts in the last ${hours} hours, ${stats.confirmed} confirmed by blinking, ${stats.open} still open. Median response time: ${median === null ? 'none yet' : `${median} seconds`}.`
+      return {
+        patient_id: patientId,
+        generated_at: new Date(this.now()).toISOString(),
+        hours,
+        summary,
+        summary_local: summary,
+        language: patient.language,
+        source: 'template' as const,
+        stats,
+      }
     })
   }
 

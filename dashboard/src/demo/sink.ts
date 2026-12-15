@@ -1,7 +1,7 @@
 import type { Backend } from '../api/backend'
 import { BACKEND_URL, wsUrl } from '../lib/config'
 import { MockBackend } from '../mock/mockBackend'
-import type { Alert, TickMessage } from '../types'
+import type { Alert, HelpComingMessage, TickMessage } from '../types'
 import type { PainEvent } from './engine'
 
 // Where the demo sends what a bedside phone would send.
@@ -14,6 +14,8 @@ export interface DemoSink {
   readonly kind: 'live' | 'mock'
   tick(t: TickMessage): void
   event(e: PainEvent): Promise<Alert>
+  /** Messages the backend sends to the phone (help_coming). Only the live sink receives them. */
+  onHelpComing: ((m: HelpComingMessage) => void) | null
   close(): void
 }
 
@@ -21,11 +23,20 @@ class LiveSink implements DemoSink {
   readonly kind = 'live'
   private ws: WebSocket
   private queue: string[] = []
+  onHelpComing: ((m: HelpComingMessage) => void) | null = null
 
   constructor(patientId: string) {
     this.ws = new WebSocket(wsUrl(`/ws/bedside/${encodeURIComponent(patientId)}`))
     this.ws.onopen = () => {
       for (const m of this.queue.splice(0)) this.ws.send(m)
+    }
+    this.ws.onmessage = (e) => {
+      try {
+        const m = JSON.parse(String(e.data)) as HelpComingMessage
+        if (m.type === 'help_coming') this.onHelpComing?.(m)
+      } catch {
+        /* not JSON: ignore */
+      }
     }
   }
 
@@ -52,6 +63,7 @@ class LiveSink implements DemoSink {
 
 class MockSink implements DemoSink {
   readonly kind = 'mock'
+  onHelpComing: ((m: HelpComingMessage) => void) | null = null
   constructor(private mock: MockBackend, private patientId: string) {
     mock.direct(patientId, true)
   }
@@ -74,6 +86,17 @@ export interface ServiceHealth {
   gemini: boolean
   elevenlabs: boolean
   firebase: boolean
+}
+
+/** The bedside question as ElevenLabs audio (a blob URL), or null when the backend has no voice (204). */
+export async function fetchPromptAudio(patientId: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${BACKEND_URL}/api/tts/prompt?patient_id=${encodeURIComponent(patientId)}`)
+    if (r.status !== 200) return null
+    return URL.createObjectURL(await r.blob())
+  } catch {
+    return null
+  }
 }
 
 /** Which AI services the backend has switched on (null = backend not reachable). */

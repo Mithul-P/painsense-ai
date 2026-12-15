@@ -9,6 +9,7 @@ import { clockTime, formatDuration, responseTime } from '../lib/time'
 import { connectivity, HISTORY_MS, type WardState } from '../state/ward'
 import type { Alert } from '../types'
 import { BedsideStatus } from './BedsideStatus'
+import { HandoverCard } from './HandoverCard'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
 
@@ -159,6 +160,8 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
         </div>
         <p className="mt-3 text-[13px] text-muted">Kept in this browser only, from readings received since the page opened. Yellow lines mark alerts.</p>
       </section>
+
+      <HandoverCard backend={backend} patientId={patientId} />
 
       <section aria-labelledby="history-title" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -126,3 +126,27 @@ export interface HealthResponse {
   elevenlabs: boolean
   firebase: boolean
 }
+
+/** Shift-handover note for one patient (GET /api/patients/{id}/handover). */
+export interface Handover {
+  patient_id: string
+  generated_at: Timestamp
+  hours: number
+  summary: string
+  summary_local: string
+  language: Language
+  source: 'gemini' | 'template'
+  stats: { alerts: number; confirmed: number; open: number; median_response_s: number | null }
+}
+
+/** Backend -> bedside phone after an acknowledgement (the demo listens as the phone). */
+export interface HelpComingMessage {
+  type: 'help_coming'
+  patient_id: string
+  alert_id: string
+  acked_by: string
+  language: Language
+  text: string
+  audio_url: string | null
+  ts: Timestamp
+}
