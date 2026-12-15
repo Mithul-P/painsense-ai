@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 
 from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
 from ..services import phrases
+from ..services.explain import Explainer
 
 router = APIRouter(prefix="/api")
 
@@ -81,15 +82,18 @@ async def check_integration(request: Request, provider: Literal["gemini", "eleve
                     if s.settings.adaption_dataset_id:
                         ds = await client.get(f"/api/v1/datasets/{UUID(s.settings.adaption_dataset_id)}/status")
                         progress["dataset_status"] = str(ds.json().get("status", "unknown")) if ds.is_success else f"unavailable ({ds.status_code})"
+                        ok = ok and ds.is_success
                     if s.settings.adaption_experiment_id:
                         run = await client.get(f"/api/v1/autoscientist/{UUID(s.settings.adaption_experiment_id)}")
                         progress["run_status"] = str(run.json().get("status", "unknown")) if run.is_success else f"unavailable ({run.status_code})"
+                        ok = ok and run.is_success
                     s.adaption_progress = progress
             elif provider == "gemini":
                 event = PainEvent(patient_id="integration-test", ts=utc_now(), score=7.0,
                                   signals=Signals(face=.8, body=.5, sound=.7), reasons=["brow_lowering"],
                                   duration_s=10, confirmed="no_response")
-                result = await s.explainer.explain(event, "en", timeout_s=8)
+                diagnostic = Explainer(s.settings.gemini_api_key, s.settings.gemini_model, 12)
+                result = await diagnostic.explain(event, "en", timeout_s=12)
                 ok = result.source == "gemini"
             else:
                 lang = provider.split("_", 1)[1]
