@@ -355,7 +355,7 @@ async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof epis
   const now = performance.now();
   const reasons = [...ep.reasons];
   const event = buildPainEvent(PATIENT_ID, new Date(), ep.peakScore, ep.peakSignals, sortReasons(reasons), (now - episodeStart) / 1000, confirmed);
-  ui.askText.textContent = confirmed === "yes" ? "Thank you. Help is coming." : "Calling the caregiver.";
+  ui.askText.textContent = confirmed === "yes" ? "Thank you. Sending a caregiver alert." : "Sending a caregiver alert.";
   setTimeout(() => (ui.ask.hidden = true), 3000);
 
   // Back to watching (or to calibrating, if a test alert interrupted calibration).
@@ -368,7 +368,7 @@ async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof epis
     renderStatus();
   });
   statusNote = ok ? `delivered (${confirmed === "yes" ? "confirmed by blinking" : "no response from patient"})` : "could not be delivered";
-  console.info("Pain event", ok ? "sent" : "NOT sent", event);
+  console.info("Pain event", ok ? "sent" : "NOT sent");
   renderStatus();
 }
 
