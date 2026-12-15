@@ -2,6 +2,8 @@
 
 from typing import Annotated
 
+from pydantic import BaseModel
+
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
@@ -9,6 +11,19 @@ from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessa
 from ..services import phrases
 
 router = APIRouter(prefix="/api")
+
+
+class ServiceStatus(BaseModel):
+    registered_patients: int
+    connected_bedsides: int
+    connected_dashboards: int
+    open_alerts: int
+    storage: str
+    gemini_configured: bool
+    elevenlabs_configured: bool
+    external_services_verified: bool = False
+    clinical_validation: bool = False
+
 
 
 def _state(request: Request):
@@ -19,6 +34,22 @@ def _state(request: Request):
 async def health(request: Request) -> Health:
     s = _state(request)
     return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=s.repo.persistent)
+
+
+@router.get("/status", response_model=ServiceStatus, summary="Operational status for the demo")
+async def service_status(request: Request) -> ServiceStatus:
+    s = _state(request)
+    patients = await s.repo.list_patients()
+    open_alerts = await s.repo.open_alerts()
+    return ServiceStatus(
+        registered_patients=len(patients),
+        connected_bedsides=len(s.manager.online_patients()),
+        connected_dashboards=len(s.manager.dashboards),
+        open_alerts=len(open_alerts),
+        storage="firestore" if s.repo.persistent else "memory",
+        gemini_configured=s.explainer.enabled,
+        elevenlabs_configured=s.voice.enabled,
+    )
 
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
@@ -69,7 +100,10 @@ async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
     alert = await s.repo.get_alert(alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail=f"Unknown alert: {alert_id}")
-    return await s.alerts.acknowledge(alert, body.acked_by)
+    try:
+        return await s.alerts.acknowledge(alert, body.acked_by)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Alert no longer exists") from None
 
 
 @router.get(
