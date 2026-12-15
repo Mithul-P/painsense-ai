@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
             "PainSense backend ready. Gemini: %s, ElevenLabs: %s, storage: %s",
             f"on ({settings.gemini_model})" if app.state.explainer.enabled else "off (template sentences)",
             f"on ({settings.elevenlabs_model})" if app.state.voice.enabled else "off (audio_url null, prompt 204)",
-            "Firestore" if app.state.repo.persistent else "in-memory",
+            getattr(app.state.repo, "storage_name", "Firestore" if app.state.repo.persistent else "in-memory"),
         )
         warm = asyncio.create_task(_warm_prompts(app.state.voice)) if app.state.voice.enabled else None
         yield
