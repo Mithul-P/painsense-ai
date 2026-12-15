@@ -26,3 +26,6 @@ backend/audio_cache/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private local account and patient databases
+backend/data/
