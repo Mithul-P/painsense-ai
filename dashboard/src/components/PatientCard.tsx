@@ -1,4 +1,5 @@
-import { BellRing } from 'lucide-react'
+import { BellRing, UserRound, ScanFace, Activity, AudioLines } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { patientHref } from '../hooks/useHashRoute'
 import { CONDITION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
 import { since } from '../lib/time'
@@ -20,14 +21,14 @@ interface Props {
 export function PatientCard({ live, alert, now }: Props) {
   const { patient, lastTick } = live
   const status = connectivity(live, now)
-  const quiet = status === 'offline' || status === 'stale'
+  const quiet = status !== 'online'
 
   return (
     <a
       href={patientHref(patient.patient_id)}
       aria-label={`${patient.name}, ${patient.bed}${alert ? ', open pain alert' : ''}. Open details`}
       className={[
-        'group flex flex-col overflow-hidden rounded-2xl bg-card transition-colors duration-150',
+        'clinical-card group flex flex-col overflow-hidden rounded-2xl bg-card transition-colors duration-150',
         alert ? 'ring-[3px] ring-attention' : 'ring-1 ring-line hover:ring-line-strong',
       ].join(' ')}
     >
@@ -42,9 +43,10 @@ export function PatientCard({ live, alert, now }: Props) {
 
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate text-lg leading-6 font-medium">{patient.name}</h3>
-            <p className="text-sm text-secondary">{patient.bed}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="shrink-0 rounded-xl bg-raised p-2.5 text-accent-text"><UserRound size={20} aria-hidden="true" /></span>
+            <div className="min-w-0"><h3 className="truncate text-lg leading-6 font-medium">{patient.name}</h3>
+            <p className="text-sm text-secondary">{patient.bed}</p></div>
           </div>
           <p className="shrink-0 pt-0.5 text-right text-[13px] leading-5 text-muted">
             {CONDITION_LABEL[patient.condition]}
@@ -54,11 +56,16 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
 
         <div className={quiet ? 'opacity-50' : undefined}>
-          <ScoreGauge score={lastTick ? lastTick.score : null} />
+          <ScoreGauge score={!quiet && lastTick ? lastTick.score : null} />
         </div>
 
+        <div className="grid grid-cols-3 gap-2">
+          <Signal label="Face" value={!quiet ? lastTick?.signals.face : undefined} icon={<ScanFace size={15} />} />
+          <Signal label="Movement" value={!quiet ? lastTick?.signals.body : undefined} icon={<Activity size={15} />} />
+          <Signal label="Sound" value={!quiet ? lastTick?.signals.sound : undefined} icon={<AudioLines size={15} />} />
+        </div>
         <div className="min-h-[60px]">
-          <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No pain cues' : 'No readings yet'} />
+          <Reasons codes={!quiet ? lastTick?.reasons ?? [] : []} empty={quiet ? 'No current readings' : lastTick ? 'No cues detected' : 'No readings yet'} />
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
@@ -71,5 +78,18 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
       </div>
     </a>
+  )
+}
+
+function Signal({ label, value, icon }: { label: string; value?: number; icon: ReactNode }) {
+  const percent = value === undefined ? null : Math.round(Math.max(0, Math.min(1, value)) * 100)
+  return (
+    <div className="rounded-xl bg-raised p-2">
+      <span className="flex items-center gap-1 text-[11px] text-secondary">{icon}{label}</span>
+      <span className="mt-1 block text-sm font-medium tabular-nums">{percent === null ? '—' : percent + '%'}</span>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line-strong" aria-hidden="true">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${percent ?? 0}%` }} />
+      </div>
+    </div>
   )
 }
