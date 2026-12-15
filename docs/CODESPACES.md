@@ -1,6 +1,6 @@
 # Run PainSense AI in GitHub Codespaces
 
-This is a development and hackathon demo environment, not a clinical deployment. Use synthetic patients and consenting adult volunteers only. Keep all forwarded ports private. Nurses sign in with an account: the invite code is in `backend/data/invite_code.txt` after the first start (see [LIVE_WARD.md](LIVE_WARD.md)).
+This is a development and hackathon demo environment, not a clinical deployment. Use synthetic patients and consenting adult volunteers only. Keep all forwarded ports private. Nurses sign in with an account they create on the dashboard, with a password of at least 6 characters (see [LIVE_WARD.md](LIVE_WARD.md)).
 
 ## Existing Codespace
 
