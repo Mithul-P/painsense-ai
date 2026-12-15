@@ -22,7 +22,7 @@ import { blendshapeMap, loadVision, type FaceLandmarkerResult, type PoseLandmark
 import { keepScreenAwake } from "./wakeLock";
 
 const params = new URLSearchParams(location.search);
-const PATIENT_ID = params.get("patient") || "bed-01";
+let PATIENT_ID = params.get("patient") || "";
 const DEBUG = params.get("debug") === "1";
 const FRONT_CAMERA = params.get("camera") !== "back";
 const BACKEND = resolveBackendUrl(import.meta.env.VITE_BACKEND_URL, location);
@@ -71,6 +71,8 @@ const blinks = new BlinkCounter();
 let listeningForBlinks = false;
 
 let monitoringStartedAt = 0;
+let monitoringSocket: TickSocket | null = null;
+let activeStream: MediaStream | null = null;
 /** Ready to watch: face calibrated, or waited long enough without a face (body + sound only). */
 const readyToWatch = (now: number) =>
   baseline.calibrated || now - monitoringStartedAt >= CONFIG.face.watchWithoutFaceAfterMs;
@@ -85,27 +87,74 @@ let fps = 0;
 
 // ----- startup -----
 async function init(): Promise<void> {
-  const { patients, fromBackend } = await loadPatients(BACKEND);
-  const patient = patients.find((p) => p.patient_id === PATIENT_ID);
-  if (patient) {
-    language = patient.language;
-    ui.patient.textContent = `${patient.name} · ${patient.bed} · ${language.toUpperCase()}`;
-  } else {
-    ui.patient.textContent = `${PATIENT_ID} (unknown patient, using English)`;
-  }
-  if (!fromBackend) ui.startNote.textContent = "Backend not reachable: using the built-in sample patient list.";
-
-  const socket = new TickSocket(wsUrlFor(BACKEND, PATIENT_ID));
-  socket.onStatus = (online) => {
-    backendOnline = online;
-    ui.backend.textContent = online ? "backend connected" : "backend offline";
-    ui.backend.className = `pill ${online ? "online" : "offline"}`;
-    renderStatus();
+  const loginForm = $<HTMLFormElement>("bedside-login");
+  const picker = $("patient-picker");
+  const select = $<HTMLSelectElement>("patient-select");
+  const logout = $<HTMLButtonElement>("bedside-logout");
+  ui.startBtn.disabled = true;
+  const showPatients = async () => {
+    const { patients, fromBackend } = await loadPatients(BACKEND);
+    if (!fromBackend) {
+      ui.startNote.textContent = "Patient records unavailable. Check the backend and reload.";
+      return;
+    }
+    loginForm.hidden = true;
+    picker.hidden = false;
+    logout.hidden = false;
+    select.replaceChildren(new Option("Select a patient", ""));
+    patients.forEach(p => select.add(new Option(p.name + " · " + p.bed, p.patient_id)));
+    select.value = patients.some(p => p.patient_id === PATIENT_ID) ? PATIENT_ID : "";
+    const update = () => {
+      const p = patients.find(p => p.patient_id === select.value);
+      PATIENT_ID = p?.patient_id ?? "";
+      ui.startBtn.disabled = !p;
+      if (p) {
+        language = p.language;
+        ui.patient.textContent = p.name + " · " + p.bed + " · " + language.toUpperCase();
+        ui.startNote.textContent = "";
+      } else {
+        ui.patient.textContent = "No patient selected";
+        ui.startNote.textContent = patients.length ? "Choose a registered patient." : "No patients registered. Add one on the caregiver dashboard and reload.";
+      }
+    };
+    select.onchange = update;
+    update();
   };
-  socket.connect();
-  setInterval(() => {
-    socket.send(buildTick(PATIENT_ID, new Date(), current.score, current.signals, current.reasons));
-  }, CONFIG.network.tickEveryMs);
+  loginForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const submit = loginForm.querySelector<HTMLButtonElement>("button")!;
+    submit.disabled = true;
+    try {
+      const res = await fetch(BACKEND + "/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.fromEntries(new FormData(loginForm)))});
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(typeof error.detail === "string" ? error.detail : "Sign-in failed");
+      }
+      loginForm.reset();
+      await showPatients();
+    } catch (error) {
+      ui.startNote.textContent = error instanceof Error ? error.message : "Sign-in failed";
+    } finally { submit.disabled = false; }
+  };
+  logout.onclick = async () => {
+    activeStream?.getTracks().forEach(t => t.stop());
+    monitoringSocket?.close();
+    try {
+      const res = await fetch(BACKEND + "/api/auth/logout", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+      if (res.ok || res.status === 401) location.reload();
+      else throw new Error("Sign-out failed");
+    } catch {
+      alert("Monitoring stopped. Could not sign out; check the connection and try again.");
+    }
+  };
+  try {
+    const me = await fetch(BACKEND + "/api/auth/me");
+    if (me.ok) await showPatients();
+    else if (me.status === 401) { loginForm.hidden = false; ui.startNote.textContent = "Sign in before selecting a patient."; }
+    else throw new Error("Backend unavailable");
+  } catch {
+    ui.startNote.textContent = "Backend unavailable. Check the connection and reload.";
+  }
 
   if (DEBUG) {
     ui.debug.hidden = false;
@@ -122,6 +171,7 @@ async function init(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  if (!PATIENT_ID) return;
   ui.startBtn.disabled = true;
   ui.startNote.textContent = "Asking for camera and microphone…";
   let stream: MediaStream;
@@ -136,6 +186,7 @@ async function start(): Promise<void> {
     ui.startNote.textContent = `Camera/microphone blocked: ${(err as Error).message}. On a phone the page must be opened over https.`;
     return;
   }
+  activeStream = stream;
   video.srcObject = stream;
   await video.play();
   if (FRONT_CAMERA) video.parentElement!.classList.add("mirror");
@@ -160,6 +211,7 @@ async function start(): Promise<void> {
     vision = await loadVision();
   } catch (err) {
     ui.startBtn.disabled = false;
+    stream.getTracks().forEach(t => t.stop());
     ui.startNote.textContent = `Could not load the vision models: ${(err as Error).message}`;
     return;
   }
@@ -168,6 +220,30 @@ async function start(): Promise<void> {
   ui.start.hidden = true;
   phase = "calibrating";
   monitoringStartedAt = performance.now();
+  const socket = new TickSocket(wsUrlFor(BACKEND, PATIENT_ID));
+  monitoringSocket = socket;
+  socket.onStatus = (online) => {
+    backendOnline = online;
+    ui.backend.textContent = online ? "backend connected" : "backend offline";
+    ui.backend.className = `pill ${online ? "online" : "offline"}`;
+    renderStatus();
+  };
+  socket.connect();
+  setInterval(() => {
+    if (phase === "watching" || phase === "asking") {
+      socket.send(buildTick(PATIENT_ID, new Date(), current.score, current.signals, current.reasons));
+    }
+  }, CONFIG.network.tickEveryMs);
+  setInterval(async () => {
+    try {
+      const res = await fetch(BACKEND + "/api/auth/me");
+      if (res.status === 401) {
+        stream.getTracks().forEach(t => t.stop());
+        socket.close();
+        location.reload();
+      }
+    } catch { /* keep the local monitoring screen, clearly showing offline status */ }
+  }, 15000);
   const overlay = DEBUG ? new Overlay($<HTMLCanvasElement>("overlay")) : null;
   // A timer, not requestAnimationFrame: animation frames stop completely when the page is
   // covered or hidden, timers only slow down, so monitoring keeps going.
