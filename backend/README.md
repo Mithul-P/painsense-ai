@@ -3,8 +3,9 @@
 The hub between the bedside phones and the caregiver dashboards. It:
 
 1. receives a **tick** (pain score) from each bedside phone every second and passes it straight on to every open dashboard, so the live gauges move;
-2. receives a **pain event** when the phone has finished the blink check, turns it into an **alert** with a plain-language sentence (Gemini) and a voice clip (ElevenLabs), saves it (Firestore), and pushes it to every dashboard, all within about 3 seconds;
-3. records who **acknowledged** each alert, and when.
+2. receives a **pain event** as soon as the phone's alert rule fires, turns it into an **alert** with a plain-language sentence (Gemini) and a voice clip (ElevenLabs), saves it (Firestore), and pushes it to every dashboard, all within about 3 seconds;
+3. adds the **patient's answer** (the blink check) to the alert when it arrives;
+4. records who **acknowledged** each alert and when, and whether it was **real pain or a false alarm**.
 
 It never receives video or audio from the phone, only numbers and short reason labels.
 Every message format comes from [`shared/CONTRACT.md`](../shared/CONTRACT.md); this backend follows it exactly.
@@ -55,11 +56,11 @@ Useful options: `simulate.py --patient bed-02 --loops 5 --interval 0.5 --confirm
 |---|---|
 | `app/main.py` | Creates the FastAPI app. On startup it picks storage, switches Gemini/ElevenLabs on if their keys exist, and logs what is on and what is in fallback mode. It also sets up CORS (which websites may call the API). |
 | `app/config.py` | Reads settings from environment variables or `backend/.env` (pydantic-settings). Every setting has a safe default. |
-| `app/models.py` | Pydantic models that mirror the contract: `Patient`, `Signals`, `Tick`, `PainEvent`, `Alert`, `AckRequest`, `Health` and the six dashboard WebSocket messages (snapshot with its `BedsideEntry` list, alert, alert_ack, patient, bedside_status, plus forwarded ticks). Reason codes, languages, conditions and confirmations are fixed lists (`Literal`), and unknown fields are rejected, so anything off-contract gets a `422`. Timestamps are always sent as `2026-12-15T21:04:05.123Z`. |
-| `app/routes/api.py` | The REST endpoints: patients, events, alerts, ack, bedside voice prompt, alert audio and health. |
+| `app/models.py` | Pydantic models that mirror the contract: `Patient`, `Signals`, `Tick`, `PainEvent`, `Alert`, `AckRequest`, `ConfirmationRequest`, `OutcomeRequest`, `Health` and the dashboard WebSocket messages (snapshot with its `BedsideEntry` list, alert, alert_update, alert_ack, patient, bedside_status, plus forwarded ticks). Reason codes, languages, conditions and confirmations are fixed lists (`Literal`), and unknown fields are rejected, so anything off-contract gets a `422`. Timestamps are always sent as `2026-12-15T21:04:05.123Z`. |
+| `app/routes/api.py` | The REST endpoints: patients, events, alerts, the patient's answer, ack, outcome, bedside voice prompt, alert audio and health. |
 | `app/routes/ws.py` | The two WebSockets: `/ws/bedside/{patient_id}` (phones) and `/ws/dashboard` (caregiver screens). |
-| `app/connections.py` | `ConnectionManager`: remembers which dashboards and phones are connected, and sends to all dashboards at once. A dashboard that vanished is dropped quietly, so it can't block the others. |
-| `app/services/alerts.py` | The alert pipeline: explain → voice → save → broadcast, inside one time budget, with each step timed in the log. Also the acknowledge step. |
+| `app/connections.py` | `ConnectionManager`: remembers which dashboards and phones are connected, and sends to all dashboards at once. A dashboard that vanished is dropped quietly, so it can't block the others. Messages that arrive while a dashboard is still getting its snapshot are held and sent right after it, so no alert is missed. |
+| `app/services/alerts.py` | The alert pipeline: explain → voice → save → broadcast, inside one time budget, with each step timed in the log. Also the patient's answer, acknowledge and outcome. A repeated `event_id` returns the alert that already exists. |
 | `app/services/explain.py` | The alert sentence. With a key: one Gemini call returns JSON with the English sentence and its translation. Otherwise, or on any error: a template sentence. |
 | `app/services/phrases.py` | **Every fixed phrase in English, Tamil and Hindi** in one place: the template words and the bedside question. Edit translations here. |
 | `app/services/voice.py` | ElevenLabs text-to-speech. Saves alert clips and the cached bedside question in `audio_cache/`. |
@@ -119,6 +120,8 @@ POST /api/events
   └─ reply 201 with the alert
 ```
 
+The voice clip starts with the bed: *"Ward 3, Bed 1. Possible pain: …"*. It is in English; set `ALERT_VOICE=patient` for the patient's language. The patient's name is left out on purpose, because the text is sent to ElevenLabs.
+
 Each alert writes one log line with its timings, for example:
 
 ```
@@ -130,7 +133,7 @@ If Gemini and ElevenLabs both hang, the alert still goes out in under ~3 s, with
 ## WebSockets
 
 - **`/ws/bedside/{patient_id}`**: the phone sends one tick per second. Each tick is validated and forwarded unchanged to every dashboard. Bad ticks (wrong format, or a different `patient_id` from the URL) are logged and skipped; the connection stays open. Unknown patients are closed with code `4404`. The first phone for a bed broadcasts `bedside_status online: true`; when the last one leaves, `online: false`.
-- **`/ws/dashboard`**: on connect, it sends `snapshot`: all patients, open alerts, and `bedsides`, which says for every patient whether a phone is online and gives the latest tick seen (kept in memory by `connections.py`). After that come live `tick`, `alert`, `alert_ack`, `patient` and `bedside_status` messages.
+- **`/ws/dashboard`**: on connect, it sends `snapshot`: all patients, open alerts, and `bedsides`, which says for every patient whether a phone is online and gives the latest tick seen (kept in memory by `connections.py`). After that come live `tick`, `alert`, `alert_update`, `alert_ack`, `patient` and `bedside_status` messages.
 
 ## Fallbacks
 

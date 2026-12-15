@@ -1,7 +1,7 @@
 # PainSense AI
 
 An AI pain detector for patients who can't speak up: stroke, dementia, non-verbal autistic children and ICU patients.
-A phone by the bed watches face, body and sound. When it detects likely pain, it asks the patient to blink twice to confirm, then alerts the caregiver within 10 seconds.
+A phone by the bed watches face, body and sound. When it detects likely pain, it alerts the caregiver at once, then asks the patient to blink twice to confirm and adds the answer to the alert.
 
 Team **Hack Nexus**, Rajalakshmi Engineering College. Unscripted HealthTech Buildathon 2026, Track 03.
 

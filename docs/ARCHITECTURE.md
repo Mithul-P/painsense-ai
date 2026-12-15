@@ -9,14 +9,15 @@ camera ─→ MediaPipe Pose  ─→ body  0–1 ─┼─→ Fusion ─→ scor
 mic    ─→ YAMNet          ─→ sound 0–1 ─┘     │
                                               ├─ every 1 s: tick ───────→ /ws/bedside ─→ forward ─→ /ws/dashboard → live gauge
                                               │
-                          score ≥ 6 for 10 s ─┤
-                                              ├─ ask "Blink twice for yes" (voice from /api/tts/prompt)
-                                              ├─ count blinks (Face Landmarker eye blendshapes)
-                                              └─ POST /api/events ─→ Gemini: plain-language reason
-                                                                    ElevenLabs: voice clip
-                                                                    Firebase: save alert
-                                                                    ─→ /ws/dashboard → alert pop-up + voice
-                                                                                       Acknowledge → POST /api/alerts/{id}/ack
+  score ≥ 6 for 10 s, or ≥ 8 for 5 s ─────────┤
+                                              ├─ POST /api/events ─→ Gemini: plain-language reason
+                                              │                     ElevenLabs: voice clip
+                                              │                     Firebase: save alert
+                                              │                     ─→ /ws/dashboard → alert + voice
+                                              │                                        "I'm on my way" → POST /api/alerts/{id}/ack
+                                              │                                        "Real pain" / "False alarm" → POST /api/alerts/{id}/outcome
+                                              └─ at the same time: ask "Blink twice for yes", count blinks
+                                                 ─→ POST /api/alerts/{id}/confirmation → the answer joins the alert
 ```
 
 The message formats are defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md).
@@ -36,16 +37,25 @@ The message formats are defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md)
 **Fusion engine:** a scoring scheme based on **PAINAD** (Pain Assessment in Advanced Dementia), the scale nurses already use. Version 1 is a weighted rule:
 
 ```
-score = 10 × (0.45 × face + 0.25 × body + 0.30 × sound), smoothed over ~5 s
+together      = 10 × (0.45 × face + 0.25 × body + 0.30 × sound)
+face alone    = 10 × 0.85 × face
+without face  = 10 × 0.85 × (0.25 × body + 0.30 × sound) / 0.55
+score         = the highest of the three, smoothed over 3 s
 ```
+
+**Why the highest of three:** patients show pain in different ways. With the first line alone, the strongest possible face reaches only 4.5, so a patient who grimaces but cannot move or make a sound would never raise an alert. Now a strong face is enough, and so are strong movement and sound together, for example after a stroke that leaves the face stiff. Sound alone stays below 6 on purpose: it may come from the next bed. Face alone needs at least two signs, one of them lowered brows or a wrinkled nose, so sleeping or laughing does not call a nurse.
 
 **Face out of view:** when no face is detected (the patient turned away, or a blanket covers it), `face` is reported as 0 and the weights are shared between the remaining signals: `score = 10 × (0.25 body + 0.30 sound) / 0.55`. Without this, body and sound together could never pass 5.5, so a patient facing the wall could never raise an alert. The blink check can't see the eyes then either, so such alerts arrive as `no_response`.
 
 Rules come first because every alert can be explained ("brow lowering + groaning for 40 s"), and nurses trust an explanation more than a bare number. The trained classifier (Part 5) replaces the fixed weights later.
 
-**Alert rule:** the smoothed score must stay ≥ 6 for 10 seconds, followed by a 5-minute cooldown per patient. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
+**Alert rule:** the smoothed score must stay ≥ 6 for 10 seconds, or ≥ 8 for 5 seconds, so severe pain does not wait as long. A 5-minute cooldown per patient follows. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
 
-**Blink-to-confirm:** the phone plays "Are you in pain? Blink twice for yes" in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**. No answer still sends the alert, because some patients cannot respond.
+**Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then plays "Are you in pain? Blink twice for yes" in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
+
+**Never lose an alert:** the phone stores each alert, gives it an id and retries until the backend accepts it, also after a reload. The id makes retries safe: the same alert is never created twice. While an alert is stuck, the phone itself says "Please call a nurse".
+
+**Feedback:** after a visit the caregiver presses **Real pain** or **False alarm**. The ward screen shows how many alerts were real, and the answers are labelled data for a later model.
 
 ## Part 2: Backend (`backend/`)
 
@@ -77,7 +87,7 @@ Rules come first because every alert can be explained ("brow lowering + groaning
 | **Tailwind CSS** | Styling | Fast to build consistent designs; the blue and yellow theme is defined once in the config. |
 | **Recharts** | Score-over-time chart | Simple React charting library. |
 
-**Look:** blue and yellow, polished following the [heydamir/unslop](https://github.com/heydamir/unslop) guide.
+**Look:** navy and yellow brand, with green, amber and red for calm, watch and pain on both screens. Polished following the [heydamir/unslop](https://github.com/heydamir/unslop) guide.
 
 ## Part 4: Hosting
 

@@ -1,6 +1,6 @@
 # PainSense bedside page
 
-The web page that runs on the phone by the patient's bed. It watches the patient's **face**, **body** and **sound**, turns them into a **pain score from 0 to 10**, and when the score stays high it **asks the patient to blink twice** and **sends an alert** to the backend.
+The web page that runs on the phone by the patient's bed. It watches the patient's **face**, **body** and **sound**, turns them into a **pain score from 0 to 10**, and when the score stays high it **sends an alert** to the backend and **asks the patient to blink twice** to confirm.
 
 Video and audio are analysed inside the browser and never leave the phone. Only numbers and short reason labels are sent, in the formats defined in [`shared/CONTRACT.md`](../shared/CONTRACT.md).
 
@@ -15,10 +15,10 @@ copy .env.example .env      # optional; the default backend is http://localhost:
 npm run dev
 ```
 
-Open **http://localhost:5174/?patient=bed-01&debug=1**, tap **Start monitoring** and allow the camera and microphone.
+Open **http://localhost:5174/?patient=bed-01&debug=1**, check the patient, tap **Start watching** and allow the camera and microphone.
 
-- Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Calibrating…").
-- With `debug=1` you see the face mesh (blue) and body skeleton (yellow) over the video, raw cue values, and a **Test alert** button that runs the ask → blink → send flow immediately.
+- Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Learning the relaxed face").
+- With `debug=1` you see the face mesh (blue) and body skeleton (yellow) over the video, raw cue values, and a **Send a test alert** button that runs the alert → ask → blink flow immediately.
 - Frown hard, squeeze your eyes, wrinkle your nose: the **Face** bar and the score rise. Sway side to side: **Body** rises. Groan or cry: **Sound** rises.
 
 No backend yet? Run the built-in stand-in in a second terminal:
@@ -70,18 +70,30 @@ npm run dev:https
 
 ```
 camera ─→ Face Landmarker ─→ 52 blendshapes ─→ change from neutral face ─→ face  0–1 ─┐
-camera ─→ Pose Landmarker ─→ 33 body points ─→ restless / guarding / rocking ─→ body 0–1 ─┼─→ score = 10 × (0.45 face + 0.25 body + 0.30 sound)
-mic    ─→ 16 kHz mono ─→ YAMNet ─→ groan / cry / scream / gasp ─→ sound 0–1 ────────────┘         │  averaged over 5 s
+camera ─→ Pose Landmarker ─→ 33 body points ─→ restless / guarding / rocking ─→ body 0–1 ─┼─→ score 0–10 (see below)
+mic    ─→ 16 kHz mono ─→ YAMNet ─→ groan / cry / scream / gasp ─→ sound 0–1 ────────────┘         │  averaged over 3 s
                                                                                                    ├─ every 1 s: tick → ws /ws/bedside/{id}
-                                                                                                   └─ ≥ 6 for 10 s → ask → count blinks → POST /api/events
+                                                                                                   └─ ≥ 6 for 10 s, or ≥ 8 for 5 s → POST /api/events → ask → count blinks → send the answer
 ```
 
 1. **Every video frame** (about 30 per second) goes to the face model; every second frame also goes to the pose model.
-2. **Four times a second** the page averages the last second of cues into the three signals, computes the raw score, and averages the last 5 seconds of raw scores into the **smoothed score** you see.
+2. **Four times a second** the page averages the last second of cues into the three signals, computes the raw score, and averages the last 3 seconds of raw scores into the **smoothed score** you see.
 3. **Once a second** it sends that score as a `tick` over the WebSocket, so the caregiver dashboard's gauge moves.
-4. When the smoothed score stays **≥ 6 for 10 seconds**, it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language, watches for **two deliberate blinks within 8 seconds**, then sends one `pain_event` with `confirmed: "yes"` or `"no_response"`. No answer still sends the alert, because some patients cannot respond. Then there are **no new alerts for 5 minutes**.
+4. When the smoothed score stays **≥ 6 for 10 seconds, or ≥ 8 for 5 seconds**, it sends a `pain_event` with `confirmed: "pending"`, so the nurse is called straight away. At the same time it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language and watches for **two deliberate blinks within 8 seconds**. The answer (`"yes"` or `"no_response"`) follows through `POST /api/alerts/{id}/confirmation`. Then there are **no new alerts for 5 minutes**.
 
-If the backend is down the page says **"backend offline"**, keeps scoring, reconnects by itself (waits 1 s, 2 s, 4 s … up to 30 s), and retries an unsent alert up to 5 times.
+If the backend is down the page says **"Nurse station offline"**, keeps scoring and reconnects by itself (waits 1 s, 2 s, 4 s … up to 30 s). An alert that cannot be delivered is kept in the phone's storage and retried until it gets through, also after a reload. Meanwhile the phone shows *"The alert has not reached the nurse station. Please call a nurse."* An alert older than an hour is dropped, because "possible pain now" would no longer be true.
+
+### The score
+
+The raw score is the **highest of three readings**, because patients show pain in different ways:
+
+| Reading | Formula | For example |
+|---|---|---|
+| All signs together | `10 × (0.45 face + 0.25 body + 0.30 sound)` | Grimacing and groaning |
+| Face alone | `10 × 0.85 × face` | A patient who cannot move or make a sound |
+| Body and sound without the face | `10 × 0.85 × (0.25 body + 0.30 sound) / 0.55` | A face left stiff by a stroke |
+
+Sound alone or movement alone never passes 6: it may be the next bed, or someone turning over. Face alone counts only when the face clearly shows pain: at least two signs, one of them lowered brows or a wrinkled nose. Closed eyes alone are sleep, and narrow eyes with a raised lip are a laugh.
 
 ### Face: what counts as a pain face
 
@@ -133,7 +145,7 @@ Noise suppression and automatic gain are turned **off** on the microphone, becau
 
 A normal blink closes the eyes for about 0.1 s. A **deliberate blink** here means both `eyeBlinkLeft` and `eyeBlinkRight` are at or above 0.5 for **at least 0.2 s** and **at most 2 s** (longer means dozing off, not answering). Eyes count as open again only when both drop below 0.35. This gap stops a flickering value from counting one blink twice.
 
-The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, ElevenLabs). If that returns `204`, fails, or takes over 4 s, the browser's own voice (`speechSynthesis`) reads the contract's text in `en-IN`, `ta-IN` or `hi-IN`. Not every phone has a Tamil voice installed. The question is always shown in large text on screen as well.
+The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, ElevenLabs). If that returns `204`, fails, or takes over 4 s, the browser's own voice (`speechSynthesis`) reads the contract's text in `en-IN`, `ta-IN` or `hi-IN`. Not every phone has a Tamil voice installed; then the page skips speech and gives 3 s to read. The question is always shown in large text on screen as well.
 
 ---
 
@@ -142,11 +154,13 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | Setting | Value | What it means |
 |---|---|---|
 | `fusion.weights` | face 0.45, body 0.25, sound 0.30 | How much each source counts in the score (from `docs/ARCHITECTURE.md`) |
-| `fusion.smoothingWindowMs` | 5000 | The shown score is the average of the last 5 s, so one grimace or cough doesn't spike it |
+| `fusion.aloneFactor` | 0.85 | How much a face alone, or body and sound without the face, counts: about 0.7 passes the alert level |
+| `fusion.smoothingWindowMs` | 3000 | The shown score is the average of the last 3 s, so one grimace or cough doesn't spike it |
 | `fusion.signalWindowMs` | 1000 | Each signal is the average of the last 1 s of frames |
 | `fusion.reasonThreshold` | 0.4 | A cue at this strength or above is listed as a reason |
 | `alert.scoreThreshold` | 6 | Score that starts the alert countdown |
 | `alert.sustainMs` | 10 000 | The score must stay ≥ 6 this long before alerting |
+| `alert.severeThreshold` / `severeSustainMs` | 8 / 5000 | Severe pain: a score ≥ 8 needs only this long |
 | `alert.cooldownMs` | 300 000 | 5 minutes without a new alert after one is sent |
 | `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
 | `face.deadZone` / `fullScaleDelta` | 0.05 / 0.5 | Rise above neutral that is ignored / that counts as full |
@@ -163,9 +177,9 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `network.tickEveryMs` | 1000 | One tick per second |
 | `network.reconnectMinMs` / `reconnectMaxMs` | 1000 / 30 000 | WebSocket reconnect waits (doubling, with a little randomness) |
 | `network.promptTimeoutMs` | 4000 | Time to wait for the backend's voice before using the browser's |
-| `network.eventRetries` | 5 | Extra attempts to send a pain event |
+| `network.alertMaxAgeMs` | 3 600 000 | An undelivered alert is retried until it is one hour old |
 
-**No face in view:** when no face is detected (the patient turned away, or the face is covered), the face weight is shared out between body and sound: `score = 10 × (0.25 body + 0.30 sound) / 0.55`. Without this, body and sound could never pass 5.5, and a patient facing the wall could never raise an alert. The blink check can't see the eyes then either, so such alerts arrive as `no_response`. The status line shows "no face in view, using body and sound".
+**No face in view:** when no face is detected (the patient turned away, or the face is covered), the face weight is shared out between body and sound: `score = 10 × (0.25 body + 0.30 sound) / 0.55`. Without this, body and sound could never pass 5.5, and a patient facing the wall could never raise an alert. The blink check can't see the eyes then either, so such alerts arrive as `no_response`. The page then says "The face is not in view, so it uses movement and sound."
 
 ---
 
@@ -173,12 +187,12 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 | File | What it does |
 |---|---|
-| `index.html` | The page layout: header, video with overlay canvas, score, status, bars, ask banner, start screen |
-| `src/main.ts` | Wires everything together: start-up, camera and mic, the per-frame loop, the 4×/s scoring loop, ticks, and the ask → blink → send flow |
+| `index.html` | The page: the setup screen, the watching screen, the full-screen question and the dark night screen |
+| `src/main.ts` | Wires everything together: setup, camera and mic, the per-frame loop, the 4×/s scoring loop, ticks, the alert → ask → blink flow, and what the screen says |
 | `src/config.ts` | **Every threshold and timing**, in one place |
 | `src/types.ts` | TypeScript versions of the contract's messages and the reason-code lists |
-| `src/fusion.ts` | The score formula, reason picking, the 5 s smoother, and the cue-combining rule. Pure functions |
-| `src/alertRule.ts` | "≥ 6 for 10 s, then 5 min cooldown" |
+| `src/fusion.ts` | The score formula, reason picking, the 3 s smoother, and the cue-combining rule. Pure functions |
+| `src/alertRule.ts` | "≥ 6 for 10 s, or ≥ 8 for 5 s, then 5 min cooldown" |
 | `src/blink.ts` | Deliberate-blink counter and the yes / no-response decision |
 | `src/faceScore.ts` | Blendshapes → five face cues; the neutral-face baseline |
 | `src/bodyScore.ts` | Pose points → restlessness, guarding, rocking |
@@ -187,10 +201,12 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `src/sound.ts` | Microphone capture (AudioWorklet), resampling, running YAMNet every 0.5 s |
 | `src/overlay.ts` | Draws landmarks for `?debug=1` |
 | `src/prompt.ts` | Plays the backend's voice prompt, or speaks the contract text with the browser's voice |
-| `src/net.ts` | Backend address, patient list, WebSocket with reconnect, pain-event POST with retries |
+| `src/net.ts` | Backend address, patient list, WebSocket with reconnect |
+| `src/outbox.ts` | Alerts and answers waiting to be delivered: stored, sent in order, retried until accepted |
+| `src/text.ts` | The words on the screen: replies to the patient in three languages, and plain names for each sign |
 | `src/messages.ts` | Builds `tick` and `pain_event` objects exactly as the contract says (rounded, clamped) |
 | `src/wakeLock.ts` | Keeps the phone screen on (Screen Wake Lock API) |
-| `src/style.css` | Blue and yellow look, large score, responsive layout for phone and laptop |
+| `src/style.css` | Navy and yellow look; green, amber and red for calm, watch and pain, as on the dashboard |
 | `src/data/patients.json` | Copy of `shared/mock/patients.json`, used when the backend is unreachable |
 | `scripts/mock-backend.mjs` | Fake backend for working without the real one |
 | `tests/*.test.ts` | Unit tests (see below) |
@@ -213,10 +229,11 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 46 tests:
+`npm test` runs 63 tests:
 
-- **fusion**: the formula, clamping, reason order, the 5 s smoother, and that a single 1 s spike cannot reach 6.
-- **alert rule**: fires at exactly 10 s, not at 9.75 s; a dip restarts the count; the 5 min cooldown; can fire again after.
+- **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
+- **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a dip restarts the count; the 5 min cooldown; can fire again after.
+- **outbox**: alert before answer, retries for as long as the backend is down, survives a reload, stops when the backend rejects the message, drops alerts older than an hour, works without storage.
 - **blink counter**: fed synthetic 30 fps `eyeBlink` sequences. Normal blinks are ignored, deliberate ones counted, long closures and one-eye winks ignored, flicker not double-counted; two blinks in 8 s give `yes`, otherwise `no_response`.
 - **face, body, sound scoring**: baseline calibration; a naturally frowning face does not score; synthetic poses for stillness, flailing, swaying and hand-on-belly; YAMNet class mapping; resampling accuracy.
 - **contract**: `tick` and `pain_event` objects (and the bundled patient list) are validated against `shared/contract.schema.json`, read from disk at test time. A change to the shared contract shows up here immediately.
