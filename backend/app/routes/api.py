@@ -1,6 +1,9 @@
 """REST endpoints from shared/CONTRACT.md sections 1 and 3."""
 
-from typing import Annotated
+from typing import Annotated, Literal
+import asyncio
+
+from ..models import utc_now, Signals
 
 from pydantic import BaseModel
 
@@ -23,6 +26,7 @@ class ServiceStatus(BaseModel):
     elevenlabs_configured: bool
     external_services_verified: bool = False
     clinical_validation: bool = False
+    verified_integrations: dict[str, bool] = {}
 
 
 
@@ -49,7 +53,33 @@ async def service_status(request: Request) -> ServiceStatus:
         storage=getattr(s.repo, "storage_name", "firestore" if s.repo.persistent else "memory"),
         gemini_configured=s.explainer.enabled,
         elevenlabs_configured=s.voice.enabled,
+        verified_integrations=dict(s.integration_results),
+        external_services_verified=s.integration_results.get("gemini", False) and all(s.integration_results.get("elevenlabs_" + lang, False) for lang in ("en","ta","hi")),
     )
+
+
+@router.post("/integrations/check/{provider}", summary="Test an external API with fictional non-patient input")
+async def check_integration(request: Request, provider: Literal["gemini", "elevenlabs_en", "elevenlabs_ta", "elevenlabs_hi"]):
+    s = _state(request)
+    ok = False
+    configured = s.explainer.enabled if provider == "gemini" else s.voice.enabled
+    # Explicit, paid API check only; no patient identifiers or records are sent.
+    if configured:
+        try:
+            if provider == "gemini":
+                event = PainEvent(patient_id="integration-test", ts=utc_now(), score=7.0,
+                                  signals=Signals(face=.8, body=.5, sound=.7), reasons=["brow_lowering"],
+                                  duration_s=10, confirmed="no_response")
+                result = await s.explainer.explain(event, "en", timeout_s=8)
+                ok = result.source == "gemini"
+            else:
+                lang = provider.split("_", 1)[1]
+                audio = await asyncio.wait_for(s.voice.synthesize(phrases.PROMPT_TEXT[lang], lang, 12), timeout=12)
+                ok = bool(audio)
+        except Exception:
+            ok = False
+    s.integration_results[provider] = ok
+    return {"provider": provider, "configured": configured, "verified": ok}
 
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
