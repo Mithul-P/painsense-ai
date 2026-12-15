@@ -9,7 +9,12 @@ const SPEECH_LANG: Record<Language, string> = { en: "en-IN", ta: "ta-IN", hi: "h
 
 /** Plays one clip and resolves when it has finished. */
 async function playClip(ctx: AudioContext, audio: ArrayBuffer): Promise<void> {
-  if (ctx.state === "suspended") await ctx.resume();
+  const running = () => ctx.state === "running";
+  if (!running()) {
+    // A phone that keeps the sound off may never answer. The question must not get stuck on that.
+    await Promise.race([ctx.resume(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    if (!running()) throw new Error("the browser keeps the sound off");
+  }
   const buffer = await ctx.decodeAudioData(audio);
   await new Promise<void>((resolve) => {
     const src = ctx.createBufferSource();

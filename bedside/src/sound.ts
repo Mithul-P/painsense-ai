@@ -52,9 +52,11 @@ export class SoundAnalyzer {
     tf.tidy(() => this.model!.execute(tf.zeros([CONFIG.sound.windowSamples])));
   }
 
-  /** Must be called from a user gesture (a tap), because browsers block audio until then. */
-  async start(stream: MediaStream): Promise<AudioContext> {
-    this.ctx = new AudioContext();
+  /** `ctx` must have been created in a tap, because browsers keep the sound off until then. */
+  async start(stream: MediaStream, ctx: AudioContext): Promise<void> {
+    this.ctx = ctx;
+    // Asking for the microphone can pause the sound on some phones.
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -68,7 +70,6 @@ export class SoundAnalyzer {
     mute.gain.value = 0;
     node.connect(mute).connect(this.ctx.destination);
     this.timer = window.setInterval(() => void this.classify(), CONFIG.sound.hopMs);
-    return this.ctx;
   }
 
   private push(chunk: Float32Array, rate: number): void {
@@ -103,6 +104,8 @@ export class SoundAnalyzer {
       const { cues, signal } = soundCues(scores);
       this.latest = { signal, cues, at: performance.now() };
       this.onResult?.(this.latest);
+    } catch (err) {
+      console.warn("This second of sound could not be checked", err);
     } finally {
       this.busy = false;
     }

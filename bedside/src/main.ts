@@ -233,7 +233,18 @@ function choose(id: string): void {
 
 const patientName = () => ui.patient.textContent || patientId;
 
+/** Switches the sound on. Browsers allow that only right after a tap, so call it before anything that waits. */
+function unlockAudio(): void {
+  try {
+    audioCtx ??= new AudioContext();
+    if (audioCtx.state !== "running") void audioCtx.resume().catch(() => {});
+  } catch (err) {
+    console.warn("No audio on this browser", err);
+  }
+}
+
 async function start(): Promise<void> {
+  unlockAudio();
   const frontCamera = document.querySelector<HTMLInputElement>('input[name="camera"]:checked')?.value !== "back";
   const fail = (text: string) => {
     ui.watch.hidden = true;
@@ -266,11 +277,12 @@ async function start(): Promise<void> {
   await video.play();
   video.parentElement!.classList.toggle("mirror", frontCamera);
 
-  // The audio context must be created inside the tap, or the browser keeps it muted.
   try {
-    audioCtx = await sound.start(stream);
+    if (!audioCtx) throw new Error("no audio on this browser");
+    await sound.start(stream, audioCtx);
   } catch (err) {
     console.warn("Microphone processing unavailable", err);
+    soundUnavailable = true;
   }
   void keepScreenAwake();
 
