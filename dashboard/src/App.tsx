@@ -1,6 +1,5 @@
-import { Activity, BellRing, HeartPulse, ShieldCheck, Users, Timer } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
+import { ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { AuthGate, type User } from './components/AuthGate'
 import { PatientRegistration } from './components/PatientRegistration'
 import { AlertQueue } from './components/AlertQueue'
@@ -15,8 +14,7 @@ import { useWard } from './hooks/useWard'
 import { formatDuration } from './lib/time'
 import { connectivity, openAlerts, recentlyAcked } from './state/ward'
 
-// The detail page carries the charting library; load it only when opened.
-const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
+import { PatientDetail } from './components/PatientDetail'
 
 export default function App() {
   const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -74,13 +72,12 @@ function WardApp({ user, logout, theme, onToggleTheme }: { user: User; logout: (
         {!patientId && (
           <>
             <section aria-label="Care monitoring overview" className="clinical-hero ward-hero relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-8">
-              <HeartPulse size={160} strokeWidth={0.7} className="pointer-events-none absolute -right-3 -bottom-9 hidden text-white opacity-10 sm:block" aria-hidden="true" />
-              <p className="hero-kicker mb-2 text-xs font-semibold tracking-widest uppercase">Care coordination / {mode.kind === 'mock' ? 'Simulation' : 'Monitoring'}</p>
-              <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Care, in focus.</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">A unified view of bedside observations, patient communication and requests for care.</p>
+              <p className="hero-kicker mb-2 text-sm font-medium">{mode.kind === 'mock' ? 'Demonstration ward' : 'Care coordination'}</p>
+              <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Ward overview</h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">Review bedside observations and respond to patients who may need help.</p>
               <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
-                <span className="rounded-full border border-white/25 px-3 py-1.5">{open.length} alerts to review</span>
-                <span className="rounded-full border border-white/25 px-3 py-1.5">{notReporting} beds without current readings</span>
+                <span className="ward-meta">{open.length} alerts to review</span>
+                <span className="ward-meta">{notReporting} beds without current readings</span>
                 <span className="flex items-center gap-2 text-xs"><ShieldCheck size={16} aria-hidden="true" /> Media stays on the bedside device</span>
               </div>
               <div className="ward-coverage">
@@ -89,25 +86,23 @@ function WardApp({ user, logout, theme, onToggleTheme }: { user: User; logout: (
                 <small>{state.ready ? monitored + ' of ' + patients.length + ' registered beds reporting' : 'Awaiting ward records'}</small>
               </div>
             </section>
-            <section aria-label="Ward metrics" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <Metric icon={<Users size={19} />} label="Registered patients" value={state.ready ? String(patients.length) : '—'} detail="Patients in this ward" />
-              <Metric icon={<Activity size={19} />} label="Beds reporting" value={state.ready ? String(monitored) : '—'} detail="Receiving bedside observations" />
-              <Metric icon={<BellRing size={19} />} label="Care requests" value={state.ready ? String(open.length) : '—'} detail="Awaiting acknowledgement" urgent={open.length > 0} />
-              <Metric icon={<Timer size={19} />} label="Average response" value={averageAck} detail={elapsed.length ? `Across ${elapsed.length} session alerts` : 'No acknowledged alerts this session'} />
+            <section aria-label="Ward metrics" className="ward-metrics mb-6 grid grid-cols-2 xl:grid-cols-4">
+              <Metric label="Registered patients" value={state.ready ? String(patients.length) : '—'} detail="Patients in this ward" />
+              <Metric label="Beds reporting" value={state.ready ? String(monitored) : '—'} detail="Receiving bedside observations" />
+              <Metric label="Care requests" value={state.ready ? String(open.length) : '—'} detail="Awaiting acknowledgement" urgent={open.length > 0} />
+              <Metric label="Average response" value={averageAck} detail={elapsed.length ? `Across ${elapsed.length} session alerts` : 'No acknowledged alerts this session'} />
             </section>
           </>
         )}
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="order-2 min-w-0 lg:order-1" id="ward-patients">
           {patientId ? (
-            <Suspense fallback={<p className="text-secondary">Retrieving care record</p>}>
-              <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
-            </Suspense>
+            <PatientDetail key={patientId} patientId={patientId} state={state} backend={backend} now={now} />
           ) : (
             <>{mode.kind === 'live' && <PatientRegistration />}<WardGrid state={state} now={now} /></>
           )}
         </div>
-        <aside id="care-review" className="care-review-rail order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
+        <aside id="care-review" className="care-review-rail order-1 lg:sticky lg:top-24 lg:order-2 lg:self-start">
           <AlertQueue caregiverName={user.email ? user.name : undefined} open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
         </aside>
         </div>
@@ -120,12 +115,11 @@ function WardApp({ user, logout, theme, onToggleTheme }: { user: User; logout: (
   )
 }
 
-function Metric({ icon, label, value, detail, urgent = false }: { icon: ReactNode; label: string; value: string; detail: string; urgent?: boolean }) {
+function Metric({ label, value, detail, urgent = false }: { label: string; value: string; detail: string; urgent?: boolean }) {
   return (
     <article className="metric-card clinical-card min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium text-secondary">{label}</p>
-        <span aria-hidden="true" className={`shrink-0 rounded-xl p-2 ${urgent ? 'bg-attention-soft text-attention-text' : 'bg-raised text-accent-text'}`}>{icon}</span>
       </div>
       <p className={`mt-3 break-words text-2xl font-semibold tabular-nums sm:text-3xl ${urgent ? 'text-attention-text' : ''}`}>{value}</p>
       <p className="mt-1 text-xs leading-5 text-muted">{detail}</p>
