@@ -17,6 +17,7 @@
     "@tensorflow/tfjs": "^4.22.0"
   },
   "devDependencies": {
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
