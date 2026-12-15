@@ -36,9 +36,10 @@ export const CONFIG = {
   },
 
   vision: {
-    // How often a new video frame is checked (~30 per second). Frames are only processed when the
+    // How often a new video frame is checked (~15 per second, so that a phone or laptop
+    // with a weak graphics chip has time left for the sound model). Frames are only processed when the
     // camera has produced a new one.
-    frameIntervalMs: 33,
+    frameIntervalMs: 66,
   },
 
   face: {
@@ -115,7 +116,9 @@ export const CONFIG = {
     // Classify this much audio at a time (YAMNet frames are 0.96 s).
     windowSamples: 16_000,
     // Start a new window this often.
-    hopMs: 500,
+    hopMs: 750,
+    // A result this old says nothing about now. A slow device may need a few seconds for one window.
+    freshMs: 5000,
     // A class score at this level or above counts fully (YAMNet scores for real events are
     // often well below 1, so the raw score is divided by this and capped at 1).
     fullScore: 0.5,

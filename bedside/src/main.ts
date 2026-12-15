@@ -473,8 +473,8 @@ function scoreLoop(): void {
   const bodyCues = body.cues(now);
   const bodySig = body.signal(now);
 
-  // Ignore a sound result older than 2 s (e.g. the mic stopped).
-  const soundFresh = soundReady && now - sound.latest.at < 2000 && !sound.muted(now);
+  // Ignore a sound result that is too old (e.g. the mic stopped).
+  const soundFresh = soundReady && now - sound.latest.at < CONFIG.sound.freshMs && !sound.muted(now);
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
