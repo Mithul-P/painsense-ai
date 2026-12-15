@@ -226,3 +226,82 @@ body{background:var(--page);color:var(--text)}
   .start-card{grid-template-columns:1fr;border-radius:20px}.care-journey{display:none}.start-intro h1{font-size:35px}.start-intro h1 br{display:block}.start-intro,.start-content{padding:24px}
   .top-right{justify-content:flex-start;flex-wrap:wrap}.patient{order:3;width:100%}.pill{font-size:11px}.theme-control,.start .theme-control{font-size:12px}.intro-card{border-radius:20px}
 }
+
+/* Unslop pass: quiet clinical instruments. Design method adapted from
+   Damir Sokolovsky / heydamir/unslop, CC BY 4.0. */
+:root,.light{--page:#f6f7f7;--surface:#fff;--soft:#eef1f1;--line:#dce1e2;--text:#202b30;--muted:#47585f;--deep:#202b30;--teal:#315e6b;--action-text:#fff;--action-hover:#254b56;--green:#246b5c;--amber:#854712;--amber-bg:#fff4e5;--red:#9b3540;--review-line:#e5c6a1;--uncertain-bg:#eef1f1;--uncertain-line:#aab8ba;--shadow:0 2px 8px #18262b08}
+.dark{--page:#171c20;--surface:#222a30;--soft:#2b353c;--line:#38454d;--text:#eef2f4;--muted:#bdcbd0;--deep:#eef2f4;--teal:#a5d4df;--action-text:#1c3038;--action-hover:#f3f8fa;--green:#9bd8c3;--amber:#f4c58f;--amber-bg:#3c3025;--red:#ffb2b9;--review-line:#806343;--uncertain-bg:#2b353c;--uncertain-line:#647780;--shadow:none}
+:root{font-family:"IBM Plex Sans","Segoe UI","Nirmala UI",system-ui,sans-serif}
+h1,h2,h3{letter-spacing:normal;font-weight:500}
+.eyebrow,.score-kicker,.ask-label{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}
+.brand-mark{background:#315e6b;width:36px;height:36px;border-radius:8px}
+.brand{font-weight:600;font-size:18px}
+.top{padding:12px 24px;box-shadow:none}
+.top-right{display:flex;justify-content:flex-end;align-items:center;gap:24px;min-width:0}
+.patient-context{display:flex;gap:16px;align-items:center;min-width:0}
+.patient{font-size:14px;line-height:20px;color:var(--text)}
+.header-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.pill{padding:4px 0;background:none!important;border-radius:0;font-size:12px;font-weight:500;white-space:normal}
+.theme-control,.start .theme-control,.logout-btn{min-height:36px;border-radius:8px;padding:8px 12px;background:transparent;font-weight:500;font-size:13px}
+.theme-control svg{width:18px;height:18px}
+.intro-card{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:24px}
+.intro-card h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.025em;font-weight:500}
+.intro-card p:not(.eyebrow),.intro-card .eyebrow{color:var(--muted)}
+.intro-card .privacy-badge{background:transparent;color:var(--muted);border:0;border-left:1px solid var(--line);border-radius:0;padding:8px 16px}
+.intro-card .privacy-badge svg{color:var(--muted);width:18px;height:18px}
+.card{border-radius:12px;padding:20px;box-shadow:var(--shadow)}
+.card-head h2{font-size:18px;font-weight:500}
+.icon-tile{background:transparent;border-radius:0;width:24px;height:24px;color:var(--muted)}
+.icon-tile svg{width:18px;height:18px}
+.camera{background:#13191e;border-radius:8px}
+.camera-live{background:#13191ee8;border-radius:4px}
+.viewfinder{opacity:.45}
+.viewfinder i{border-color:#dce9ec}
+.score-box .score-top{border-radius:8px;background:transparent;padding:12px 0;border-bottom:1px solid var(--line)}
+.score{font-weight:500;font-size:56px}
+.assessment-result{border-radius:8px;border:1px solid var(--line);padding:16px}
+.assessment-result[data-state=low]{border-color:var(--line)}
+.assessment-result[data-state=review]{border:1px solid var(--review-line)}
+.assessment-result[data-state=uncertain]{border:1px solid var(--uncertain-line)}
+.assessment-result strong{font-size:20px;font-weight:500}
+.status{background:transparent;padding:8px 0}
+.progress{height:8px;border-radius:4px}
+.progress>div,.track>div{border-radius:4px;transition:none}
+.bar-card{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}
+.bar-card:last-child{border-bottom:0}
+.bar-card:nth-child(2) .track>div,.bar-card:nth-child(3) .track>div,.dark .bar-card:nth-child(3) .track>div{background:var(--teal)}
+.signal-name svg{color:var(--muted);width:18px;height:18px}
+#alert-delivery{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 0 0;font-weight:500}
+.reasons span{border-radius:4px;background:var(--soft);color:var(--text);font-weight:500}
+.start{background:var(--page)}
+.start-card{border-radius:16px;box-shadow:var(--shadow)}
+.start-intro{background:var(--soft);color:var(--text);padding:32px}
+.start-intro h1{font-size:clamp(30px,3vw,42px);font-weight:500;letter-spacing:-.025em}
+.start-intro .brand-mark{background:#315e6b}
+.start-intro .eyebrow,.start-intro p:not(.eyebrow),.start-privacy{color:var(--muted)}
+.start-privacy{border-color:var(--line)}
+.care-journey>div{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 0}
+.care-journey>div>span,.care-journey small{color:var(--muted)}
+.start-content{padding:32px}
+.start-content h2{font-weight:500}
+.start-features{gap:12px}
+.feature{border:0;background:none;padding:4px 0}
+.feature .icon-tile{background:none;width:24px;height:24px}
+.feature strong,.feature small{font-weight:400}
+.bedside-form input,.bedside-form select{border-radius:8px;min-height:44px}
+.start button{border-radius:8px;font-weight:500}
+.dark .start button:not(.theme-control):not(.switch-account):not(.voice-play){background:#dce9ec;color:#1c3038}
+.voice-preview{background:var(--surface);border-radius:12px;padding:16px;gap:12px;margin:16px 0}
+.voice-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.voice-heading strong{font-weight:500;font-size:14px}
+.voice-heading>span{font-size:12px;color:var(--muted)}
+#preview-question{font-size:16px;line-height:1.5}
+.voice-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.start .voice-play{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;background:transparent;color:var(--teal);border:1px solid var(--line);min-height:40px;padding:8px 12px;font-size:14px}
+.start .voice-play:hover{background:var(--soft)}
+#preview-status{margin:0;font-size:13px;flex:1 1 120px}
+#preview-status:empty{display:none}
+.ask-panel{border-radius:12px;box-shadow:var(--shadow);border-width:1px}
+.ask-text{font-weight:500}
+@media(max-width:900px){.top{flex-wrap:wrap;padding:12px 16px}.top-right{flex:1 1 100%;justify-content:space-between;gap:12px}.patient-context{flex-wrap:wrap;gap:8px}.intro-card .privacy-badge{border:0;padding:0}}
+@media(max-width:640px){.patient-context{flex:1 1 100%;order:0}.header-actions{order:1}.top-right{flex-wrap:wrap}.start-intro,.start-content{padding:24px}.score{font-size:48px}.voice-actions{align-items:flex-start}}
