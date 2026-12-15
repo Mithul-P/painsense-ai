@@ -211,7 +211,8 @@ async def communication_voice(patient_id: str, option: str, request: Request):
     patient = await s.repo.get_patient(patient_id)
     if patient is None:
         raise HTTPException(404, "Patient not found")
-    labels = {**phrases.NEED_LABELS[patient.language], **phrases.LOCATION_LABELS[patient.language]}
+    actions = {"en":{"send":"Send request","back":"Start again"},"ta":{"send":"கோரிக்கையை அனுப்பவும்","back":"மீண்டும் தொடங்கவும்"},"hi":{"send":"अनुरोध भेजें","back":"फिर शुरू करें"}}
+    labels = {**phrases.NEED_LABELS[patient.language], **phrases.LOCATION_LABELS[patient.language], **actions[patient.language]}
     if option not in labels:
         raise HTTPException(422, "Unknown communication option")
     path = await s.voice.prompt_audio(patient.language + "_communication_" + option, labels[option], speech_language=patient.language)
