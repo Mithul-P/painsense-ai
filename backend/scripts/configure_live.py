@@ -27,7 +27,7 @@ else:
     print("Existing ward invitation code retained. Read it locally from the configured environment if needed.")
 for key, value in {"AUTH_REQUIRED":"true", "DEMO_SEED_PATIENTS":"false", "USE_MEMORY_STORAGE":"false", "SESSION_SECURE":"false" if args.local_http else "true"}.items():
     set_key(str(path), key, value)
-for key in ("GEMINI_API_KEY", "ELEVENLABS_API_KEY"):
+for key in ("GEMINI_API_KEY", "ELEVENLABS_API_KEY", "ADAPTION_API_KEY"):
     if existing.get(key) or os.getenv(key):
         print(key + " already configured; leave blank to retain it.")
     value = getpass(key + " (optional, input hidden): ").strip()
