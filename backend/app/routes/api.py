@@ -221,6 +221,23 @@ async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
         raise HTTPException(status_code=404, detail="Alert no longer exists") from None
 
 
+class ReviewFeedback(BaseModel):
+    outcome: Literal["supported", "false_alarm", "uncertain"]
+
+
+@router.post("/alerts/{alert_id}/feedback", response_model=Alert)
+async def review_feedback(alert_id: str, body: ReviewFeedback, request: Request):
+    user = getattr(request.state, "user", {})
+    if user.get("role") != "caregiver":
+        raise HTTPException(403, "Caregiver access required")
+    try:
+        return await _state(request).alerts.record_feedback(alert_id, body.outcome, user["name"])
+    except LookupError:
+        raise HTTPException(404, "Care request not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @router.get(
     "/tts/prompt",
     summary="Bedside question as MP3 in the patient's language (204 = no voice, use speechSynthesis)",
