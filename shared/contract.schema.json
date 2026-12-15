@@ -45,7 +45,8 @@
       "enum": [
         "yes",
         "no",
-        "no_response"
+        "no_response",
+        "pending"
       ]
     },
     "signals": {
