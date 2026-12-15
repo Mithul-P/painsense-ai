@@ -28,7 +28,7 @@ CLOSE_UNKNOWN_PATIENT = 4404
 async def bedside_ws(websocket: WebSocket, patient_id: str):
     state = websocket.app.state
     manager = state.manager
-    if not await ws_authorized(websocket):
+    if not await ws_authorized(websocket, patient_id):
         await websocket.close(code=4401)
         return
     await websocket.accept()  # accept first, so the phone sees the close code below
@@ -45,11 +45,11 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
             try:
                 text = await asyncio.wait_for(websocket.receive_text(), timeout=30)
             except TimeoutError:
-                if not await ws_authorized(websocket):
+                if not await ws_authorized(websocket, patient_id):
                     await websocket.close(code=4401)
                     break
                 continue
-            if not await ws_authorized(websocket):
+            if not await ws_authorized(websocket, patient_id):
                 await websocket.close(code=4401)
                 break
             try:
