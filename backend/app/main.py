@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
         app.state.accounts = Accounts(settings.data_dir / 'accounts.sqlite3')
         app.state.auth_attempts = {}
         app.state.integration_results = {}
+        app.state.adaption_progress = {}
         app.state.repo = await create_repository(settings)
         app.state.manager = ConnectionManager()
         app.state.explainer = Explainer(settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout_s)
