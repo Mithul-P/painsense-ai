@@ -213,3 +213,49 @@ h1,h2,h3{letter-spacing:-.025em}
 .patient-observation-card:hover{transform:translateY(-1px)}
 .admission-panel h3{padding:9px 0;border-bottom:1px solid var(--c-line)}
 @media(prefers-reduced-motion:reduce){.patient-observation-card:hover{transform:none}}
+
+/* Unslop pass — quiet clinical instruments, not decorative chrome.
+   Design method: Damir Sokolovsky / heydamir/unslop (CC BY 4.0). */
+:root,.light{--c-page:#f6f7f7;--c-bar:#fff;--c-card:#fff;--c-raised:#eef1f1;--c-line:#dce1e2;--c-line-strong:#aab8ba;--c-text:#202b30;--c-text-2:#47585f;--c-text-3:#617279;--c-accent:#315e6b;--c-accent-hover:#254b56;--c-on-accent:#fff;--c-accent-text:#315e6b;--c-calm:#246b5c;--c-watch:#315e6b;--c-attention:#edb879;--c-on-attention:#392615;--c-attention-text:#854712;--c-attention-soft:#fff4e5;--iris-shadow:0 2px 8px #18262b08}
+.dark{--c-page:#171c20;--c-bar:#1c2227;--c-card:#222a30;--c-raised:#2b353c;--c-line:#38454d;--c-line-strong:#647780;--c-text:#eef2f4;--c-text-2:#bdcbd0;--c-text-3:#a0b1ba;--c-accent:#dce9ec;--c-accent-hover:#f3f8fa;--c-on-accent:#1c3038;--c-accent-text:#a5d4df;--c-calm:#9bd8c3;--c-watch:#a5d4df;--c-attention:#edb879;--c-on-attention:#392615;--c-attention-text:#f4c58f;--c-attention-soft:#3c3025;--iris-shadow:none}
+body{font-family:"IBM Plex Sans","Nirmala UI",system-ui,sans-serif}
+h1,h2,h3{letter-spacing:normal}
+.ward-top,.clinical-card,.clinical-card:hover,.auth-card,.ward-hero{box-shadow:var(--iris-shadow)}
+.clinical-hero,.ward-hero{background:var(--c-card);color:var(--c-text);border:1px solid var(--c-line);border-radius:16px}
+.clinical-hero p,.clinical-hero .hero-kicker{color:var(--c-text-2)}
+.ward-hero h1{letter-spacing:-.025em;font-weight:500}
+.ward-meta{color:var(--c-text-2);font-size:13px}
+.ward-coverage{border:0;border-left:1px solid var(--c-line);border-radius:0;background:none;color:var(--c-text-2);padding:12px 20px}
+.ward-coverage strong{color:var(--c-text)}
+.ward-coverage small{color:var(--c-text-3)}
+.coverage-track{background:var(--c-raised)}
+.coverage-track span{background:var(--c-calm);transition:none}
+.ward-metrics{border:1px solid var(--c-line);border-radius:12px;overflow:hidden;background:var(--c-card);gap:0}
+.ward-metrics .metric-card{border:0;border-radius:0;box-shadow:none;min-height:112px;border-right:1px solid var(--c-line)}
+.metric-card:before{display:none}
+.ward-metrics .metric-card:last-child{border-right:0}
+.metric-card p:nth-child(2){font-weight:500}
+.theme-control{background:transparent;border-radius:8px;min-height:36px;font-weight:500}
+.auth-shell{background:var(--c-page)}
+.auth-story{background:var(--c-raised);color:var(--c-text);border:0;border-radius:0}
+.auth-story h1{font-size:clamp(26px,3vw,40px);font-weight:500}
+.auth-story-features>div{border:0;border-top:1px solid var(--c-line);background:none;border-radius:0;padding:12px 0}
+.auth-story-features svg,.auth-story-features small{color:var(--c-text-2)}
+.auth-story>p{border-color:var(--c-line)}
+.auth-card{border-radius:16px}
+.patient-observation-card{border-radius:12px}
+.patient-observation-card:hover{transform:none}
+.patient-outcome{border-radius:8px}
+.patient-signal{border-radius:8px}
+.review-card{border:1px solid var(--c-line);border-radius:12px}
+.review-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--c-attention-soft);color:var(--c-attention-text);border-bottom:1px solid var(--c-line)}
+.review-card-status{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:500;min-width:0}
+.review-card-status svg{flex-shrink:0;margin-top:2px}
+.review-card-status small{display:block;font-size:12px;font-weight:400}
+.review-elapsed{white-space:nowrap;flex-shrink:0;font-size:12px}
+.record-heading{padding:20px;background:var(--c-card);border:1px solid var(--c-line);border-radius:12px}
+.record-chart{display:block;width:100%;height:auto;min-height:180px}
+.record-chart-empty{min-height:180px;display:grid;align-content:center;justify-items:center;gap:8px;text-align:center;color:var(--c-text-2);padding:24px}
+.record-chart-empty strong{font-weight:500;color:var(--c-text)}
+@media(max-width:999px){.ward-coverage{border-left:0;border-top:1px solid var(--c-line);padding:16px 0 0}}
+@media(max-width:1279px){.ward-metrics .metric-card:nth-child(-n+2){border-bottom:1px solid var(--c-line)}.ward-metrics .metric-card:nth-child(2){border-right:0}}
