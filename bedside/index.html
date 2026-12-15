@@ -1,64 +1,63 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#087e82" />
-    <title>PainSense · Bedside</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
-    <header class="top">
-      <div class="brand">PainSense AI</div>
-      <div class="patient" id="patient">Loading patient…</div>
-      <div class="pill offline" id="backend">backend offline</div>
-    </header>
-
-    <main class="layout">
-      <section class="camera">
-        <video id="video" playsinline muted autoplay></video>
-        <canvas id="overlay"></canvas>
-        <div class="privacy">Video and sound stay on this phone</div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#087e82" />
+  <title>PainSense AI · Bedside monitor</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><div><strong class="brand">PainSense AI</strong><div class="brand-sub">Bedside monitor</div></div></div>
+    <div class="top-right"><div class="patient" id="patient">Loading patient…</div><div class="pill offline" id="backend" role="status">backend offline</div></div>
+  </header>
+  <main class="page-shell">
+    <section class="intro-card">
+      <div><p class="eyebrow">Patient care / Bedside</p><h1>Bedside monitoring</h1><p>Observe possible discomfort through facial, movement and sound cues.</p></div>
+      <div class="privacy-badge"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>On-device processing<br/><small>Only scores and alert details are shared</small></span></div>
+    </section>
+    <div class="layout">
+      <section class="camera-card card">
+        <div class="card-head"><div><h2>Patient view</h2><p>Keep the face and upper body in frame.</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span></div>
+        <div class="camera">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="overlay"></canvas>
+          <div class="privacy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg> Camera and microphone stay on this device</div>
+        </div>
+        <div class="camera-note"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Patient confirmation</strong><p>When sustained cues trigger a check, the patient can respond by blinking twice. No response does not rule out pain.</p></div></div>
       </section>
-
       <section class="panel">
-        <div class="score-box">
-          <div class="score" id="score">–</div>
-          <div class="score-label">AI cue score / 10</div>
-        </div>
-        <div class="status" id="status">Tap Start to begin</div>
-        <div class="progress" id="calib"><div></div></div>
-
-        <h2 class="signals-heading">Live detection signals</h2>
-        <div class="bars">
-          <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
-          <div class="bar"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
-          <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
-        </div>
-        <div class="reasons" id="reasons"></div>
-        <p class="care-note">Experimental decision support. A low score does not rule out pain.</p>
-        <button class="test-alert" id="test-alert" hidden>Test alert (debug)</button>
-        <pre class="debug" id="debug" hidden></pre>
+        <section class="card score-box">
+          <div class="card-head"><div><h2>Current AI cue score</h2><p>Combined facial, movement and sound cues</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span></div>
+          <div class="score-top"><div class="score-number"><span class="score" id="score">–</span><span class="denominator">/ 10</span></div><div class="score-caption">Experimental<br/>cue intensity</div></div>
+          <div class="status" id="status">Tap Start to begin</div>
+          <div class="progress" id="calib"><div></div></div>
+        </section>
+        <section class="card signals-card">
+          <div class="card-head"><div><h2>Live detection signals</h2><p>Individual cue strength · 0–1</p></div></div>
+          <div class="bars"><div class="bar-card"><div class="bar-head"><span class="signal-name"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M9 10h.01M15 10h.01M9 15c2 2 4 2 6 0"/></svg>Facial expressions</span><b id="val-face">0.00</b></div><div class="track"><div id="bar-face"></div></div></div>
+<div class="bar-card"><div class="bar-head"><span class="signal-name"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m4 9 8 2 8-2M12 11v5m0 0-5 5m5-5 5 5"/></svg>Body movement</span><b id="val-body">0.00</b></div><div class="track"><div id="bar-body"></div></div></div>
+<div class="bar-card"><div class="bar-head"><span class="signal-name"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg>Sound patterns</span><b id="val-sound">0.00</b></div><div class="track"><div id="bar-sound"></div></div></div></div>
+        </section>
+        <section class="card cues-card"><div class="card-head"><div><h2>Detected cues</h2><p>Reasons behind the score</p></div></div><div class="reasons" id="reasons"></div><p class="care-note">A low score does not rule out pain. Always use caregiver assessment.</p><button class="test-alert" id="test-alert" hidden>Test alert (debug)</button><pre class="debug" id="debug" hidden></pre></section>
       </section>
-    </main>
-
-    <div class="ask" id="ask" hidden>
-      <div class="ask-text" id="ask-text"></div>
-      <div class="blinks"><span id="blink1"></span><span id="blink2"></span></div>
     </div>
-
-    <div class="start" id="start">
-      <div class="start-mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M6 25h9l5-12 7 22 5-10h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <p class="start-eyebrow">PAINSENSE AI · BEDSIDE CARE</p>
-      <h1>Care that notices.</h1>
-      <p>Place the phone so the patient's face and upper body are in view.<br />
-        The first 20 seconds learn the patient's relaxed face.</p>
-      <div class="start-features"><span>Facial cues</span><span>Body movement</span><span>Sound patterns</span></div>
-      <p class="small">Camera and microphone are processed on this device. Only scores and alert reasons are shared.</p>
-      <button id="start-btn">Start monitoring</button>
-      <p class="small" id="start-note"></p>
-    </div>
-
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+    <footer>PainSense AI · Hack Nexus <span>Experimental decision support · Not a diagnosis</span></footer>
+  </main>
+  <div class="ask" id="ask" hidden><div class="ask-panel"><span class="ask-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><p class="ask-label">Patient confirmation</p><div class="ask-text" id="ask-text" role="status"></div><div class="blinks"><span id="blink1"></span><span id="blink2"></span></div></div></div>
+  <div class="start" id="start">
+    <section class="start-card">
+      <div class="start-intro"><div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><strong>PainSense AI</strong></div><p class="eyebrow">Bedside care</p><h1>Care that<br/>notices.</h1><p>Support patients who cannot communicate their discomfort verbally.</p><div class="start-privacy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Privacy-first monitoring<br/><small>Video and audio stay on this device.</small></span></div></div>
+      <div class="start-content"><p class="eyebrow">Monitoring setup</p><h2>Prepare the bedside device</h2><p>Position the camera so the patient's face and upper body are visible. The first 20 seconds establish a relaxed facial baseline.</p>
+        <div class="start-features"><div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M9 10h.01M15 10h.01M9 15c2 2 4 2 6 0"/></svg></span><div><strong>Facial expressions</strong><small>Observe changes in facial cues</small></div></div>
+<div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m4 9 8 2 8-2M12 11v5m0 0-5 5m5-5 5 5"/></svg></span><div><strong>Body movement</strong><small>Observe movement and posture</small></div></div>
+<div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg></span><div><strong>Sound patterns</strong><small>Detect vocal cues</small></div></div>
+<div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Blink confirmation</strong><small>Give the patient a way to respond</small></div></div></div>
+        <button id="start-btn">Start monitoring <span aria-hidden="true">→</span></button><p class="small" id="start-note" role="status"></p><p class="consent-note">Use only with appropriate consent. Camera and microphone permission is required. Not a diagnostic device.</p>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
