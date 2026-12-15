@@ -9,7 +9,7 @@ camera ─→ MediaPipe Pose  ─→ body  0–1 ─┼─→ Fusion ─→ scor
 mic    ─→ YAMNet          ─→ sound 0–1 ─┘     │
                                               ├─ every 1 s: tick ───────→ /ws/bedside ─→ forward ─→ /ws/dashboard → live gauge
                                               │
-  score ≥ 6 for 10 s, or ≥ 8 for 5 s ─────────┤
+  score (3 s average) reaches 5.5    ─────────┤
                                               ├─ POST /api/events ─→ Gemini: plain-language reason
                                               │                     ElevenLabs: voice clip
                                               │                     Firebase: save alert
@@ -49,7 +49,7 @@ score         = the highest of the three, smoothed over 3 s
 
 Rules come first because every alert can be explained ("brow lowering + groaning for 40 s"), and nurses trust an explanation more than a bare number. The trained classifier (Part 5) replaces the fixed weights later.
 
-**Alert rule:** within the last 20 seconds, the smoothed score must be ≥ 6 for 10 seconds in total, or ≥ 8 for 5 seconds in total, so severe pain does not wait as long. The seconds are added up because pain comes in waves: a short pause does not start the count again. A 5-minute cooldown per patient follows. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
+**Alert rule:** the alert goes out as soon as the smoothed score (the average of 3 seconds) has been ≥ 5.5 for half a second, then nothing new for one minute. A ward that wants fewer alerts can ask for more seconds in `bedside/src/config.ts`; they are added up over the last 20 seconds, because pain comes in waves.
 
 **Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then asks "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no." in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
 

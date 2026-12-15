@@ -531,7 +531,8 @@ function scoreLoop(): void {
       episode = null;
     }
     if (update.fired && episode) {
-      const started = now - update.aboveForS * 1000;
+      // The score is an average, so the signs were there for at least as long as it looks back.
+      const started = now - Math.max(update.aboveForS * 1000, CONFIG.fusion.smoothingWindowMs);
       void alertAndAsk(started, episode);
       episode = null;
     }

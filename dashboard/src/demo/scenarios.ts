@@ -61,7 +61,7 @@ export const SCENARIOS: Scenario[] = [
     title: 'A grimace is not an alarm',
     summary: 'Ramesh had a stroke. He winces once while coughing. That is not ongoing pain.',
     takeaway:
-      'The score jumped above 6, but that needs 10 seconds to become an alert. No false alarm, so nurses keep trusting the alerts they do get.',
+      'One moment jumped above 5.5, but the score is the average of 3 seconds and stayed below. No false alarm, so nurses keep trusting the alerts they do get.',
     segments: [
       {
         seconds: 6,
@@ -72,20 +72,20 @@ export const SCENARIOS: Scenario[] = [
         area: 'problem',
       },
       {
-        seconds: 4,
+        seconds: 2,
         to: { face: 0.85, body: 0.5, sound: 0.6 },
         rampS: 1,
         reasons: ['brow_lowering', 'eye_tightening', 'restlessness', 'heavy_breathing'],
-        caption: 'He coughs and winces sharply. The raw score jumps above 6.',
+        caption: 'He coughs and winces sharply. The raw score jumps above 5.5.',
         area: 'feasibility',
       },
       {
         seconds: 12,
         to: { face: 0.05, body: 0.06, sound: 0.03 },
-        rampS: 2,
+        rampS: 1,
         reasons: [],
         caption:
-          'It passes. The score is averaged over 3 seconds and must be above 6 for 10 of the last 20 seconds, so one wince never calls a nurse at 3 a.m.',
+          'It passes. The score is the average of 3 seconds, so one short wince does not call a nurse at 3 a.m.',
         area: 'impact',
       },
     ],
@@ -98,7 +98,7 @@ export const SCENARIOS: Scenario[] = [
     title: 'Face turned away',
     summary: 'Arjun is autistic and non-verbal. He turns to the wall, rocking and crying.',
     takeaway:
-      'Even with no face in view, body movement and sound called the nurse. Severe pain needs only 5 seconds, and the alert says honestly that there was no response.',
+      'Even with no face in view, body movement and sound called the nurse. The alert says honestly that there was no response.',
     segments: [
       {
         seconds: 6,

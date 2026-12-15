@@ -1,7 +1,6 @@
-// The alert rule: within the last 20 seconds, the smoothed score was at or above 6 for 10 seconds
-// in total, or at or above 8 for 5 seconds in total. Then nothing new for 5 minutes. Pain comes in
-// waves, so a short pause does not start the count again. One grimace or sneeze must not wake a
-// nurse at 3 a.m., but severe pain should not wait as long as mild pain.
+// The alert rule: the smoothed score (the average of 3 seconds) reached 5.5 and was there for half a
+// second. Then nothing new for one minute. The times are in CONFIG.alert: a ward that wants fewer
+// alerts can ask for more seconds, added up over the last 20 seconds because pain comes in waves.
 
 import { CONFIG } from "./config";
 
@@ -56,7 +55,7 @@ export class AlertRule {
     return { state: "building", fired: false, aboveForS };
   }
 
-  /** Starts counting again from zero. The 5 minutes of quiet after an alert stay. For after a
+  /** Starts counting again from zero. The minute of quiet after an alert stay. For after a
    *  break in the readings, which must not count as time in pain. */
   forget(): void {
     this.spans = [];

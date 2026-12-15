@@ -96,7 +96,7 @@ The phone does not wait for the blink check: the caregiver is told first, and th
 }
 ```
 - `event_id` (optional) is a UUID made by the phone. The alert gets the same id. Sending the same event again returns the existing alert and creates nothing, so the phone can safely retry until it gets an answer.
-- `duration_s` is how many seconds the smoothed score was at or above the alert threshold (6), in total within the last 20 seconds. Pain can come and go, so there may be short breaks.
+- `duration_s` is how many seconds the smoothed score was at or above the alert threshold (5.5), in total within the last 20 seconds, and at least the 3 seconds that the score is averaged over.
 - `confirmed` is `"pending"` when the patient is still being asked. A final answer is accepted too.
 - `practice` (optional, default `false`) is `true` for an alert made with the "Try the alert" button. The alert carries it too, the dashboard marks it "Practice alert", the voice clip starts with "Practice", and it is left out of the training export.
 
@@ -282,7 +282,7 @@ Nurses sign in on the dashboard and on the phone. Every `/api/` call except `hea
 | Band | Score | Meaning |
 |---|---|---|
 | calm | below 4 | no sign of pain |
-| watch | 4 to below 6 | some cues; keep an eye on it |
+| watch | 4 to below 5.5 | some cues; keep an eye on it |
 | pain | 6 and above | at or over the alert threshold |
 
 ## Errors

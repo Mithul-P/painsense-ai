@@ -1,13 +1,13 @@
 // Score bands for the live gauge. The contract defines the alert rule
-// (score >= 6 held for 10 s) but not display bands, so the dashboard uses:
+// (score >= 5.5) but not display bands, so the dashboard uses:
 //   calm   0   - < 4
-//   watch  4   - < 6
-//   pain   6   - 10   (same threshold the bedside uses to start an alert)
+//   watch  4   - < 5.5
+//   pain   5.5 - 10   (same threshold the bedside uses to start an alert)
 
 export type Band = 'calm' | 'watch' | 'pain'
 
 export const WATCH_FROM = 4
-export const PAIN_FROM = 6
+export const PAIN_FROM = 5.5
 
 export function bandFor(score: number): Band {
   if (score >= PAIN_FROM) return 'pain'

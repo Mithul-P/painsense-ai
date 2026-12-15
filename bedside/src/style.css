@@ -110,8 +110,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .score-num { grid-row: span 2; white-space: nowrap; }
 .score-num b { font-size: 46px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .score-num span { color: var(--text-2); }
-/* Three zones: calm 0-4, watch 4-6, pain 6-10. */
-.scale { position: relative; height: 10px; border-radius: 5px; align-self: end; background: linear-gradient(90deg, var(--calm) 0 39.5%, transparent 0 40.5%, var(--watch) 0 59.5%, transparent 0 60.5%, var(--pain) 0); }
+/* Three zones: calm 0-4, watch 4-5.5, pain 5.5-10. */
+.scale { position: relative; height: 10px; border-radius: 5px; align-self: end; background: linear-gradient(90deg, var(--calm) 0 39.5%, transparent 0 40.5%, var(--watch) 0 54.5%, transparent 0 55.5%, var(--pain) 0); }
 .scale i { position: absolute; top: -5px; left: 0; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 3px var(--card); transition: left 0.25s; }
 .score-band { align-self: start; margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--band); }
 

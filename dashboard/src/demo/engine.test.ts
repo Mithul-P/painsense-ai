@@ -29,17 +29,17 @@ describe('scenario: pain, noticed and confirmed', () => {
     expect(frames.filter((f) => f.answer).map((f) => f.answer)).toEqual(['yes'])
     expect(frames.findIndex((f) => f.answer)).toBeGreaterThan(frames.findIndex((f) => f.event))
     expect(e.patient_id).toBe('bed-01')
-    expect(e.score).toBeGreaterThanOrEqual(6)
-    expect(e.duration_s).toBeGreaterThanOrEqual(10)
+    expect(e.score).toBeGreaterThanOrEqual(5.5)
+    expect(e.duration_s).toBeGreaterThanOrEqual(3)
     expect(new Set(e.reasons).size).toBe(e.reasons.length)
     expect(e.reasons).toContain('groaning')
   })
 
-  it('only alerts after the smoothed score held at 6 or more for 10 seconds', () => {
+  it('only alerts after the smoothed score reached 5.5, and then almost at once', () => {
     const askStart = frames.findIndex((f) => f.event)
-    expect(frames[askStart].heldS).toBeGreaterThanOrEqual(10)
-    const window = frames.slice(askStart - 9, askStart + 1)
-    expect(window.every((f) => f.smoothed >= 6)).toBe(true)
+    const firstHigh = frames.findIndex((f) => f.smoothed >= 5.5)
+    expect(askStart).toBeGreaterThanOrEqual(firstHigh)
+    expect(askStart - firstHigh).toBeLessThanOrEqual(1)
   })
 
   it('alerts within 30 seconds and settles to calm once the nurse is on the way', () => {
@@ -53,8 +53,8 @@ describe('scenario: pain, noticed and confirmed', () => {
 describe('scenario: a grimace is not an alarm', () => {
   const frames = play('no-false-alarm')
 
-  it('the raw score crosses 6 but no alert is raised', () => {
-    expect(Math.max(...frames.map((f) => f.raw))).toBeGreaterThan(6)
+  it('the raw score crosses 5.5 but no alert is raised', () => {
+    expect(Math.max(...frames.map((f) => f.raw))).toBeGreaterThan(5.5)
     expect(frames.some((f) => f.event || f.phase === 'asking')).toBe(false)
     expect(frames[frames.length - 1].phase).toBe('done')
   })
@@ -64,7 +64,7 @@ describe('scenario: face turned away', () => {
   const frames = play('face-away')
   const event = frames.find((f) => f.event)?.event
 
-  it('alerts from body and sound alone after 5 severe seconds, with no response', () => {
+  it('alerts from body and sound alone, with no response', () => {
     expect(event).toBeDefined()
     expect(event!.duration_s).toBeLessThan(10)
     expect(frames.find((f) => f.answer)?.answer).toBe('no_response')

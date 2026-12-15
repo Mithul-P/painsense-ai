@@ -24,15 +24,16 @@ export const CONFIG = {
     // come without a break.
     windowMs: 20_000,
     // Smoothed score at or above this...
-    scoreThreshold: 6,
-    // ...for this long in total fires the alert.
-    sustainMs: 10_000,
+    scoreThreshold: 5.5,
+    // ...for this long in total fires the alert. Almost at once: the score is already the average
+    // of 3 seconds, so one twitch does not reach the limit.
+    sustainMs: 500,
     // Severe pain does not have to wait that long: at or above this score...
     severeThreshold: 8,
     // ...this long in total is enough.
-    severeSustainMs: 5000,
+    severeSustainMs: 500,
     // After an alert, no new alert for this long (per patient, i.e. per phone).
-    cooldownMs: 5 * 60_000,
+    cooldownMs: 60_000,
   },
 
   vision: {

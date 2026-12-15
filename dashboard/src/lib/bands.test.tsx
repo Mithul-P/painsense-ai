@@ -8,7 +8,7 @@ describe('score bands', () => {
     [0, 'calm'],
     [3.9, 'calm'],
     [4, 'watch'],
-    [5.9, 'watch'],
+    [5.4, 'watch'],
     [6, 'pain'],
     [10, 'pain'],
   ] as const)('%d is %s', (score, band) => {

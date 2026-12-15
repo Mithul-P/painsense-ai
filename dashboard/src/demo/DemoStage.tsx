@@ -214,7 +214,7 @@ export function DemoStage({ state, backend, mode, now, soundOn }: Props) {
     ? 'Ready'
     : frame.phase === 'watching'
       ? frame.heldS > 0
-        ? `High score held ${frame.heldS} of ${RULES.sustainS} s`
+        ? `Score above ${RULES.threshold}`
         : 'Watching'
       : frame.phase === 'asking'
         ? 'Nurse called, asking the patient'
@@ -424,7 +424,7 @@ function Bars({ signals, faceVisible }: { signals?: { face: number; body: number
   )
 }
 
-/** Raw and smoothed score over the scenario, with the alert line at 6. */
+/** Raw and smoothed score over the scenario, with the alert line. */
 function Timeline({ frames }: { frames: Frame[] }) {
   const W = 400
   const H = 90
@@ -442,7 +442,7 @@ function Timeline({ frames }: { frames: Frame[] }) {
       <figcaption className="mt-1 flex flex-wrap gap-4 text-xs text-muted">
         <span><span className="text-accent-text">━</span> smoothed score</span>
         <span>─ raw score</span>
-        <span><span className="text-pain-text">┄</span> alert line (6, for 10 s)</span>
+        <span><span className="text-pain-text">┄</span> alert line ({RULES.threshold})</span>
       </figcaption>
     </figure>
   )

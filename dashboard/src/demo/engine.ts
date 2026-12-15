@@ -11,9 +11,7 @@ import type { Confirmation, ReasonCode, Signals } from '../types'
 export const RULES = {
   weights: CONFIG.fusion.weights,
   threshold: CONFIG.alert.scoreThreshold,
-  sustainS: CONFIG.alert.sustainMs / 1000,
   severeThreshold: CONFIG.alert.severeThreshold,
-  severeSustainS: CONFIG.alert.severeSustainMs / 1000,
   listenS: CONFIG.blink.listenMs / 1000,
   blinksForYes: CONFIG.blink.blinksForYes,
 } as const
@@ -204,9 +202,7 @@ export class DemoRun {
         this.phase = 'asking'
         this.askStartT = t
         this.held =
-          update.aboveForS >= RULES.sustainS
-            ? `above ${RULES.threshold} for ${RULES.sustainS} seconds`
-            : `above ${RULES.severeThreshold} for ${RULES.severeSustainS} seconds, which means severe pain`
+          smoothed >= RULES.severeThreshold ? `above ${RULES.severeThreshold}, which means severe pain` : `above ${RULES.threshold}`
         event = {
           event_id: crypto.randomUUID(),
           patient_id: this.scenario.patientId,
@@ -214,7 +210,7 @@ export class DemoRun {
           score: this.peak,
           signals,
           reasons: ALL_REASONS.filter((r) => this.seen.has(r)),
-          duration_s: update.aboveForS,
+          duration_s: Math.max(update.aboveForS, CONFIG.fusion.smoothingWindowMs / 1000),
           confirmed: 'pending',
         }
       }

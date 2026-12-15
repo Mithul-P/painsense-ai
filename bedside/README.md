@@ -76,13 +76,13 @@ camera ─→ Face Landmarker ─→ 52 blendshapes ─→ change from neutral f
 camera ─→ Pose Landmarker ─→ 33 body points ─→ restless / guarding / rocking ─→ body 0–1 ─┼─→ score 0–10 (see below)
 mic    ─→ 16 kHz mono ─→ YAMNet ─→ groan / cry / scream / gasp ─→ sound 0–1 ────────────┘         │  averaged over 3 s
                                                                                                    ├─ every 1 s: tick → ws /ws/bedside/{id}
-                                                                                                   └─ ≥ 6 for 10 s, or ≥ 8 for 5 s, in the last 20 s → POST /api/events → ask → count blinks → send the answer
+                                                                                                   └─ ≥ 5.5 → POST /api/events → ask → count blinks → send the answer
 ```
 
 1. **Every video frame** (about 30 per second) goes to the face model; every second frame also goes to the pose model.
 2. **Four times a second** the page averages the last second of cues into the three signals, computes the raw score, and averages the last 3 seconds of raw scores into the **smoothed score** you see.
 3. **Once a second** it sends that score as a `tick` over the WebSocket, so the caregiver dashboard's gauge moves.
-4. When the smoothed score was **≥ 6 for 10 seconds in total, or ≥ 8 for 5 seconds in total, within the last 20 seconds**, it sends a `pain_event` with `confirmed: "pending"`, so the nurse is called straight away. At the same time it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language and watches for **two deliberate blinks within 8 seconds**. The answer (`"yes"` or `"no_response"`) follows through `POST /api/alerts/{id}/confirmation`. Then there are **no new alerts for 5 minutes**.
+4. When the smoothed score reaches **5.5**, it sends a `pain_event` with `confirmed: "pending"`, so the nurse is called straight away. At the same time it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language and watches for **two deliberate blinks within 8 seconds**. The answer (`"yes"` or `"no_response"`) follows through `POST /api/alerts/{id}/confirmation`. Then there are **no new alerts for 5 minutes**.
 
 If the backend is down the page says **"Nurse station offline"**, keeps scoring and reconnects by itself (waits 1 s, 2 s, 4 s … up to 30 s). An alert that cannot be delivered is kept in the phone's storage and retried until it gets through, also after a reload. Meanwhile the phone shows *"The alert has not reached the nurse station. Please call a nurse."* An alert older than an hour is dropped, because "possible pain now" would no longer be true.
 
@@ -161,11 +161,11 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `fusion.smoothingWindowMs` | 3000 | The shown score is the average of the last 3 s, so one grimace or cough doesn't spike it |
 | `fusion.signalWindowMs` | 1000 | Each signal is the average of the last 1 s of frames |
 | `fusion.reasonThreshold` | 0.4 | A cue at this strength or above is listed as a reason |
-| `alert.scoreThreshold` | 6 | Score that starts the alert countdown |
+| `alert.scoreThreshold` | 5.5 | The score that fires the alert |
 | `alert.windowMs` | 20 000 | The high seconds are added up over this long, because pain comes in waves |
-| `alert.sustainMs` | 10 000 | The score must be ≥ 6 for this long in total before alerting |
-| `alert.severeThreshold` / `severeSustainMs` | 8 / 5000 | Severe pain: a score ≥ 8 needs only this long in total |
-| `alert.cooldownMs` | 300 000 | 5 minutes without a new alert after one is sent |
+| `alert.sustainMs` | 500 | The score must be ≥ 5.5 for this long in total (within 20 s) before alerting |
+| `alert.severeThreshold` / `severeSustainMs` | 8 / 500 | Severe pain may have its own, shorter time |
+| `alert.cooldownMs` | 60 000 | One minute without a new alert after one is sent |
 | `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
 | `face.deadZone` | 0.05, nose 0.03 | Rise above neutral that is ignored |
 | `face.fullScaleDelta` | brow 0.35, eyes 0.3, nose 0.15, lip 0.3, mouth 0.35 | Rise (after `deadZone`) that counts as full. Each sign has its own number because a real face moves some much less than others. Starting values: check them on real faces with the "highest rise" line of `?debug=1` |
@@ -197,7 +197,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `src/config.ts` | **Every threshold and timing**, in one place |
 | `src/types.ts` | TypeScript versions of the contract's messages and the reason-code lists |
 | `src/fusion.ts` | The score formula, reason picking, the 3 s smoother, and the cue-combining rule. Pure functions |
-| `src/alertRule.ts` | "≥ 6 for 10 s, or ≥ 8 for 5 s, within the last 20 s, then 5 min cooldown" |
+| `src/alertRule.ts` | "≥ 5.5 for half a second, then one minute cooldown" |
 | `src/blink.ts` | Deliberate-blink counter and the yes / no-response decision |
 | `src/faceScore.ts` | Blendshapes → five face cues; the neutral-face baseline |
 | `src/bodyScore.ts` | Pose points → restlessness, guarding, rocking |

@@ -20,7 +20,7 @@ If the backend won't start, press **Look around with sample patients** on the si
 |---|---|---|---|
 | 0:00 | Ward | "Stroke, dementia, non-verbal autistic children, ICU patients: they feel pain but can't tell us. Today, nurses find out on the next round. PainSense watches for them." | Problem understanding |
 | 0:20 | Demo → **1. Pain, noticed and confirmed** → Play | Let the caption speak: first the face, then the groan and the restlessness, joined into one score. Point at the bars and the timeline. | Use of AI & tech |
-| 0:45 | The score holds above 6, and a **red alert** appears on the right and is read out | "We don't alert on one bad second: the score has to hold for 10 seconds, or 5 if the pain looks severe. Then the nurse is called **at once**, with the bed and the **reason**, in English and Tamil. We never make a nurse wait for an AI: our own sentence goes first, and Gemini improves the words a few seconds later." | Impact · Use of AI |
+| 0:45 | The score goes above 5.5, and a **red alert** appears on the right and is read out | "The score is the average of 3 seconds, so one bad moment does not call anyone. When it reaches 5.5, the alert goes out at once. Then the nurse is called **at once**, with the bed and the **reason**, in English and Tamil. We never make a nurse wait for an AI: our own sentence goes first, and Gemini improves the words a few seconds later." | Impact · Use of AI |
 | 0:50 | The phone asks in **Tamil**; two blinks; the alert changes to *Patient confirmed by blinking* | "At the same time the phone asks the patient, in her own language: blink twice for yes, close your eyes for two seconds for no. Many patients who can't speak can still blink. The answer lands on the same alert. Even a *no* never cancels it." | Innovation |
 | 1:10 | Click **I'm on my way** | "Now the phone tells Lakshmi, in Tamil: *help is coming, Nurse Priya is on the way*. The patient who couldn't speak knows she was heard." | Impact · Innovation |
 | 1:25 | Click **Real pain** | "After the visit the nurse says whether it was real pain. That is how we know how far the alerts can be trusted, and it becomes training data." | Impact · Use of AI |
@@ -33,12 +33,12 @@ If the backend won't start, press **Look around with sample patients** on the si
 
 ## Numbers you can quote
 
-- **Rule:** within the last 20 seconds, the score (averaged over 3 seconds) was at 6 or more for 10 seconds in total, or at 8 or more for 5 seconds. Pain comes in waves, so a short pause does not start the count again.
+- **Rule:** the score (averaged over 3 seconds) reaches 5.5, and the alert goes out half a second later. After an alert there is no new one for one minute.
 - **Rule met → alert on the nurse's screen:** well under a second without voice. With ElevenLabs the voice clip gets at most 2.5 seconds; after that the alert goes out and the browser reads it.
 - **The question never delays the alert.** The patient has 8 seconds to answer after the question.
 - **False alarms from a single grimace:** none in the demo, by the rule above.
 
-About "less than 10 seconds from pain to the caregiver" on the slides: the honest version is **under 3 seconds from the moment the rule is met**. The 5 or 10 seconds before that are a choice against false alarms. Say so if asked: judges respect a trade-off you can explain.
+About "less than 10 seconds from pain to the caregiver" on the slides: the honest version is **under 3 seconds from the moment the rule is met**. Before that, strong signs need about 3 seconds to lift the averaged score to 5.5. Say so if asked: judges respect a trade-off you can explain.
 
 These numbers come from scripted demos. We have not tested on real patients. Say that too.
 

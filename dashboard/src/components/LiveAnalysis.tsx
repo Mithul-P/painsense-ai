@@ -20,7 +20,7 @@ export function LiveAnalysis({ tick, live }: { tick: TickMessage | null; live: b
     last.current = tick
     if (!found.length) return
     const t = Date.parse(tick.ts)
-    const band: Band = tick.score >= 6 ? 'pain' : tick.score >= 4 ? 'watch' : 'calm'
+    const band: Band = tick.score >= 5.5 ? 'pain' : tick.score >= 4 ? 'watch' : 'calm'
     const fresh = found.map((text) => ({ id: ++id.current, t, text, band })).reverse()
     setEvents((old) => [...fresh, ...old].slice(0, MAX))
   }, [tick])
