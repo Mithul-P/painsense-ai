@@ -3,25 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#087e82" />
+  <meta name="theme-color" content="#262047" />
   <title>PainSense AI · Bedside monitor</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <header class="top">
     <div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><div><strong class="brand">PainSense AI</strong><div class="brand-sub">Bedside monitor</div></div></div>
-    <div class="top-right"><button type="button" id="bedside-logout" class="logout-btn" hidden>Stop &amp; sign out</button><div class="patient" id="patient">Preparing your care profile…</div><div class="pill offline" id="backend" role="status">Care team not connected</div></div>
+    <div class="top-right"><button type="button" class="theme-control" data-theme-toggle aria-label="Switch theme"><span data-theme-icon aria-hidden="true"></span><span data-theme-label>Dark mode</span></button><button type="button" id="bedside-logout" class="logout-btn" hidden>Stop &amp; sign out</button><div class="patient" id="patient">Preparing your care profile…</div><div class="pill offline" id="backend" role="status">Care team not connected</div></div>
   </header>
   <main class="page-shell">
     <section class="intro-card">
-      <div><p class="eyebrow">Patient care / Bedside</p><h1>Bedside monitoring</h1><p>A private 10-second observation of facial, movement and vocal signs.</p></div>
-      <div class="privacy-badge"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>On-device processing<br/><small>Only scores and alert details are shared</small></span></div>
+      <div><p class="eyebrow">Private care / Observation</p><h1>Comfort, in focus.</h1><p>A private 10-second observation of facial, movement and vocal signs.</p></div>
+      <div class="privacy-badge"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Private by design<br/><small>Only observation summaries and alerts are shared</small></span></div>
     </section>
     <div class="layout">
       <section class="camera-card card">
-        <div class="card-head"><div><h2>Patient view</h2><p>Keep the face and upper body in frame.</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span></div>
+        <div class="card-head"><div><h2>Live observation</h2><p>Keep the face and upper body in frame.</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span></div>
         <div class="camera">
-          <video id="video" playsinline muted autoplay></video>
+          <video id="video" playsinline muted autoplay></video><div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="camera-live"><span></span> Local camera view</div>
           <canvas id="overlay"></canvas>
           <div class="privacy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg> Camera and microphone stay on this device</div>
         </div>
@@ -30,7 +30,7 @@
       <section class="panel">
         <section class="card score-box">
           <div class="card-head"><div><h2>Observation outcome</h2><p>Updated after each 10-second observation</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span></div>
-          <div class="score-top"><div class="score-number"><span class="score" id="score">–</span><span class="denominator">/ 10</span></div><div class="score-caption">Observed<br/>cue intensity</div></div>
+          <div class="score-top"><span class="score-kicker">OBSERVED CUES</span><div class="score-number"><span class="score" id="score">–</span><span class="denominator">/ 10</span></div><div class="score-caption">Observed<br/>cue intensity</div></div>
           <p class="care-note" id="fusion-mode">Preparing observation</p><section id="assessment-result" class="assessment-result" data-state="waiting" aria-live="polite"><span class="eyebrow">Last observation</span><strong id="assessment-title">Waiting to begin</strong><p id="assessment-detail">A completed observation will appear here.</p><span id="assessment-count" class="assessment-count">0 observations completed</span></section><div class="observation-label"><span>Current observation</span><strong id="observation-time">0 / 10 sec</strong></div><div class="status" id="status">Tap Start to begin</div>
           <div class="progress" id="calib"><div></div></div><p class="care-note" id="alert-delivery" role="status">No care request sent yet.</p>
         </section>
@@ -55,8 +55,8 @@
   <div class="ask" id="ask" hidden><div class="ask-panel"><span class="ask-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><p class="ask-label">Patient confirmation</p><div class="ask-text" id="ask-text" role="status"></div><p id="voice-status" class="voice-status" role="status">Preparing your voice question…</p><div class="blinks"><span id="blink1"></span><span id="blink2"></span></div></div></div>
   <div class="start" id="start">
     <section class="start-card">
-      <div class="start-intro"><div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><strong>PainSense AI</strong></div><p class="eyebrow">Bedside care</p><h1>Your care.<br/>Your voice.</h1><p>Support patients who cannot communicate their discomfort verbally.</p><div class="start-privacy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Privacy-first monitoring<br/><small>Video and audio stay on this device.</small></span></div></div>
-      <div class="start-content"><p class="eyebrow">Monitoring setup</p><h2>Your care companion</h2><p>Sign in to your assigned bedside. A caregiver can assist with setup and consent.</p>
+      <div class="start-intro"><div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><strong>PainSense AI</strong></div><p class="eyebrow">Bedside care</p><h1>Every sign.<br/>Every voice.</h1><p>A quieter way to express discomfort, with a care team that can see the signs.</p><div class="care-journey" aria-label="Care observation steps"><div><span>01</span><p><strong>Observe</strong><small>Ten seconds of private observation</small></p></div><div><span>02</span><p><strong>Understand</strong><small>Recognize possible discomfort cues</small></p></div><div><span>03</span><p><strong>Connect</strong><small>Invite a response and notify care</small></p></div></div><div class="start-privacy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Privacy-first monitoring<br/><small>Video and audio stay on this device.</small></span></div></div>
+      <div class="start-content"><div class="setup-heading"><p class="eyebrow">Private bedside access</p><button type="button" class="theme-control" data-theme-toggle aria-label="Switch theme"><span data-theme-icon aria-hidden="true"></span><span data-theme-label>Dark mode</span></button></div><h2>Your care companion</h2><p>Sign in to your assigned bedside. A caregiver can assist with setup and consent.</p>
         <div class="start-features"><div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M9 10h.01M15 10h.01M9 15c2 2 4 2 6 0"/></svg></span><div><strong>Facial expressions</strong><small>Observe changes in facial cues</small></div></div>
 <div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m4 9 8 2 8-2M12 11v5m0 0-5 5m5-5 5 5"/></svg></span><div><strong>Body movement</strong><small>Observe movement and posture</small></div></div>
 <div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg></span><div><strong>Sound patterns</strong><small>Detect vocal cues</small></div></div>
@@ -72,6 +72,7 @@
       </div>
     </section>
   </div>
+  <script type="module" src="/src/theme.ts"></script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
