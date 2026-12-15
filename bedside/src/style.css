@@ -325,3 +325,24 @@ h1,h2,h3{letter-spacing:normal;font-weight:500}
 .care-receipt p{font-size:14px;line-height:1.55;color:var(--muted)}
 .care-receipt small{font-size:12px;color:var(--muted)}
 .care-receipt small:empty{display:none}
+
+.communication-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.communication-entry h2{font-size:18px;font-weight:600}.communication-entry p{font-size:14px;color:var(--muted);margin-top:4px}
+.communication-entry button,.communication-board button{font:inherit;cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:10px 14px;color:var(--text);background:var(--surface)}
+.communication-entry button{background:var(--teal);color:var(--action-text);border-color:var(--teal);font-weight:600;white-space:nowrap}
+.communication-entry button:disabled,.communication-board button:disabled{opacity:.5;cursor:not-allowed}
+.communication-board{color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:min(680px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 32px);padding:0;margin:auto;overflow:auto}
+.communication-board::backdrop{background:#111c24aa}
+.communication-inner{display:grid;gap:14px;padding:24px}.communication-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.communication-header h2{font-size:clamp(21px,4vw,28px);font-weight:600}.communication-inner>p{font-size:14px;color:var(--muted)}
+.communication-tools,.communication-settings{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.communication-settings label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}.communication-settings input{accent-color:var(--teal)}
+.communication-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.communication-option{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px!important;text-align:center;font-weight:500!important}
+.communication-option svg{flex-shrink:0;color:var(--teal)}.communication-option[data-highlight=true]{outline:3px solid var(--teal);outline-offset:-3px;background:var(--soft);font-weight:700!important}
+.communication-summary:not(:empty){padding:12px;border:1px solid var(--line);border-radius:8px;font-size:18px!important;font-weight:600;color:var(--text)!important}
+#communication-status:not(:empty){padding:12px;border-left:3px solid var(--teal);background:var(--soft);font-weight:500}
+.communication-map{position:relative;width:min(320px,100%);height:260px;margin:auto}.communication-map svg{display:block;width:150px;height:255px;margin:auto}
+.communication-map button{position:absolute;min-height:36px;padding:7px 9px;font-size:12px;background:var(--surface)}
+.map-head{top:5px;right:0}.map-chest{top:62px;left:0}.map-abdomen{top:115px;right:0}.map-arms{top:143px;left:0}.map-legs{bottom:8px;right:0}
+@media(max-width:550px){.communication-entry{align-items:stretch;flex-direction:column}.communication-inner{padding:16px}.communication-option{flex-direction:column;gap:6px;font-size:14px!important}.communication-tools button{flex:1 1 140px}}
