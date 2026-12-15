@@ -13,7 +13,7 @@ import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
 import { predictFusion, validateFusion, pickReasons, type LearnedFusion, type Availability } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
-import { loadPatients, postPainEvent, submitConfirmation, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
+import { loadPatients, postPainEvent, submitConfirmation, resolveBackendUrl, TickSocket, wsUrlFor, fetchCareReceipt } from "./net";
 import { Overlay } from "./overlay";
 import { PROMPT_TEXT, playPrompt } from "./prompt";
 import { SoundAnalyzer } from "./sound";
@@ -70,6 +70,54 @@ const observation = new ObservationWindow();
 let lastAssessment: Assessment | null = null;
 let assessmentCount = 0;
 let lastAlertAt = -Infinity;
+// Track delivery and acknowledgement separately; blink responses must never overwrite a receipt.
+let receiptId: string | undefined;
+let receiptAcknowledged = false;
+let receiptInitialized = false;
+let receiptSyncBusy = false;
+let receiptFailures = 0;
+const receiptText = {
+  en: {pending:"Waiting for caregiver acknowledgement", waiting:"Your request is saved. A caregiver has not acknowledged it yet.", acked:"Caregiver has acknowledged your request", received:"The care team has seen your request. This does not mean care is complete.", offline:"Care request status could not be refreshed. Contact the care team if needed."},
+  ta: {pending:"பராமரிப்பாளர் பதிலுக்காக காத்திருக்கிறது", waiting:"உங்கள் கோரிக்கை பதிவு செய்யப்பட்டுள்ளது. பராமரிப்பாளர் இன்னும் உறுதிப்படுத்தவில்லை.", acked:"பராமரிப்பாளர் உங்கள் கோரிக்கையை உறுதிப்படுத்தியுள்ளார்", received:"உங்கள் கோரிக்கை கவனிக்கப்பட்டுள்ளது. பராமரிப்பு முடிந்துவிட்டதாக இதன் பொருள் அல்ல.", offline:"கோரிக்கையின் நிலையைப் புதுப்பிக்க முடியவில்லை. தேவைப்பட்டால் பராமரிப்பாளரைத் தொடர்புகொள்ளுங்கள்."},
+  hi: {pending:"देखभालकर्ता की पुष्टि की प्रतीक्षा", waiting:"आपका अनुरोध दर्ज है। देखभालकर्ता ने अभी इसकी पुष्टि नहीं की है।", acked:"देखभालकर्ता ने आपका अनुरोध स्वीकार किया", received:"देखभाल टीम ने आपका अनुरोध देख लिया है। इसका अर्थ यह नहीं है कि देखभाल पूरी हो गई है।", offline:"अनुरोध की स्थिति अपडेट नहीं हो सकी। ज़रूरत हो तो देखभाल टीम से संपर्क करें।"}
+} as const;
+
+function showReceipt(state:"pending"|"acked", title:string, detail:string, timestamp=""):void {
+  const panel=$("care-receipt");
+  panel.hidden=false; panel.dataset.state=state; panel.lang=language;
+  // Avoid repeated live-region announcements when nothing has changed.
+  for(const [id,value] of [["receipt-title",title],["receipt-detail",detail],["receipt-time",timestamp]]){
+    const el=$(id); if(el.textContent!==value)el.textContent=value;
+  }
+}
+
+async function syncCareReceipt():Promise<void> {
+  if(stopped || !PATIENT_ID || receiptSyncBusy)return;
+  receiptSyncBusy=true;
+  const tracked=receiptId;
+  try {
+    const result=await fetchCareReceipt(BACKEND,PATIENT_ID,tracked);
+    if(stopped || tracked!==receiptId)return;
+    const copy=receiptText[language];
+    if(result===undefined){
+      receiptFailures++;
+      if(receiptFailures>=2 && tracked && !receiptAcknowledged)showReceipt("pending",copy.pending,copy.offline);
+      return;
+    }
+    receiptFailures=0;
+    if(result===null){
+      if(!tracked)receiptInitialized=true;
+      return;
+    }
+    receiptInitialized=true;
+    receiptId=result.alert_id;
+    receiptAcknowledged=result.status==="acked";
+    const stamp=receiptAcknowledged?result.acked_at:result.created_at;
+    const when=stamp?new Date(stamp).toLocaleString(language==="ta"?"ta-IN":language==="hi"?"hi-IN":"en-IN",{dateStyle:"short",timeStyle:"short"}):"";
+    showReceipt(receiptAcknowledged?"acked":"pending",receiptAcknowledged?copy.acked:copy.pending,receiptAcknowledged?copy.received:copy.waiting,[receiptAcknowledged?result.acked_by:null,when].filter(Boolean).join(" · "));
+  } finally {receiptSyncBusy=false;}
+}
+
 let stopped = false;
 let inFlight = false;
 const blinks = new BlinkCounter();
@@ -262,8 +310,12 @@ async function start(fusionLoad: Promise<void>): Promise<void> {
     ui.backend.textContent = online ? "Care team connected" : "Care team not connected";
     ui.backend.className = `pill ${online ? "online" : "offline"}`;
     renderStatus();
+    if (online) void syncCareReceipt();
   };
   socket.connect();
+  // Recover persisted receipts after refresh/reconnect; poll only until seen.
+  void syncCareReceipt();
+  setInterval(() => { if (!receiptInitialized || (receiptId && !receiptAcknowledged)) void syncCareReceipt(); }, 3000);
   setInterval(() => {
     if (!stopped && (phase === "watching" || phase === "asking") && lastAssessment) {
       socket.send(buildTick(PATIENT_ID, new Date(), lastAssessment.score, lastAssessment.signals, lastAssessment.reasons, {status:lastAssessment.status, coverage:lastAssessment.coverage, available:lastAssessment.available}));
@@ -378,6 +430,8 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
   phase = "asking";
   observation.reset();
   const id = crypto.randomUUID();
+  receiptId=id; receiptAcknowledged=false; receiptFailures=0;
+  $("care-receipt").hidden=true;
   const event = buildPainEvent(PATIENT_ID,new Date(),assessment.score,assessment.signals,sortReasons(assessment.reasons),assessment.duration,"pending");
   ui.askText.textContent = PROMPT_TEXT[language];
   ui.ask.hidden = false;
@@ -388,7 +442,7 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
   alertShownAt = performance.now();
   statusNote = "sending care request";
   const delivery = postPainEvent(BACKEND,event,()=>{$("alert-delivery").textContent="Care request not yet delivered; retrying…";},id)
-    .then(ok=>{ $("alert-delivery").textContent=ok?"Care request received by the ward service.":"Care request not delivered. Contact the care team directly."; return ok; });
+    .then(ok=>{ $("alert-delivery").textContent=ok?"Care request recorded.":"Delivery not confirmed. Contact the care team directly if needed."; void syncCareReceipt(); return ok; });
   let confirmed: "yes"|"no_response" = "no_response";
   try {
     const voice = await playPrompt(audioCtx,BACKEND,PATIENT_ID,language);
@@ -407,10 +461,11 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
     const ok=await delivery;
     if(ok && !stopped) {
       const responseOK=await submitConfirmation(BACKEND,id,confirmed);
-      $("alert-delivery").textContent=responseOK?"Care request and response received.": "Care request received; response update not delivered.";
+      $("alert-delivery").textContent=responseOK?"Care request and patient response recorded.": "Care request recorded; response update not confirmed.";
+      void syncCareReceipt();
       statusNote=responseOK?"care request and response received":"care request received";
     } else {
-      statusNote="care request not delivered";
+      statusNote="care request delivery not confirmed";
       lastAlertAt=-Infinity;
     }
   } catch {
