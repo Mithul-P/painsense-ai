@@ -164,3 +164,18 @@ async def test_handover_retries_once_after_a_failure(monkeypatch):
     explainer._client = FlakyGemini(text=json.dumps({"summary": "One alert.", "summary_tamil": "ஒரு எச்சரிக்கை."}))
     h = await explainer.handover(LAKSHMI, [], 12)
     assert h.source == "gemini" and h.summary_local == "ஒரு எச்சரிக்கை."
+
+
+def test_nurse_answers_are_exported_without_names(client, event):
+    import json
+
+    from app.models import Alert
+    from scripts.export_outcomes import training_row
+
+    alert = client.post("/api/events", json=event).json()
+    answered = client.post(f"/api/alerts/{alert['alert_id']}/outcome", json={"outcome": "false_alarm"}).json()
+    row = training_row(Alert.model_validate(answered))
+    assert row["completion"] == "false_alarm"
+    assert '"face": 0.78' in row["prompt"] and "groaning" in row["prompt"]
+    for private in ("bed-01", "Lakshmi", "Ward", alert["alert_id"]):
+        assert private not in json.dumps(row)
