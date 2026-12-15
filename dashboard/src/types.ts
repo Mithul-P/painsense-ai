@@ -4,7 +4,7 @@
 
 export type Language = 'en' | 'ta' | 'hi'
 export type Condition = 'stroke' | 'dementia' | 'autism' | 'icu' | 'other'
-export type Confirmation = 'yes' | 'no' | 'no_response'
+export type Confirmation = 'yes' | 'no' | 'no_response' | 'pending'
 export type AlertStatus = 'open' | 'acked'
 
 export type ReasonCode =
