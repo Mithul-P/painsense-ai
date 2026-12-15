@@ -359,10 +359,10 @@ function frameLoop(overlay: Overlay | null): void {
   const shapes = blendshapeMap(lastFace);
   if (shapes) {
     const raw = rawFaceCues(shapes);
-    const calibrated = baseline.feed(raw, now);
+    const calibrated = communication.scanning ? null : baseline.feed(raw, now);
     // Never calibrate away a persistent expression during the initial observation.
     const combined = Object.fromEntries(FACE_REASONS.map(k => [k,Math.max(raw[k]*.75, calibrated?.[k]??0)])) as Record<FaceReason,number>;
-    faceCueHistory.push(now, combined);
+    if(communication.scanning)faceCueHistory.clear();else faceCueHistory.push(now, combined);
     communication.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now);
     if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now)) renderBlinks();
   } else communication.faceMissing();
