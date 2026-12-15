@@ -20,6 +20,9 @@ describe("10-second care observations",()=>{
   it("does not treat one isolated high frame as a care review",()=>{
     expect(assess(i=>i===10?{...base,score:10,signals:{face:1,body:1,sound:1},cues:{brow_lowering:1,groaning:1}}:base).status).toBe("low");
   });
+  it("keeps isolated restlessness at watch instead of an audible alarm",()=>{
+    expect(assess(()=>({...base,score:7,signals:{face:.1,body:.85,sound:.1},cues:{restlessness:.85}})).status).toBe("watch");
+  });
   it("shows elevated but unsupported scores as watch, not a new care request",()=>{
     expect(assess(()=>({...base,score:4.5})).status).toBe("watch");
   });
