@@ -67,3 +67,40 @@ body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-dir
 .start button { font-size: 22px; font-weight: 700; padding: 16px 32px; border-radius: 14px; border: 0; background: var(--yellow); color: var(--blue); cursor: pointer; }
 .start button:disabled { opacity: 0.6; cursor: wait; }
 [hidden] { display: none !important; }
+
+/* Clinical light interface: preserve all monitoring and confirmation states. */
+:root {
+  --blue: #104c55; --blue-2: #087e82; --yellow: #f3b94c;
+  --bg: #f0f6f7; --text: #17333e; --muted: #45636c;
+  --ok: #08756b; --warn: #925100; --bad: #b53d3d;
+}
+.top { background: #fff; border-bottom: 1px solid #dce7e9; flex-wrap: wrap; padding: 16px 20px; }
+.brand { color: var(--blue); font-size: 18px; letter-spacing: 0; }
+.patient { min-width: 100px; }
+.pill.online { background: #e2f4ee; color: #08694d; }
+.pill.offline { background: #fce8e8; color: #a52b2b; }
+.layout { width: 100%; max-width: 1440px; margin: 0 auto; padding: clamp(12px, 3vw, 32px); gap: 20px; align-items: start; }
+.camera { background: #10242c; border-radius: 24px; max-height: none; }
+.privacy { color: #fff; background: #10242cdd; padding: 6px 10px; }
+.panel { background: #fff; border: 1px solid #dce7e9; border-radius: 24px; padding: clamp(16px, 3vw, 32px); box-shadow: 0 3px 16px #104c550a; }
+.score-box { background: #eaf3f3; border-radius: 18px; padding: 20px 12px; }
+.score { font-size: clamp(70px, 14vw, 112px); }
+.status { font-size: 18px; }
+.progress, .track { background: #dce7e9; }
+.progress > div, .track > div { background: var(--blue-2); }
+.signals-heading { margin: 8px 0 0; font-size: 15px; }
+.reasons span { background: #fff3da; color: #925100; border-color: #edcc89; }
+.care-note { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0; }
+.test-alert { color: #925100; border-color: #d39b2f; }
+.debug { background: #eaf3f3; }
+.ask { z-index: 10; background: #fff3da; color: #402900; border-top: 4px solid var(--yellow); }
+.start { z-index: 20; overflow-y: auto; background: #f0f6f7; padding: 28px; }
+.start-mark { display: grid; place-items: center; width: 76px; height: 76px; background: var(--blue); color: #fff; border-radius: 24px; }
+.start .start-eyebrow { color: var(--blue-2); font-size: 12px; font-weight: 700; letter-spacing: .12em; margin: 16px 0 0; }
+.start h1 { color: var(--text); font-size: clamp(30px, 6vw, 46px); }
+.start p { line-height: 1.6; }
+.start-features { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.start-features span { background: #fff; border: 1px solid #dce7e9; padding: 7px 12px; border-radius: 10px; font-size: 13px; }
+.start button { background: var(--blue-2); color: #fff; font-size: 18px; margin-top: 8px; }
+button:focus-visible { outline: 3px solid var(--blue-2); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
