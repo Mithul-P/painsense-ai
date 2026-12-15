@@ -206,6 +206,7 @@ function ObservationChart({points,now,alerts}:{points:{t:number;score:number}[];
 function FeedbackControl({alert,onSaved}:{alert:Alert;onSaved:(a:Alert)=>void}) {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  if(alert.source==='patient_request') return <span className="text-xs text-muted">Not an AI assessment</span>
   if(alert.status!=='acked') return <span className="text-xs text-muted">Awaiting review</span>
   const labels={supported:'Concern supported',false_alarm:'False alarm',uncertain:'Unsure'}
   async function save(outcome:NonNullable<Alert['feedback']>){
