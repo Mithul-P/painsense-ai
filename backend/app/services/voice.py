@@ -89,6 +89,20 @@ class VoiceService:
         path.write_bytes(audio)
         return f"/api/audio/{alert_id}.mp3"
 
+    async def clip(self, clip_id: str, text: str, language: str, timeout_s: float) -> str | None:
+        """Any one-off clip (e.g. help_coming), not on the alert's time budget. Returns its URL or None."""
+        path = self.alert_path(clip_id)
+        if not self.enabled or path is None:
+            return None
+        try:
+            audio = await asyncio.wait_for(self.synthesize(text, language, timeout_s), timeout=timeout_s)
+        except Exception as exc:
+            log.warning("ElevenLabs clip %s failed (%s: %s)", clip_id, type(exc).__name__, exc)
+            return None
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(audio)
+        return f"/api/audio/{clip_id}.mp3"
+
     async def prompt_audio(self, language: str, text: str) -> Path | None:
         """Cached bedside question for one language. None when off or failing."""
         if not self.enabled:

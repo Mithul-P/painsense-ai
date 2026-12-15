@@ -25,6 +25,7 @@ class ConnectionManager:
         self.bedsides: dict[str, set[WebSocket]] = {}
         # Latest tick JSON per patient, kept in memory for the dashboard snapshot.
         self.last_ticks: dict[str, dict] = {}
+        self._tasks: set[asyncio.Task] = set()  # fire-and-forget sends, kept referenced until done
 
     # --- dashboards ---------------------------------------------------------
 
@@ -84,6 +85,24 @@ class ConnectionManager:
             log.info("Dropping dashboard after failed send (%s)", type(exc).__name__)
             self.remove_dashboard(ws)
             return False
+
+    def broadcast_soon(self, message: BaseModel | dict) -> None:
+        """Broadcast in the background, for clean-up code that must not wait (a phone leaving)."""
+        task = asyncio.create_task(self.broadcast(message))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def send_to_bedside(self, patient_id: str, message: BaseModel | dict) -> int:
+        """Send to every phone of one patient (e.g. help_coming). Returns how many received it."""
+        data = self.to_json(message)
+        sent = 0
+        for ws in list(self.bedsides.get(patient_id, ())):
+            try:
+                await asyncio.wait_for(ws.send_json(data), timeout=SEND_TIMEOUT_S)
+                sent += 1
+            except Exception as exc:
+                log.info("Could not reach bedside %s (%s)", patient_id, type(exc).__name__)
+        return sent
 
     async def broadcast(self, message: BaseModel | dict) -> int:
         """Send to every dashboard at once. Returns how many received it."""

@@ -112,17 +112,26 @@ The official `elevenlabs` Python package contains file paths longer than Windows
 ```
 POST /api/events
   ├─ check the body against the contract (422 if wrong) and that the patient exists (404 if not)
-  ├─ explanation: Gemini, at most GEMINI_TIMEOUT_S (1.5 s), else template (~0 ms)
-  ├─ voice:       ElevenLabs, at most what is left of ALERT_BUDGET_S (2.8 s), capped at 1.5 s, else none
-  ├─ save the alert
+  ├─ explanation: our template sentence, English + patient's language (~0 ms, never waits for an AI)
+  ├─ voice:       ElevenLabs reads it, at most ALERT_BUDGET_S (2.8 s), capped at ELEVENLABS_TIMEOUT_S (2.5 s), else none
+  ├─ save the alert (explanation_source "template")
   ├─ push {"type": "alert"} to every dashboard
-  └─ reply 201 with the alert
+  ├─ reply 201 with the alert
+  └─ in the background, if Gemini is on (up to 10 s, one retry after 1 s, e.g. for "503 high demand"):
+       Gemini rewrites the reason → checked to be in the right script (else our own translation)
+       → saved on the alert (explanation_source "gemini", ack kept if it happened meanwhile)
+       → push {"type": "alert_explanation"} so dashboards swap the text without a second alarm
 ```
 
-Each alert writes one log line with its timings, for example:
+Why the background step: Gemini's reply time varies from about 1 to 5 s, too slow
+and unpredictable for an alert. So the nurse always gets the alert in about 1.5 s,
+and Gemini's better words follow a few seconds later.
+
+Each alert writes log lines with its timings, for example:
 
 ```
-Alert b0dbccf1 for bed-01 in 640 ms (explain 410 ms via gemini, voice 220 ms ok, save 8 ms, sent to 2 dashboards)
+Alert 8b149202 for bed-01 in 1385 ms (explain 1 ms via template, voice 1384 ms ok, save 0 ms, sent to 1 dashboards)
+Alert 8b149202 wording upgraded by Gemini in 2889 ms (sent to 1 dashboards)
 ```
 
 If Gemini and ElevenLabs both hang, the alert still goes out in under ~3 s, with the template sentence and `audio_url: null`. A test checks this.

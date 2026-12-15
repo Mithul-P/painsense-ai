@@ -1,4 +1,4 @@
-import type { Alert, DashboardMessage, Patient } from '../types'
+import type { Alert, DashboardMessage, Handover, Patient } from '../types'
 
 // What the UI needs from "a backend". Two implementations exist:
 //   LiveBackend  - talks to FastAPI over WebSocket + REST (api/live.ts)
@@ -16,6 +16,8 @@ export interface Backend {
   getPatients(): Promise<Patient[]>
   getAlerts(params?: { patient_id?: string; limit?: number }): Promise<Alert[]>
   ack(alertId: string, ackedBy: string): Promise<Alert>
+  /** Shift-handover note (Gemini on the real backend, a template in mock mode). */
+  getHandover(patientId: string, hours?: number): Promise<Handover>
   /** Absolute URL for an alert's audio_url. */
   audioSrc(audioUrl: string): string
 }

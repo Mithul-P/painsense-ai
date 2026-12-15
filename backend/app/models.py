@@ -14,6 +14,7 @@ Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
 Confirmation = Literal["yes", "no", "no_response"]
 AlertStatus = Literal["open", "acked"]
+ExplanationSource = Literal["gemini", "template"]
 ReasonCode = Literal[
     "brow_lowering",
     "eye_tightening",
@@ -117,6 +118,7 @@ class Alert(ContractModel):
     confirmed: Confirmation
     explanation: str
     explanation_local: str
+    explanation_source: ExplanationSource = "template"
     language: Language
     audio_url: str | None
     status: AlertStatus
@@ -168,11 +170,56 @@ class AlertAckMessage(ContractModel):
     acked_by: str
 
 
+class AlertExplanationMessage(ContractModel):
+    """Gemini's wording replaced an alert's template sentence (sent in the background)."""
+
+    type: Literal["alert_explanation"] = "alert_explanation"
+    alert_id: str
+    explanation: Annotated[str, Field(min_length=1)]
+    explanation_local: Annotated[str, Field(min_length=1)]
+    explanation_source: Literal["gemini"] = "gemini"
+
+
 class BedsideStatusMessage(ContractModel):
     type: Literal["bedside_status"] = "bedside_status"
     patient_id: PatientId
     online: bool
     ts: Timestamp
+
+
+# --- backend -> bedside ---------------------------------------------------------
+
+
+class HelpComingMessage(ContractModel):
+    type: Literal["help_coming"] = "help_coming"
+    patient_id: PatientId
+    alert_id: str
+    acked_by: str
+    language: Language
+    text: Annotated[str, Field(min_length=1)]
+    audio_url: str | None
+    ts: Timestamp
+
+
+# --- shift handover ---------------------------------------------------------------
+
+
+class HandoverStats(ContractModel):
+    alerts: Annotated[int, Field(ge=0)]
+    confirmed: Annotated[int, Field(ge=0)]
+    open: Annotated[int, Field(ge=0)]
+    median_response_s: float | None
+
+
+class Handover(ContractModel):
+    patient_id: PatientId
+    generated_at: Timestamp
+    hours: Annotated[float, Field(gt=0)]
+    summary: Annotated[str, Field(min_length=1)]
+    summary_local: Annotated[str, Field(min_length=1)]
+    language: Language
+    source: Literal["gemini", "template"]
+    stats: HandoverStats
 
 
 # A tick is forwarded to dashboards unchanged, so Tick is also a dashboard message.

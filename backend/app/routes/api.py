@@ -1,11 +1,12 @@
 """REST endpoints from shared/CONTRACT.md sections 1 and 3."""
 
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
-from ..models import AckRequest, Alert, Health, PainEvent, Patient, PatientMessage
+from ..models import AckRequest, Alert, Handover, Health, PainEvent, Patient, PatientMessage, utc_now
 from ..services import phrases
 
 router = APIRouter(prefix="/api")
@@ -38,6 +39,23 @@ async def create_patient(patient: Patient, request: Request) -> Patient:
     # Tell open dashboards at once, so a new bed appears without a reload.
     await s.manager.broadcast(PatientMessage(patient=saved))
     return saved
+
+
+@router.get(
+    "/patients/{patient_id}/handover",
+    response_model=Handover,
+    summary="Shift-handover summary of one patient's alerts (written by Gemini, or a template)",
+)
+async def patient_handover(
+    patient_id: str, request: Request, hours: Annotated[float, Query(gt=0, le=72)] = 12
+) -> Handover:
+    s = _state(request)
+    patient = await s.repo.get_patient(patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")
+    since = utc_now() - timedelta(hours=hours)
+    alerts = [a for a in await s.repo.list_alerts(patient_id=patient_id, limit=500) if a.created_at >= since]
+    return await s.explainer.handover(patient, alerts, hours)
 
 
 @router.post(

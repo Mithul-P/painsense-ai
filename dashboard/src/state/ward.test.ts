@@ -139,6 +139,35 @@ describe('wardReducer: alert_ack', () => {
   })
 })
 
+describe('wardReducer: alert_explanation', () => {
+  const upgrade = {
+    type: 'alert_explanation' as const,
+    alert_id: 'a1',
+    explanation: 'Possible pain: sustained grimacing.',
+    explanation_local: 'வலி இருக்கலாம்.',
+    explanation_source: 'gemini' as const,
+  }
+
+  it("replaces the alert's wording and keeps everything else", () => {
+    const a = alert('a1', 'bed-01', '2026-12-15T21:04:15.400Z', { audio_url: '/api/audio/a1.mp3' })
+    const s = wardReducer(wardReducer(snap(), { type: 'alert', alert: a }), upgrade)
+    expect(s.alerts.a1).toEqual({ ...a, explanation: upgrade.explanation, explanation_local: upgrade.explanation_local, explanation_source: 'gemini' })
+    expect(openAlerts(s)).toHaveLength(1)
+  })
+
+  it('does not reopen an alert that was acknowledged before Gemini answered', () => {
+    let s = wardReducer(snap(), { type: 'alert', alert: alert('a1', 'bed-01', '2026-12-15T21:04:15.400Z') })
+    s = wardReducer(s, { type: 'alert_ack', alert_id: 'a1', acked_at: '2026-12-15T21:04:20Z', acked_by: 'Nurse Priya' })
+    s = wardReducer(s, upgrade)
+    expect(s.alerts.a1).toMatchObject({ status: 'acked', acked_by: 'Nurse Priya', explanation_source: 'gemini' })
+  })
+
+  it('ignores an upgrade for an unknown alert', () => {
+    const before = snap()
+    expect(wardReducer(before, upgrade)).toBe(before)
+  })
+})
+
 describe('wardReducer: bedside_status', () => {
   it('sets online and offline', () => {
     let s: WardState = snap()

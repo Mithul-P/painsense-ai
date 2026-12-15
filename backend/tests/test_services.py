@@ -109,18 +109,37 @@ def test_with_keys_alert_has_audio(tmp_path):
     client = keyed_client(tmp_path, voice)
     try:
         assert client.get("/api/health").json() == {"ok": True, "gemini": True, "elevenlabs": True, "firebase": False}
-        alert = client.post("/api/events", json=EVENT).json()
-        validate(alert, "alert")
-        assert alert["explanation"] == "Possible pain: grimacing."
-        assert alert["explanation_local"] == "வலி இருக்கலாம்."
-        assert alert["audio_url"] == f"/api/audio/{alert['alert_id']}.mp3"
+        template = template_explanation(PainEvent.model_validate(EVENT), "ta")
+        with client.websocket_connect("/ws/dashboard") as ws:
+            assert ws.receive_json()["type"] == "snapshot"
+            alert = client.post("/api/events", json=EVENT).json()
+            validate(alert, "alert")
+            # Sent at once with our template sentence, never waiting for Gemini...
+            assert alert["explanation"] == template.explanation
+            assert alert["explanation_local"] == template.explanation_local
+            assert alert["explanation_source"] == "template"
+            assert alert["audio_url"] == f"/api/audio/{alert['alert_id']}.mp3"
+            assert ws.receive_json()["type"] == "alert"
+            # ...then upgraded in the background with Gemini's wording.
+            upgrade = ws.receive_json()
+            validate(upgrade, "ws_dashboard_message")
+            assert upgrade == {
+                "type": "alert_explanation",
+                "alert_id": alert["alert_id"],
+                "explanation": "Possible pain: grimacing.",
+                "explanation_local": "வலி இருக்கலாம்.",
+                "explanation_source": "gemini",
+            }
+        stored = client.get("/api/alerts", params={"patient_id": "bed-01"}).json()[0]
+        assert (stored["explanation"], stored["explanation_source"]) == ("Possible pain: grimacing.", "gemini")
 
         audio = client.get(alert["audio_url"])
         assert audio.status_code == 200
         assert audio.headers["content-type"] == "audio/mpeg"
         assert audio.content == b"ID3fake-mp3-bytes"
 
-        spoken = [r for r in voice.requests if r["text"] == "வலி இருக்கலாம்."]
+        # The voice clip is made from the template sentence, so the alert is never held up by Gemini.
+        spoken = [r for r in voice.requests if r["text"] == template.explanation_local]
         assert spoken and spoken[0]["language_code"] == "ta" and spoken[0]["model_id"] == "eleven_flash_v2_5"
     finally:
         client.__exit__(None, None, None)
@@ -168,5 +187,44 @@ def test_prompt_audio_made_once_per_language(tmp_path):
         tamil = [req for req in voice.requests if req["text"] == phrases.PROMPT_TEXT["ta"]]
         assert len(tamil) == 1  # cached after the first time
         assert (tmp_path / "audio" / "prompt_ta.mp3").is_file()
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_gemini_failure_keeps_template_and_sends_no_upgrade(tmp_path):
+    client = keyed_client(tmp_path, gemini=FakeGemini(error=RuntimeError("quota exceeded")))
+    try:
+        with client.websocket_connect("/ws/dashboard") as ws:
+            assert ws.receive_json()["type"] == "snapshot"
+            alert = client.post("/api/events", json=EVENT).json()
+            assert ws.receive_json()["type"] == "alert"
+            time.sleep(0.3)  # give the background upgrade time to fail
+            client.post(f"/api/alerts/{alert['alert_id']}/ack", json={"acked_by": "Nurse Priya"})
+            # The next message is the ack: no alert_explanation was sent in between.
+            assert ws.receive_json()["type"] == "alert_ack"
+        stored = client.get("/api/alerts", params={"patient_id": "bed-01"}).json()[0]
+        assert stored["explanation_source"] == "template"
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_upgrade_after_ack_keeps_the_ack(tmp_path):
+    """Gemini answers after the nurse has acknowledged: the new wording must not reopen the alert."""
+    slow = FakeGemini(
+        text=json.dumps({"explanation": "Possible pain: grimacing.", "explanation_local": "வலி இருக்கலாம்."}),
+        delay_s=0.5,
+    )
+    client = keyed_client(tmp_path, gemini=slow)
+    try:
+        with client.websocket_connect("/ws/dashboard") as ws:
+            assert ws.receive_json()["type"] == "snapshot"
+            alert = client.post("/api/events", json=EVENT).json()
+            assert ws.receive_json()["type"] == "alert"
+            client.post(f"/api/alerts/{alert['alert_id']}/ack", json={"acked_by": "Nurse Priya"})
+            assert ws.receive_json()["type"] == "alert_ack"
+            assert ws.receive_json()["type"] == "alert_explanation"
+        stored = client.get("/api/alerts", params={"patient_id": "bed-01"}).json()[0]
+        assert stored["status"] == "acked" and stored["acked_by"] == "Nurse Priya"
+        assert stored["explanation_source"] == "gemini"
     finally:
         client.__exit__(None, None, None)

@@ -14,7 +14,7 @@ import { fuseScore, pickReasons, ScoreSmoother } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
 import { loadPatients, postPainEvent, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
 import { Overlay } from "./overlay";
-import { PROMPT_TEXT, playPrompt } from "./prompt";
+import { PROMPT_TEXT, playHelpComing, playPrompt } from "./prompt";
 import { SoundAnalyzer } from "./sound";
 import { ALL_REASONS, FACE_REASONS, type Cues, type FaceReason, type Language, type ReasonCode, type Signals } from "./types";
 import { mean, TimeWindow } from "./util";
@@ -101,6 +101,12 @@ async function init(): Promise<void> {
     ui.backend.textContent = online ? "backend connected" : "backend offline";
     ui.backend.className = `pill ${online ? "online" : "offline"}`;
     renderStatus();
+  };
+  // A caregiver acknowledged: tell the patient, on screen and out loud, that help is coming.
+  socket.onHelpComing = (m) => {
+    ui.askText.textContent = m.text;
+    ui.ask.hidden = false;
+    void playHelpComing(audioCtx, BACKEND, m).finally(() => setTimeout(() => (ui.ask.hidden = true), 4000));
   };
   socket.connect();
   setInterval(() => {

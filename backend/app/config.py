@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"
     elevenlabs_model: str = "eleven_flash_v2_5"
-    elevenlabs_timeout_s: float = 1.5
+    elevenlabs_timeout_s: float = 2.5
     prompt_timeout_s: float = 10.0
 
     # Firebase: path to the service-account JSON file. Empty = in-memory storage.

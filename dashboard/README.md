@@ -13,6 +13,8 @@ cd dashboard
 npm install
 ```
 
+**Presenting (the demo page):** open `#/demo` (the **Demo** link in the header). It plays three scripted Track 03 stories through the real backend, or through the demo data when no backend is running. The code is in `src/demo/`: `engine.ts` applies the bedside's exact scoring and alert rules second by second, `scenarios.ts` holds the three stories and their captions, `sink.ts` sends ticks and the pain event like a bedside phone, `PhoneFace.tsx` draws the animated face, and `DemoStage.tsx` is the page. The script to present it is in [`docs/DEMO.md`](../docs/DEMO.md).
+
 **Demo on its own (mock mode):**
 
 ```powershell

@@ -15,6 +15,7 @@ Team **Hack Nexus**, Rajalakshmi Engineering College. Unscripted HealthTech Buil
 
 [`shared/CONTRACT.md`](shared/CONTRACT.md) defines every message passed between the three parts. All three follow it exactly.
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how the system works and why each tool was chosen.
+[`docs/DEMO.md`](docs/DEMO.md) is the presenter's guide: setup, a 3-minute script for the judges, and answers to likely questions. The demo itself is at `http://localhost:5173/#/demo`.
 
 ## Privacy
 
