@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resample, soundCues, YAMNET_NUM_CLASSES } from "../src/soundScore";
+import { levelled, resample, soundCues, YAMNET_NUM_CLASSES } from "../src/soundScore";
 
 function frames(n: number, set: Record<number, number>[]): Float32Array {
   const out = new Float32Array(n * YAMNET_NUM_CLASSES);
@@ -7,7 +7,23 @@ function frames(n: number, set: Record<number, number>[]): Float32Array {
   return out;
 }
 
+describe("levelled", () => {
+  const tone = (peak: number) => Float32Array.from({ length: 1600 }, (_, i) => peak * Math.sin(i / 5));
+  const peakOf = (x: Float32Array) => Math.max(...x);
+
+  it("raises a faint sound, and leaves loud sound and silence alone", () => {
+    expect(peakOf(levelled(tone(0.05)))).toBeCloseTo(0.5, 1);
+    expect(peakOf(levelled(tone(0.8)))).toBeCloseTo(0.8, 1);
+    expect(peakOf(levelled(tone(0.002)))).toBeLessThan(0.003);
+  });
+});
+
 describe("soundCues", () => {
+  it("does not count laughter as crying", () => {
+    expect(soundCues(frames(1, [{ 13: 0.6, 19: 0.3 }])).signal).toBe(0);
+    expect(soundCues(frames(1, [{ 13: 0.1, 19: 0.3 }])).cues.crying).toBeGreaterThan(0.5);
+  });
+
   it("maps YAMNet classes to reason codes and takes the max", () => {
     // frame 0: Groan 0.4; frame 1: Crying 0.2, Screaming 0.1
     const { cues, signal } = soundCues(frames(2, [{ 33: 0.4 }, { 19: 0.2, 11: 0.1 }]), { fullScore: 0.5 } as never);

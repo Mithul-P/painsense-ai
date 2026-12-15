@@ -307,7 +307,10 @@ function frameLoop(overlay: Overlay | null): void {
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
     const lm = lastPose.landmarks?.[0];
-    if (lm) body.feed(lm, now);
+    // MediaPipe gives x and y each as 0-1 of the picture. Put both on one scale, or movement up and
+    // down would count differently from movement sideways.
+    const aspect = video.videoWidth / video.videoHeight || 1;
+    if (lm) body.feed(lm.map((p) => ({ ...p, x: p.x * aspect })), now);
   }
   overlay?.render(video, lastFace, lastPose);
 }

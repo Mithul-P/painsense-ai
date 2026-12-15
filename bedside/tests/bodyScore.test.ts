@@ -56,3 +56,15 @@ describe("BodyAnalyzer", () => {
     expect(b.signal(t)).toBeGreaterThan(0.5);
   });
 });
+
+describe("a patient lying still", () => {
+  it("is not restless when the landmarks shake a little", () => {
+    const b = new BodyAnalyzer();
+    let seed = 1;
+    const shake = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.008;
+    for (let t = 0; t <= 4000; t += 66) {
+      b.feed(Array.from({ length: 33 }, (_, i) => ({ x: (i % 2 ? 0.62 : 0.38) + shake(), y: 0.3 + i * 0.015 + shake(), visibility: 1 })), t);
+    }
+    expect(b.cues(4000).restlessness).toBeLessThan(0.05);
+  });
+});

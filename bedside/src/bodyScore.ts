@@ -36,7 +36,7 @@ interface Frame {
   shoulderWidth: number;
   torso: Point;
   guardArea: Area | null;
-  speed: number; // upper-body speed in shoulder widths / s (vs the previous frame)
+  speed: number; // upper-body speed in shoulder widths / s (over speedBaselineMs)
 }
 
 type BodyConfig = typeof CONFIG.body;
@@ -48,14 +48,13 @@ const visible = (p: Point | undefined) => !!p && (p.visibility ?? 1) >= 0.5;
 export class BodyAnalyzer {
   private frames: TimeWindow<Frame>;
   private torsoHistory: TimeWindow<Point>;
-  private last: { t: number; frame: Frame } | null = null;
 
   constructor(private cfg: BodyConfig = CONFIG.body) {
     this.frames = new TimeWindow(cfg.windowMs);
     this.torsoHistory = new TimeWindow(cfg.rockingWindowMs);
   }
 
-  /** Feed one pose (33 landmarks, normalized 0-1 image coordinates) seen at time `t` (ms). */
+  /** Feed one pose (33 landmarks, x and y on the same scale) seen at time `t` (ms). */
   feed(pts: Point[], t: number): void {
     const ls = pts[POSE.leftShoulder];
     const rs = pts[POSE.rightShoulder];
@@ -65,9 +64,12 @@ export class BodyAnalyzer {
     const hips = visible(pts[POSE.leftHip]) && visible(pts[POSE.rightHip]) ? mid(pts[POSE.leftHip], pts[POSE.rightHip]) : null;
 
     let speed = 0;
-    if (this.last && t > this.last.t) {
-      const dt = (t - this.last.t) / 1000;
-      const prev = this.last.frame.pts;
+    // Compare with the newest frame that is old enough.
+    let from: { t: number; v: Frame } | undefined;
+    for (const e of this.frames.entries()) if (t - e.t >= this.cfg.speedBaselineMs) from = e;
+    if (from) {
+      const dt = (t - from.t) / 1000;
+      const prev = from.v.pts;
       let total = 0;
       let n = 0;
       for (const i of MOVEMENT_POINTS) {
@@ -88,7 +90,6 @@ export class BodyAnalyzer {
     };
     this.frames.push(t, frame);
     this.torsoHistory.push(t, { x: shoulders.x / shoulderWidth, y: shoulders.y / shoulderWidth });
-    this.last = { t, frame };
   }
 
   private findGuardArea(pts: Point[], shoulders: Point, hips: Point | null, sw: number): Area | null {
@@ -163,7 +164,6 @@ export class BodyAnalyzer {
   reset(): void {
     this.frames.clear();
     this.torsoHistory.clear();
-    this.last = null;
   }
 }
 

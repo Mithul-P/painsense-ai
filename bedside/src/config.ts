@@ -50,6 +50,9 @@ export const CONFIG = {
     fullScaleDelta: 0.5,
     // Changes smaller than this are treated as noise.
     deadZone: 0.05,
+    // If the face later looks more relaxed than what was learned (the patient was in pain when the
+    // phone was placed), the neutral value follows it down over about this long. Never up.
+    relaxMs: 20_000,
     // How much each cue counts in the face signal (normalized to sum 1).
     cueWeights: {
       brow_lowering: 0.25,
@@ -69,6 +72,9 @@ export const CONFIG = {
     restlessFullSpeed: 1.0,
     // Speeds below this are camera/landmark jitter.
     restlessNoiseSpeed: 0.08,
+    // Movement is measured over this long, so landmarks that shake a little do not add up to
+    // "restless" on a patient who lies still.
+    speedBaselineMs: 250,
     // A wrist closer than this (in shoulder widths) to a torso point is "on" that area.
     guardDistance: 0.45,
     // ...and must not be moving faster than this (shoulder widths per second).
@@ -95,6 +101,11 @@ export const CONFIG = {
     // A class score at this level or above counts fully (YAMNet scores for real events are
     // often well below 1, so the raw score is divided by this and capped at 1).
     fullScore: 0.5,
+    // Quiet sound is raised to this peak level (full scale is 1), by at most this factor. Sound
+    // below silencePeak is left as it is.
+    targetPeak: 0.5,
+    maxGain: 20,
+    silencePeak: 0.004,
   },
 
   blink: {

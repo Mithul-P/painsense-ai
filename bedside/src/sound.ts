@@ -3,7 +3,7 @@
 
 import * as tf from "@tensorflow/tfjs";
 import { CONFIG } from "./config";
-import { resample, soundCues } from "./soundScore";
+import { levelled, resample, soundCues } from "./soundScore";
 import type { SoundReason } from "./types";
 
 // Official YAMNet TF.js model, published by Google on Kaggle Models (formerly TF Hub).
@@ -95,7 +95,7 @@ export class SoundAnalyzer {
     if (!this.model || this.busy || this.filled < this.ring.length) return;
     this.busy = true;
     try {
-      const input = tf.tensor1d(this.ring.slice());
+      const input = tf.tensor1d(levelled(this.ring).slice());
       const out = this.model.execute(input) as tf.Tensor[];
       const scores = await out[0].data();
       input.dispose();

@@ -47,8 +47,8 @@ type FaceConfig = typeof CONFIG.face;
  * as pain all the time.
  */
 export class FaceBaseline {
-  private sums: Record<FaceReason, number> = zeroCues();
-  private frames = 0;
+  private samples: Record<FaceReason, number>[] = [];
+  private lastAt = 0;
   private firstFrameAt: number | null = null;
   private baseline: Record<FaceReason, number> | null = null;
 
@@ -63,7 +63,7 @@ export class FaceBaseline {
     if (this.baseline) return 1;
     if (this.firstFrameAt === null) return 0;
     const byTime = (now - this.firstFrameAt) / this.cfg.calibrationMs;
-    const byFrames = this.frames / this.cfg.calibrationMinFrames;
+    const byFrames = this.samples.length / this.cfg.calibrationMinFrames;
     return clamp01(Math.min(byTime, byFrames));
   }
 
@@ -78,14 +78,21 @@ export class FaceBaseline {
   feed(raw: Record<FaceReason, number>, t: number): Record<FaceReason, number> | null {
     if (!this.baseline) {
       if (this.firstFrameAt === null) this.firstFrameAt = t;
-      for (const k of FACE_REASONS) this.sums[k] += raw[k];
-      this.frames++;
-      if (t - this.firstFrameAt >= this.cfg.calibrationMs && this.frames >= this.cfg.calibrationMinFrames) {
+      this.samples.push({ ...raw });
+      this.lastAt = t;
+      if (t - this.firstFrameAt >= this.cfg.calibrationMs && this.samples.length >= this.cfg.calibrationMinFrames) {
+        // The middle value, not the average: blinks or a short grimace while learning do not count.
         const base = zeroCues();
-        for (const k of FACE_REASONS) base[k] = this.sums[k] / this.frames;
+        for (const k of FACE_REASONS) base[k] = median(this.samples.map((s) => s[k]));
         this.baseline = base;
+        this.samples = [];
       }
       return null;
+    }
+    const share = clamp01((t - this.lastAt) / this.cfg.relaxMs);
+    this.lastAt = t;
+    for (const k of FACE_REASONS) {
+      if (raw[k] < this.baseline[k]) this.baseline[k] += (raw[k] - this.baseline[k]) * share;
     }
     const out = zeroCues();
     for (const k of FACE_REASONS) {
@@ -96,8 +103,7 @@ export class FaceBaseline {
   }
 
   reset(): void {
-    this.sums = zeroCues();
-    this.frames = 0;
+    this.samples = [];
     this.firstFrameAt = null;
     this.baseline = null;
   }
@@ -108,6 +114,11 @@ export function faceSignal(cues: Cues, cfg: FaceConfig = CONFIG.face): number {
   const values = FACE_REASONS.map((k) => cues[k] ?? 0);
   const weights = FACE_REASONS.map((k) => cfg.cueWeights[k]);
   return combineCues(values, weights);
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
 }
 
 function zeroCues(): Record<FaceReason, number> {

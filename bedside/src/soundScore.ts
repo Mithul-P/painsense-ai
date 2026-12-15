@@ -12,6 +12,7 @@ import { clamp01 } from "./util";
 export const YAMNET_CLASSES: Record<SoundReason, { index: number; name: string }[]> = {
   groaning: [
     { index: 33, name: "Groan" },
+    { index: 34, name: "Grunt" },
     { index: 21, name: "Whimper" },
     { index: 22, name: "Wail, moan" },
   ],
@@ -28,10 +29,27 @@ export const YAMNET_CLASSES: Record<SoundReason, { index: number; name: string }
     { index: 39, name: "Gasp" },
     { index: 37, name: "Wheeze" },
     { index: 36, name: "Breathing" },
+    { index: 40, name: "Pant" },
   ],
 };
 
 export const YAMNET_NUM_CLASSES = 521;
+
+/** Laughter, Baby laughter, Giggle, Snicker, Belly laugh, Chuckle. Laughing sounds a lot like
+ *  sobbing to YAMNet, so when laughter is the stronger of the two it is not counted as pain. */
+const LAUGHTER = [13, 14, 15, 16, 17, 18];
+
+/**
+ * Raises quiet audio to a normal level. YAMNet misses faint sounds, and a groan heard by a phone
+ * one metre away is faint. Near-silence is left alone so that room noise is not blown up.
+ */
+export function levelled(samples: Float32Array, cfg = CONFIG.sound): Float32Array {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  if (peak < cfg.silencePeak || peak >= cfg.targetPeak) return samples;
+  const gain = Math.min(cfg.maxGain, cfg.targetPeak / peak);
+  return samples.map((v) => v * gain);
+}
 
 /**
  * `frameScores` is YAMNet's output for one window: one row of 521 class scores per 0.48 s frame,
@@ -41,12 +59,17 @@ export const YAMNET_NUM_CLASSES = 521;
 export function soundCues(frameScores: ArrayLike<number>, cfg = CONFIG.sound): { cues: Record<SoundReason, number>; signal: number } {
   const frames = Math.floor(frameScores.length / YAMNET_NUM_CLASSES);
   const cues = { groaning: 0, crying: 0, screaming: 0, heavy_breathing: 0 } as Record<SoundReason, number>;
-  for (const reason of SOUND_REASONS) {
+  const highest = (indices: number[]) => {
     let best = 0;
-    for (const { index } of YAMNET_CLASSES[reason]) {
+    for (const index of indices) {
       for (let f = 0; f < frames; f++) best = Math.max(best, frameScores[f * YAMNET_NUM_CLASSES + index]);
     }
-    cues[reason] = clamp01(best / cfg.fullScore);
+    return best;
+  };
+  const laughter = highest(LAUGHTER);
+  for (const reason of SOUND_REASONS) {
+    const best = highest(YAMNET_CLASSES[reason].map((c) => c.index));
+    cues[reason] = laughter > best ? 0 : clamp01(best / cfg.fullScore);
   }
   return { cues, signal: Math.max(...SOUND_REASONS.map((r) => cues[r])) };
 }

@@ -36,6 +36,24 @@ describe("rawFaceCues", () => {
   });
 });
 
+describe("learning the relaxed face", () => {
+  const face = (brow: number) => rawFaceCues({ browDownLeft: brow, browDownRight: brow });
+
+  it("is not spoiled by a grimace while learning", () => {
+    const b = new FaceBaseline();
+    for (let t = 0; t <= 20_000; t += 100) b.feed(face(t < 5000 ? 0.8 : 0.1), t);
+    expect(b.neutral!.brow_lowering).toBeCloseTo(0.1);
+  });
+
+  it("corrects itself when the patient was in pain at the start", () => {
+    const b = new FaceBaseline();
+    for (let t = 0; t <= 20_000; t += 100) b.feed(face(0.7), t);
+    expect(b.feed(face(0.7), 20_100)!.brow_lowering).toBe(0); // learned the painful face
+    for (let t = 20_200; t <= 100_000; t += 100) b.feed(face(0.1), t); // then it relaxes
+    expect(b.feed(face(0.7), 100_100)!.brow_lowering).toBeGreaterThan(0.9);
+  });
+});
+
 describe("FaceBaseline", () => {
   it("returns nothing while calibrating, then scores change from neutral", () => {
     const b = new FaceBaseline();
