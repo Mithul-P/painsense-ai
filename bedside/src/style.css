@@ -109,3 +109,22 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 @media(max-width:640px){.start-content{padding:20px}.start-features{grid-template-columns:1fr}}
 
 .start .switch-account{background:transparent;border:1px solid var(--line);color:var(--deep);justify-content:center;margin-bottom:12px;font-size:14px;padding:11px}.start .switch-account:hover{background:var(--soft)}
+
+/* Patient-facing assessment design: clear outcomes first, numbers secondary. */
+.assessment-result{display:grid;gap:6px;padding:18px;margin:12px 0 16px;border-radius:15px;border:1px solid var(--line);background:var(--soft)}
+.assessment-result strong{font-size:clamp(18px,2.5vw,23px);line-height:1.2;color:var(--deep)}
+.assessment-result p{font-size:14px;line-height:1.55;color:var(--muted)}
+.assessment-result[data-state=review]{background:var(--amber-bg);border-color:#e5c58b;border-left:5px solid #a56a10}
+.assessment-result[data-state=review] strong{color:#754600}
+.assessment-result[data-state=uncertain]{background:#f5f6f8;border-color:#cbd5de;border-left:5px solid #718291}
+.assessment-count{font-size:12px;color:var(--muted);font-weight:600}
+.observation-label{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;margin-top:16px}
+.observation-label strong{font-variant-numeric:tabular-nums;color:var(--deep)}
+#alert-delivery{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:var(--soft);font-weight:600}
+.voice-preview{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;display:grid;gap:8px;font-size:14px;line-height:1.6}
+.voice-preview .switch-account{margin:0}
+#preview-status,.voice-status{font-size:13px;margin:7px 0;color:var(--muted)}
+.ask-panel .voice-status{color:#754600}
+.score-box .score-top{margin-top:8px}
+@media(min-width:901px){.layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.panel{position:sticky;top:84px}}
+@media(max-width:900px){.panel{display:contents}.score-box{grid-row:1}.camera-card{grid-row:2}.signals-card{grid-row:3}.cues-card{grid-row:4}}
