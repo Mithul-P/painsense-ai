@@ -6,6 +6,7 @@ clip gets whatever budget is left, capped at ELEVENLABS_TIMEOUT_S. Anything
 too slow falls back (template sentence, audio_url null) instead of waiting.
 """
 
+import asyncio
 import logging
 import time
 import uuid
@@ -33,6 +34,8 @@ class AlertService:
         self.explainer = explainer
         self.voice = voice
         self.budget_s = budget_s
+        # Single-process demo: serialize acknowledgement read/modify/write.
+        self._ack_lock = asyncio.Lock()
 
     async def create(self, event: PainEvent, patient: Patient) -> Alert:
         start = time.perf_counter()
@@ -85,14 +88,18 @@ class AlertService:
         return alert
 
     async def acknowledge(self, alert: Alert, acked_by: str) -> Alert:
-        """Mark an alert acked and tell every dashboard. Acking twice keeps the first ack."""
-        if alert.status == "acked":
-            return alert
-        updated = alert.model_copy(update={"status": "acked", "acked_at": utc_now(), "acked_by": acked_by})
-        await self.repo.save_alert(updated)
-        await self.manager.broadcast(
-            AlertAckMessage(alert_id=updated.alert_id, acked_at=updated.acked_at, acked_by=acked_by)
-        )
-        response_s = (updated.acked_at - alert.created_at).total_seconds()
-        log.info("Alert %s acked by %s after %.1f s", alert.alert_id[:8], acked_by, response_s)
-        return updated
+        """Keep the first acknowledgement even when two dashboards click together."""
+        async with self._ack_lock:
+            current = await self.repo.get_alert(alert.alert_id)
+            if current is None:
+                raise LookupError("Alert no longer exists")
+            if current.status == "acked":
+                return current
+            updated = current.model_copy(update={"status": "acked", "acked_at": utc_now(), "acked_by": acked_by})
+            await self.repo.save_alert(updated)
+            await self.manager.broadcast(
+                AlertAckMessage(alert_id=updated.alert_id, acked_at=updated.acked_at, acked_by=acked_by)
+            )
+            response_s = (updated.acked_at - current.created_at).total_seconds()
+            log.info("Alert %s acknowledged after %.1f s", current.alert_id[:8], response_s)
+            return updated
