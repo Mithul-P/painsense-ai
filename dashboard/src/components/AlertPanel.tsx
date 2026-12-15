@@ -13,11 +13,12 @@ interface Props {
   now: number
   onAck: (alertId: string, ackedBy: string) => Promise<unknown>
   waitingLongest?: boolean
+  caregiverName?: string
 }
 
 // The alert itself: who, how bad, why (in English and the patient's
 // language), whether the patient confirmed, and how long it has waited.
-export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props) {
+export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiverName }: Props) {
   const name = patient?.name ?? alert.patient_id
   const confirmed = alert.confirmed === 'yes'
   const showLocal = alert.language !== 'en' && alert.explanation_local && alert.explanation_local !== alert.explanation
@@ -80,7 +81,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props
 
         <Reasons codes={alert.reasons} />
 
-        <AckControl patientName={name} onAck={(who) => onAck(alert.alert_id, who)} />
+        <AckControl patientName={name} caregiverName={caregiverName} onAck={(who) => onAck(alert.alert_id, who)} />
 
         <a href={patientHref(alert.patient_id)} className="self-start text-sm text-accent-text underline-offset-4 hover:underline">
           Open patient history
