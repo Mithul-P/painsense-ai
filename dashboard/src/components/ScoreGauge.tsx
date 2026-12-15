@@ -67,8 +67,8 @@ export function ScoreGauge({ score, size = 'lg' }: Props) {
   return (
     <div className="flex flex-col items-center" role="meter" aria-valuemin={0} aria-valuemax={10}
       aria-valuenow={has ? value : undefined}
-      aria-valuetext={has ? `Pain score ${formatScore(value)} out of 10, ${BAND_LABEL[band]}` : 'No score yet'}
-      aria-label="Pain score">
+      aria-valuetext={has ? `Observed cue score ${formatScore(value)} out of 10, ${BAND_LABEL[band]}` : 'No score yet'}
+      aria-label="Observed cue score">
       <svg viewBox="0 0 112 60" width={width} height={(width * 60) / 112} aria-hidden="true" className="overflow-visible">
         <g fill="none" strokeWidth={8} className="stroke-line-strong">
           <path d={arc(0, WATCH_FROM - gapUnits)} />
