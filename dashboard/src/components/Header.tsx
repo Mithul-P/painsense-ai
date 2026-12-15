@@ -1,6 +1,6 @@
 import { Moon, Sun, Volume2, VolumeX } from 'lucide-react'
 import type { ConnectionState } from '../api/backend'
-import { wardHref } from '../hooks/useHashRoute'
+import { demoHref, wardHref } from '../hooks/useHashRoute'
 import { ConnectionIndicator } from './ConnectionIndicator'
 
 interface Props {
@@ -29,6 +29,11 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
           <span className="text-[17px] font-medium">PainSense</span>
           <span className="hidden text-sm text-muted sm:inline">Ward monitor</span>
         </a>
+
+        <nav className="ml-4 flex items-center gap-1 text-sm" aria-label="Screens">
+          <a href={wardHref} className="rounded-md px-3 py-2 text-secondary hover:bg-raised hover:text-primary">Ward</a>
+          <a href={demoHref} className="rounded-md px-3 py-2 text-secondary hover:bg-raised hover:text-primary">Demo</a>
+        </nav>
 
         <div className="ml-auto flex items-center gap-2">
           <ConnectionIndicator conn={conn} now={now} />

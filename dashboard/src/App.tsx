@@ -12,12 +12,13 @@ import { BACKEND_URL } from './lib/config'
 import { openAlerts, recentlyAcked } from './state/ward'
 
 // The detail page carries the charting library; load it only when opened.
+const DemoStage = lazy(() => import('./demo/DemoStage').then((m) => ({ default: m.DemoStage })))
 const PatientDetail = lazy(() => import('./components/PatientDetail').then((m) => ({ default: m.PatientDetail })))
 
 export default function App() {
   const { state, conn, mode, backend, ack, retryLive } = useWard()
   const now = useNow(1000)
-  const { patientId } = useHashRoute()
+  const { patientId, demo } = useHashRoute()
   const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('painsense.theme', 'dark')
   const [soundOn, setSoundOn] = useLocalStorage<boolean>('painsense.sound', true)
 
@@ -56,7 +57,11 @@ export default function App() {
 
       <main id="main" className="mx-auto grid max-w-[1600px] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-8 lg:py-8">
         <div className="order-2 min-w-0 lg:order-1">
-          {patientId ? (
+          {demo ? (
+            <Suspense fallback={<p className="text-secondary">Loading demo</p>}>
+              <DemoStage state={state} backend={backend} mode={mode} now={now} />
+            </Suspense>
+          ) : patientId ? (
             <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
               <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
             </Suspense>
