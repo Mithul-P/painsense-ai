@@ -30,7 +30,7 @@ describe("BlinkCounter", () => {
     expect(count(sequence(5000, [[1000, 400], [2500, 300]])).count).toBe(2);
   });
 
-  it("ignores eyes closed too long (dozing)", () => {
+  it("a long close is not a blink", () => {
     expect(count(sequence(8000, [[1000, 4000]])).count).toBe(0);
   });
 
@@ -51,21 +51,42 @@ describe("decideConfirmation", () => {
   const start = 10_000;
   it("two deliberate blinks within 8 s -> yes", () => {
     const c = count(sequence(20_000, [[11_000, 300], [14_000, 300]]));
-    expect(decideConfirmation(c.times, start)).toBe("yes");
+    expect(decideConfirmation(c, start)).toBe("yes");
   });
 
   it("one blink -> no_response", () => {
     const c = count(sequence(20_000, [[11_000, 300]]));
-    expect(decideConfirmation(c.times, start)).toBe("no_response");
+    expect(decideConfirmation(c, start)).toBe("no_response");
   });
 
   it("second blink after the 8 s window -> no_response", () => {
     const c = count(sequence(25_000, [[11_000, 300], [start + CONFIG.blink.listenMs + 1000, 300]]));
-    expect(decideConfirmation(c.times, start)).toBe("no_response");
+    expect(decideConfirmation(c, start)).toBe("no_response");
   });
 
   it("blinks before listening started do not count", () => {
     const c = count(sequence(20_000, [[5_000, 300], [7_000, 300], [12_000, 300]]));
-    expect(decideConfirmation(c.times, start)).toBe("no_response");
+    expect(decideConfirmation(c, start)).toBe("no_response");
+  });
+
+  it("eyes closed for about two seconds, then open -> no", () => {
+    for (const ms of [1600, 2000, 3500]) {
+      expect(decideConfirmation(count(sequence(20_000, [[11_000, ms]])), start)).toBe("no");
+    }
+  });
+
+  it("eyes that stay closed are not an answer", () => {
+    expect(decideConfirmation(count(sequence(17_900, [[11_000, 30_000]])), start)).toBe("no_response");
+    expect(decideConfirmation(count(sequence(20_000, [[10_500, 6000]])), start)).toBe("no_response");
+  });
+
+  it("eyes squeezed shut in pain are not a no", () => {
+    const c = new BlinkCounter();
+    for (const f of sequence(20_000, [[11_000, 2000]])) c.feed(f.l, f.r, f.t, f.l > 0.5 ? 0.8 : 0.1);
+    expect(decideConfirmation(c, start)).toBe("no_response");
+  });
+
+  it("yes wins when both were seen", () => {
+    expect(decideConfirmation(count(sequence(20_000, [[10_500, 1800], [13_500, 300], [14_500, 300]])), start)).toBe("yes");
   });
 });

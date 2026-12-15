@@ -7,16 +7,16 @@ export const LANGUAGE_NAME: Record<Language, string> = { en: "English", ta: "Tam
 
 /** The question to the patient: exact texts from shared/CONTRACT.md. */
 export const PROMPT_TEXT: Record<Language, string> = {
-  en: "Are you in pain? Blink twice for yes.",
-  ta: "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள்.",
-  hi: "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।",
+  en: "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no.",
+  ta: "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். இல்லை என்றால் இரண்டு விநாடிகள் கண்களை மூடி வைத்திருங்கள்.",
+  hi: "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। ना के लिए दो सेकंड तक आँखें बंद रखिए।",
 };
 
 /** What the patient sees once the question is over. The nurse has already been called by then. */
 export const REPLY_TEXT: Record<Language, Record<Answer, string>> = {
-  en: { yes: "Thank you. Help is coming.", no: "Thank you.", no_response: "A nurse has been called to check on you." },
-  ta: { yes: "நன்றி. உதவி வருகிறது.", no: "நன்றி.", no_response: "உங்களைப் பார்க்க செவிலியர் அழைக்கப்பட்டுள்ளார்." },
-  hi: { yes: "धन्यवाद। मदद आ रही है।", no: "धन्यवाद।", no_response: "आपको देखने के लिए नर्स को बुलाया गया है।" },
+  en: { yes: "Thank you. Help is coming.", no: "Thank you. A nurse has been called to check on you.", no_response: "A nurse has been called to check on you." },
+  ta: { yes: "நன்றி. உதவி வருகிறது.", no: "நன்றி. உங்களைப் பார்க்க செவிலியர் அழைக்கப்பட்டுள்ளார்.", no_response: "உங்களைப் பார்க்க செவிலியர் அழைக்கப்பட்டுள்ளார்." },
+  hi: { yes: "धन्यवाद। मदद आ रही है।", no: "धन्यवाद। आपको देखने के लिए नर्स को बुलाया गया है।", no_response: "आपको देखने के लिए नर्स को बुलाया गया है।" },
 };
 
 export const REASON_LABEL: Record<ReasonCode, string> = {

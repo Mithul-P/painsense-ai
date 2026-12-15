@@ -7,12 +7,13 @@ Windows without long-path support. The endpoint is the same one the SDK calls.
 
 Files go in backend/audio_cache/:
 - {alert_id}.mp3      one clip per alert
-- prompt_{lang}.mp3   the bedside question, made once per language and reused
+- prompt_{lang}_*.mp3 the bedside question, made once per language and reused
 Without ELEVENLABS_API_KEY nothing is generated: alerts get audio_url null and
 the prompt endpoint returns 204, so the browsers speak the text themselves.
 """
 
 import asyncio
+import hashlib
 import logging
 import re
 from pathlib import Path
@@ -54,8 +55,9 @@ class VoiceService:
             return None
         return self.audio_dir / f"{alert_id}.mp3"
 
-    def prompt_path(self, language: str) -> Path:
-        return self.audio_dir / f"prompt_{language}.mp3"
+    def prompt_path(self, language: str, text: str) -> Path:
+        """The name changes with the words, so a new question never plays an old clip."""
+        return self.audio_dir / f"prompt_{language}_{hashlib.sha256(text.encode()).hexdigest()[:8]}.mp3"
 
     async def synthesize(self, text: str, language: str, timeout_s: float) -> bytes:
         body = {"text": text, "model_id": self.model, "language_code": language}
@@ -115,7 +117,7 @@ class VoiceService:
         """Cached bedside question for one language. None when off or failing."""
         if not self.enabled:
             return None
-        path = self.prompt_path(language)
+        path = self.prompt_path(language, text)
         if path.exists():
             return path
         lock = self._prompt_locks.setdefault(language, asyncio.Lock())

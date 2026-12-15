@@ -1,4 +1,4 @@
-// Asks "Are you in pain? Blink twice for yes" in the patient's language.
+// Asks "Are you in pain?" and how to answer, in the patient's language.
 // First choice: the backend's natural voice (ElevenLabs). Fallback: the browser's own voice.
 
 import { fetchPromptAudio } from "./net";

@@ -65,7 +65,7 @@ def test_pending_text_claims_no_answer():
 
 
 def test_prompt_texts_match_contract():
-    assert phrases.PROMPT_TEXT["en"] == "Are you in pain? Blink twice for yes."
+    assert phrases.PROMPT_TEXT["en"] == "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no."
     assert set(phrases.PROMPT_TEXT) == {"en", "ta", "hi"}
 
 
@@ -229,7 +229,7 @@ def test_prompt_audio_made_once_per_language(tmp_path):
             assert r.headers["content-type"] == "audio/mpeg"
         tamil = [req for req in voice.requests if req["text"] == phrases.PROMPT_TEXT["ta"]]
         assert len(tamil) == 1  # cached after the first time
-        assert (tmp_path / "audio" / "prompt_ta.mp3").is_file()
+        assert len(list((tmp_path / "audio").glob("prompt_ta_*.mp3"))) == 1
     finally:
         client.__exit__(None, None, None)
 

@@ -16,7 +16,7 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
 
 export const CONFIRMATION_LABEL: Record<Confirmation, string> = {
   yes: 'Patient confirmed by blinking',
-  no: 'Patient answered no',
+  no: 'Patient answered no. Please still check',
   no_response: 'No response',
   pending: 'Asking the patient now',
 }

@@ -115,9 +115,15 @@ export const CONFIG = {
     openThreshold: 0.35,
     // A deliberate blink keeps the eyes closed at least this long (a normal blink is ~0.1 s).
     minClosedMs: 200,
-    // Eyes closed longer than this is not a blink (dozing off), so it is ignored.
-    maxClosedMs: 2000,
-    // Blinks needed for "yes" and the time allowed to make them.
+    // Closed longer than this is not a blink any more.
+    maxClosedMs: 1200,
+    // One long close means "no". The question asks for two seconds; people count fast or slowly.
+    // Eyes that stay closed longer are dozing off, not an answer.
+    noMinClosedMs: 1500,
+    noMaxClosedMs: 5000,
+    // Eyes squeezed shut with the brows pulled down are pain, not a "no".
+    noMaxBrow: 0.5,
+    // Blinks needed for "yes", and the time allowed to answer.
     blinksForYes: 2,
     listenMs: 8000,
   },

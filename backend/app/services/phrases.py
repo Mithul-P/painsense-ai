@@ -2,16 +2,16 @@
 
 Used by:
 - the fallback explanation (when Gemini has no key, is slow or fails)
-- the bedside question "Are you in pain? Blink twice for yes" (text from CONTRACT.md)
+- the bedside question "Are you in pain?" and how to answer (text from CONTRACT.md)
 
 All five facial reason codes are spoken as one word, "grimacing", because a
 caregiver needs "the face shows pain", not a list of muscles.
 """
 
 PROMPT_TEXT: dict[str, str] = {
-    "en": "Are you in pain? Blink twice for yes.",
-    "ta": "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள்.",
-    "hi": "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए।",
+    "en": "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no.",
+    "ta": "உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். இல்லை என்றால் இரண்டு விநாடிகள் கண்களை மூடி வைத்திருங்கள்.",
+    "hi": "क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। ना के लिए दो सेकंड तक आँखें बंद रखिए।",
 }
 
 # One label per spoken cue. "face" covers every facial reason code.

@@ -53,7 +53,7 @@ A short, fixed list, so Gemini and the dashboard always receive the same words:
 | `heavy_breathing` | Gasping or wheezing |
 
 ### Confirmation
-`"pending"` (the patient is being asked right now), `"yes"` (patient blinked twice), `"no"` (patient said no; reserved, not used yet) or `"no_response"`.
+`"pending"` (the patient is being asked right now), `"yes"` (patient blinked twice), `"no"` (patient closed the eyes for about two seconds and opened them again) or `"no_response"`. A `"no"` never closes the alert: the caregiver still goes and looks.
 
 ### Outcome
 What the caregiver found at the bedside: `"real_pain"` or `"false_alarm"`. `null` until someone answers.
@@ -105,14 +105,14 @@ Response `201`: the created **Alert** (see below).
 `confirmed` is `"yes"`, `"no"` or `"no_response"`. The backend adds the answer to both explanations and broadcasts `alert_update`. Only a `"pending"` alert changes; repeating the call returns `200` with the alert unchanged.
 
 ### `GET /api/tts/prompt?patient_id=bed-01`: the question the phone speaks
-Returns `audio/mpeg`: "Are you in pain? Blink twice for yes", in the patient's language. The backend caches it per language.
+Returns `audio/mpeg`: "Are you in pain?" and how to answer, in the patient's language. The backend makes each clip once.
 Without an ElevenLabs key it returns `204 No Content`, and the bedside page uses the browser's `speechSynthesis` with this text:
 
 | language | text |
 |---|---|
-| en | Are you in pain? Blink twice for yes. |
-| ta | உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். |
-| hi | क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। |
+| en | Are you in pain? Blink twice for yes. Close your eyes for two seconds for no. |
+| ta | உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். இல்லை என்றால் இரண்டு விநாடிகள் கண்களை மூடி வைத்திருங்கள். |
+| hi | क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। ना के लिए दो सेकंड तक आँखें बंद रखिए। |
 
 ### Backend → bedside, on the same WebSocket: `help_coming`
 Sent to every phone of a patient when a caregiver acknowledges that patient's alert, so the patient hears that help is on the way. The phone plays `audio_url` (ElevenLabs), or speaks `text` with `speechSynthesis` when it is `null`, and shows `text` on screen.

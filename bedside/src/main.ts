@@ -371,7 +371,7 @@ function frameLoop(overlay: Overlay | null): void {
   if (shapes) {
     const calibrated = baseline.feed(rawFaceCues(shapes), now);
     if (calibrated) faceCueHistory.push(now, calibrated);
-    if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now)) renderBlinks();
+    if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now, calibrated?.brow_lowering)) renderBlinks();
   }
 
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
@@ -451,7 +451,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
 
   await playPrompt(audioCtx, BACKEND, patientId, language);
 
-  // Listen for blinks for up to 8 s, stopping early once there are two.
+  // Wait up to 8 s for the answer, and stop as soon as it is clear.
   listeningForBlinks = true;
   ui.askTime.classList.add("on");
   const listenStart = performance.now();
@@ -459,7 +459,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
     const check = setInterval(() => {
       const used = (performance.now() - listenStart) / CONFIG.blink.listenMs;
       (ui.askTime.firstElementChild as HTMLElement).style.width = `${Math.max(0, 100 - used * 100)}%`;
-      if (blinks.count >= CONFIG.blink.blinksForYes || used >= 1) {
+      if (decideConfirmation(blinks, listenStart) !== "no_response" || used >= 1) {
         clearInterval(check);
         resolve();
       }
@@ -467,7 +467,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
   });
   listeningForBlinks = false;
 
-  const answer = decideConfirmation(blinks.times, listenStart);
+  const answer = decideConfirmation(blinks, listenStart);
   alert.answer = answer;
   outbox.answer(id, answer);
   ui.askText.textContent = REPLY_TEXT[language][answer];
@@ -541,7 +541,12 @@ function describe(now: number): { title: string; note: string; progress?: number
     const told = outbox.delivery(lastAlert.id) === "delivered";
     return {
       title: told ? "The nurse has been called" : "Please call a nurse",
-      note: lastAlert.answer === "yes" ? `${who} answered yes by blinking.` : `${who} did not answer the question.`,
+      note:
+        lastAlert.answer === "yes"
+          ? `${who} answered yes by blinking.`
+          : lastAlert.answer === "no"
+            ? `${who} answered no. A nurse should still look.`
+            : `${who} did not answer the question.`,
     };
   }
   const seesFace = faceInView() && baseline.calibrated;
