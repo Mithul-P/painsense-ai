@@ -5,6 +5,15 @@ A phone by the bed watches the face, body and sounds. When it sees likely pain i
 
 Team **Hack Nexus**, Rajalakshmi Engineering College. Unscripted HealthTech Buildathon 2026, Track 03.
 
+## Try it live
+
+| What | Link |
+|---|---|
+| Nurse dashboard (open **Look around with sample patients** to see it without an account) | https://painsense.onrender.com/ |
+| Bedside phone page (open it on the phone by the bed and sign in with a nurse account) | https://painsense.onrender.com/bedside/ |
+
+It runs on Render's free plan: the first visit after a quiet spell can take up to a minute, and accounts and added patients are cleared when it restarts. Use made-up patients only.
+
 ## Main features
 
 **On the bedside phone** ([`bedside/`](bedside/))
