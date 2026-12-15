@@ -37,13 +37,13 @@ export function PatientRegistration() {
     finally { setBusy(false) }
   }
   return (
-    <section className="mb-5 rounded-2xl border border-line bg-card p-5">
+    <section className="admission-panel clinical-card mb-5 rounded-2xl border border-line bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><span className="rounded-2xl bg-raised p-3 text-accent-text"><UserRoundPlus size={23}/></span><div><h2 className="font-semibold">Patient admission</h2><p className="text-sm text-secondary">Create a patient profile and private bedside sign-in.</p></div></div>
+        <div className="flex items-center gap-3"><span className="rounded-2xl bg-raised p-3 text-accent-text"><UserRoundPlus size={23}/></span><div><h2 className="font-semibold">Admit &amp; connect</h2><p className="text-sm text-secondary">Patient admission and private bedside access.</p></div></div>
         <div className="flex flex-wrap gap-2"><button type="button" className="rounded-xl border border-line px-3 py-2 text-sm" onClick={() => void openExisting()}><KeyRound size={15} className="mr-1 inline"/>Existing patient access</button><button type="button" className={actionClass} aria-expanded={show} onClick={() => { setShow(!show); setSaved(null); setExisting(false); setComplete(false); setMessage('') }}><span className="flex items-center gap-2"><Plus size={17}/>{show ? 'Close form' : 'Admit patient'}</span></button></div>
       </div>
       {complete && saved && <div className="mt-4 rounded-xl border border-line bg-raised p-4 text-sm" role="status"><strong className="text-accent-text">Bedside access ready for {saved.name}</strong><p className="mt-1 text-secondary">Open the bedside portal and sign in using the patient email and password you just set. No caregiver credentials needed.</p></div>}
-      {show && <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
+      {show && <form onSubmit={submit} className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
         {!saved && !existing && <><h3 className="sm:col-span-2 text-xs font-semibold uppercase tracking-wider text-accent-text">01 · Care profile</h3>
         <label className="grid gap-1 text-sm">Patient name or demo alias<input name="name" required maxLength={80} className={fieldClass}/></label>
         <label className="grid gap-1 text-sm">Ward and bed<input name="bed" required maxLength={80} className={fieldClass}/></label>
