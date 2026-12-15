@@ -12,12 +12,14 @@ interface Props {
   onUnlock: () => void
   theme: 'dark' | 'light'
   onToggleTheme: () => void
+  accountName?: string
+  onSignOut?: () => void
 }
 
 const quiet =
   'inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-secondary ring-1 ring-line transition-colors duration-150 hover:bg-raised hover:text-primary'
 
-export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnlock, theme, onToggleTheme }: Props) {
+export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnlock, theme, onToggleTheme, accountName, onSignOut }: Props) {
   return (
     <header className="ward-top sticky top-0 z-20 border-b border-line bg-bar">
       <div className="mx-auto flex min-h-16 max-w-[1600px] flex-wrap items-center gap-2 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
@@ -30,7 +32,7 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
           <span className="hidden text-sm text-muted sm:inline">Care coordination</span>
         </a>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ward-controls ml-auto flex flex-wrap items-center gap-2">
           <ConnectionIndicator conn={conn} now={now} />
 
           {needsUnlock && (
@@ -57,6 +59,8 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
           >
             {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
+          {accountName && <span className="ward-account-name text-sm text-secondary">{accountName}</span>}
+          {onSignOut && <button type="button" onClick={onSignOut} className={quiet}>Sign out</button>}
         </div>
       </div>
     </header>
