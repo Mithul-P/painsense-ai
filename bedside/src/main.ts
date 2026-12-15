@@ -5,6 +5,7 @@
 //   ?debug=1          draw face/pose landmarks on the video and show raw cue values
 //   ?camera=back      use the back camera instead of the front one
 
+import { attachTrainingCapture } from "./trainingCapture";
 import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
@@ -71,6 +72,8 @@ const blinks = new BlinkCounter();
 let listeningForBlinks = false;
 
 let monitoringStartedAt = 0;
+let trainingReady = false;
+let lastFrameAt = -Infinity;
 let monitoringSocket: TickSocket | null = null;
 let activeStream: MediaStream | null = null;
 /** Ready to watch: face calibrated, or waited long enough without a face (body + sound only). */
@@ -262,6 +265,7 @@ function frameLoop(overlay: Overlay | null): void {
   lastVideoTime = video.currentTime;
   const now = performance.now();
   frameCount++;
+  lastFrameAt = now;
 
   lastFace = vision.face.detectForVideo(video, now);
   const shapes = blendshapeMap(lastFace);
@@ -300,6 +304,7 @@ function scoreLoop(): void {
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
   const signals = { face, body: bodySig, sound: soundSig };
+  trainingReady = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]) && now - lastFrameAt < 500;
   const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
   const score = smoother.push(now, fuseScore(signals, undefined, faceVisible));
   current = { score, signals, reasons: pickReasons(cues), cues };
@@ -430,4 +435,7 @@ function renderBlinks(): void {
   ui.blink2.classList.toggle("on", blinks.count >= 2);
 }
 
+if (params.get("training") === "1") {
+  attachTrainingCapture(() => trainingReady && phase === "watching" ? current.signals : null);
+}
 void init();
