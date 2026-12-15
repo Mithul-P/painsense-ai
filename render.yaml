@@ -1,0 +1,15 @@
+# Render blueprint (docs/HOSTING.md). Keys are typed in on Render, never here.
+services:
+  - type: web
+    name: painsense
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: REGISTRATION_CODE
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
