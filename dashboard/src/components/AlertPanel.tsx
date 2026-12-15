@@ -20,6 +20,7 @@ interface Props {
 // language), whether the patient confirmed, and how long it has waited.
 export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiverName }: Props) {
   const name = patient?.name ?? alert.patient_id
+  const direct = alert.source === 'patient_request'
   const confirmed = alert.confirmed === 'yes'
   const showLocal = alert.language !== 'en' && alert.explanation_local && alert.explanation_local !== alert.explanation
 
@@ -31,7 +32,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
       <header className="review-card-head">
         <span className="review-card-status">
           <BellRing size={18} strokeWidth={2} aria-hidden="true" />
-          <span>Review requested{waitingLongest && <small>Waiting longest</small>}</span>
+          <span>{direct ? "Patient assistance request" : "Review requested"}{waitingLongest && <small>Waiting longest</small>}</span>
         </span>
         <span className="review-elapsed font-mono text-sm tabular-nums" aria-label={`Raised ${since(alert.created_at, now)} ago`}>
           {since(alert.created_at, now)}
@@ -46,12 +47,12 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
             </h3>
             <p className="text-[15px] text-secondary">{patient?.bed ?? 'Unknown bed'}</p>
           </div>
-          <div className="text-right">
+          {!direct && <div className="text-right">
             <p className="font-mono text-[32px] leading-9 font-medium tabular-nums text-attention-text">
               {formatScore(alert.score)}
               <span className="text-sm text-muted">/10</span>
             </p>
-          </div>
+          </div>}
         </div>
 
         <p className="text-base leading-6 text-primary">{alert.explanation}</p>
@@ -62,7 +63,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
           </p>
         )}
 
-        <dl className="grid grid-cols-1 gap-2 text-sm">
+        {direct ? <div className="rounded-lg border border-line bg-raised p-3 text-sm"><p className="font-medium">Direct communication · {alert.selection_method === "blink" ? "Blink selection" : alert.selection_method === "assisted" ? "Caregiver-assisted selection" : "Touch selection"}</p>{alert.location && <p className="mt-1 text-secondary">Patient-selected location: {alert.location}</p>}<p className="mt-1 text-secondary">This request is independent of the AI cue score. Check the patient and appropriate care instructions.</p></div> : <><dl className="grid grid-cols-1 gap-2 text-sm">
           <div className="flex items-center gap-2">
             <dt className="sr-only">Confirmation</dt>
             {confirmed ? (
@@ -80,7 +81,7 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
         </dl>
 
         <Reasons codes={alert.reasons} />
-        <p className="text-sm text-secondary">Assess the patient directly. The observation score and blink response support, but do not replace, clinical assessment.</p>
+        <p className="text-sm text-secondary">Assess the patient directly. The observation score and blink response support, but do not replace, clinical assessment.</p></>}
 
         <AckControl patientName={name} caregiverName={caregiverName} onAck={(who) => onAck(alert.alert_id, who)} />
 
