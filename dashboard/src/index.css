@@ -164,3 +164,6 @@ body {
 .clinical-hero { background: #104c55; color: #fff; }
 .clinical-hero p { color: #d4ecec; }
 .clinical-hero .hero-kicker { color: #a6e6dc; }
+
+.clinical-hero{background:linear-gradient(125deg,#114d58 10%,#126a70 70%,#0b535c);box-shadow:0 12px 28px rgb(13 59 68 / .12)}
+.clinical-card{transition:box-shadow 160ms ease,border-color 160ms ease}.clinical-card:hover{box-shadow:0 5px 20px rgb(13 59 68 / .10)}
