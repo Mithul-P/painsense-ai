@@ -172,7 +172,32 @@ async def create_event(event: PainEvent, request: Request) -> Alert:
     patient = await s.repo.get_patient(event.patient_id)
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {event.patient_id}")
-    return await s.alerts.create(event, patient)
+    event_id = request.headers.get("Idempotency-Key")
+    if event_id:
+        try:
+            event_id = str(UUID(event_id))
+        except ValueError:
+            raise HTTPException(422, "Invalid observation identifier") from None
+    try:
+        return await s.alerts.create(event, patient, event_id)
+    except PermissionError:
+        raise HTTPException(403, "Observation identifier already belongs to another patient") from None
+
+
+class PatientResponse(BaseModel):
+    confirmed: Literal["yes", "no_response"]
+
+
+@router.post("/events/{alert_id}/confirmation", response_model=Alert)
+async def confirm_event(alert_id: UUID, body: PatientResponse, request: Request):
+    s = _state(request)
+    alert = await s.repo.get_alert(str(alert_id))
+    if alert is None:
+        raise HTTPException(404, "Observation not found")
+    user = getattr(request.state, "user", {})
+    if user.get("role") == "patient" and user.get("patient_id") != alert.patient_id:
+        raise HTTPException(403, "Patient session does not match this bed")
+    return await s.alerts.confirm(alert, body.confirmed)
 
 
 @router.get("/alerts", response_model=list[Alert], summary="Alerts, newest first")
