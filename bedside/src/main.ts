@@ -164,7 +164,7 @@ async function init(): Promise<void> {
     const btn = $<HTMLButtonElement>("voice-preview");
     btn.disabled = true; ui.startBtn.disabled = true; $("preview-status").textContent = "Preparing your care question…";
     let ctx: AudioContext | null = null;
-    try { ctx = new AudioContext(); await ctx.resume(); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Personalized voice played." : source === "browser" ? "Device voice played." : "Voice unavailable. Read the question above."; }
+    try { ctx = new AudioContext(); void ctx.resume().catch(()=>{}); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Personalized voice played." : source === "browser" ? "Device voice played." : "Voice unavailable. Read the question above."; }
     catch { $("preview-status").textContent = "Voice unavailable. Read the question above."; }
     finally { if(ctx) void ctx.close(); btn.disabled=false; ui.startBtn.disabled=!PATIENT_ID || !consent.checked; }
   };
@@ -208,6 +208,8 @@ async function start(): Promise<void> {
   if (!PATIENT_ID || !$<HTMLInputElement>("monitor-consent").checked) return;
   ui.startBtn.disabled = true;
   ui.startNote.textContent = "Waiting for camera and microphone permission…";
+  // Unlock playback on the actual button tap, before the permissions dialog.
+  try { audioCtx = new AudioContext(); void audioCtx.resume().catch(()=>{}); } catch { audioCtx = null; }
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -216,6 +218,7 @@ async function start(): Promise<void> {
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false },
     });
   } catch (err) {
+    if(audioCtx) void audioCtx.close().catch(()=>{}); audioCtx=null;
     ui.startBtn.disabled = false;
     ui.startNote.textContent = "Camera or microphone access was not granted. Allow access in your browser and try again.";
     return;
@@ -227,9 +230,9 @@ async function start(): Promise<void> {
 
   // The audio context must be created inside the tap, or the browser keeps it muted.
   try {
-    audioCtx = await sound.start(stream);
+    audioCtx = await sound.start(stream, audioCtx ?? undefined);
   } catch (err) {
-    console.warn("Microphone processing unavailable", err);
+    soundUnavailable = true; console.warn("Microphone processing unavailable", err);
   }
   void keepScreenAwake();
 
@@ -245,7 +248,7 @@ async function start(): Promise<void> {
     vision = await loadVision();
   } catch (err) {
     ui.startBtn.disabled = false;
-    stream.getTracks().forEach(t => t.stop());
+    stream.getTracks().forEach(t => t.stop()); sound.stop();
     ui.startNote.textContent = "Camera observation is unavailable. Please check your connection and try again.";
     return;
   }
@@ -264,7 +267,7 @@ async function start(): Promise<void> {
   };
   socket.connect();
   setInterval(() => {
-    if ((phase === "watching" || phase === "asking") && lastAssessment) {
+    if (!stopped && (phase === "watching" || phase === "asking") && lastAssessment) {
       socket.send(buildTick(PATIENT_ID, new Date(), lastAssessment.score, lastAssessment.signals, lastAssessment.reasons, {status:lastAssessment.status, coverage:lastAssessment.coverage, available:lastAssessment.available}));
     }
   }, CONFIG.network.tickEveryMs);
@@ -341,7 +344,7 @@ function scoreLoop(): void {
   const bodyVisible = Boolean(lastPose?.landmarks?.[0]) && now - lastPoseAt < 1500;
   available = {face:faceVisible,body:bodyVisible,sound:soundFresh};
   const signals = { face, body: bodyVisible ? bodySig : 0, sound: soundSig };
-  trainingReady = baseline.calibrated && faceVisible && soundFresh && Boolean(lastPose?.landmarks?.[0]) && now - lastFrameAt < 500;
+  trainingReady = baseline.calibrated && faceVisible && soundFresh && bodyVisible && now - lastFrameAt < 500;
   const cues: Cues = { ...(faceVisible ? faceCues : {}), ...(bodyVisible ? bodyCues : {}), ...soundCues };
   const result = predictFusion(signals, available, fusionModel);
   const score = result.score ?? 0;
@@ -399,7 +402,7 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
         if(stopped || blinks.count>=CONFIG.blink.blinksForYes || performance.now()-listenStart>=CONFIG.blink.listenMs){clearInterval(timer);resolve();}
       },100);
     });
-    confirmed=decideConfirmation(blinks.times,listenStart);
+    confirmed=stopped?"no_response":decideConfirmation(blinks.times,listenStart);
     listeningForBlinks=false;
     ui.askText.textContent=confirmed==="yes"?"Thank you. Your response has been recorded.":"No blink response recorded. A caregiver check is still recommended.";
     setTimeout(()=>{ui.ask.hidden=true;},3000);
