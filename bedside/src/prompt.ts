@@ -2,6 +2,7 @@
 // First choice: the backend's natural voice (ElevenLabs). Fallback: the browser's own voice.
 
 import { fetchPromptAudio } from "./net";
+import { resumeAudio } from "./sound";
 import type { HelpComing, Language } from "./types";
 
 // Exact texts from shared/CONTRACT.md.
@@ -18,7 +19,7 @@ export async function playPrompt(ctx: AudioContext | null, base: string, patient
   const audio = await fetchPromptAudio(base, patientId);
   if (audio && ctx) {
     try {
-      if (ctx.state === "suspended") await ctx.resume();
+      if (!(await resumeAudio(ctx))) throw new Error("audio is muted by the browser");
       const buffer = await ctx.decodeAudioData(audio);
       await new Promise<void>((resolve) => {
         const src = ctx.createBufferSource();
@@ -44,7 +45,7 @@ export async function playHelpComing(ctx: AudioContext | null, base: string, m: 
       const url = /^https?:\/\//.test(m.audio_url) ? m.audio_url : base + m.audio_url;
       const res = await fetch(url);
       if (res.ok) {
-        if (ctx.state === "suspended") await ctx.resume();
+        if (!(await resumeAudio(ctx))) throw new Error("audio is muted by the browser");
         const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
         await new Promise<void>((resolve) => {
           const src = ctx.createBufferSource();

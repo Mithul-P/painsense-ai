@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextBackoff, parseHelpComing, resolveBackendUrl, wsUrlFor } from "../src/net";
+import { nextBackoff, parseHelpComing, resolveBackendUrl, wsUrlFor, newPatientId } from "../src/net";
 
 describe("backend URL", () => {
   const httpPage = { protocol: "http:", origin: "http://localhost:5174" };
@@ -54,5 +54,17 @@ describe("parseHelpComing", () => {
     expect(parseHelpComing(JSON.stringify({ ...good, type: "tick" }))).toBeNull();
     expect(parseHelpComing(JSON.stringify({ ...good, language: "fr" }))).toBeNull();
     expect(parseHelpComing(JSON.stringify({ ...good, text: "" }))).toBeNull();
+  });
+});
+
+describe("newPatientId", () => {
+  it("makes a backend-safe id from the name", () => {
+    expect(newPatientId("Meena K. (Ward 2)", [])).toBe("p-meena-k-ward-2");
+  });
+  it("adds a number when the id is taken", () => {
+    expect(newPatientId("Meena K", ["p-meena-k", "p-meena-k-2"])).toBe("p-meena-k-3");
+  });
+  it("handles names with no Latin letters", () => {
+    expect(newPatientId("மீனா", [])).toMatch(/^[a-z0-9-]{1,32}$/);
   });
 });

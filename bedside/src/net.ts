@@ -41,6 +41,28 @@ export async function loadPatients(base: string): Promise<{ patients: Patient[];
   return { patients: mockPatients as Patient[], fromBackend: false };
 }
 
+/** Saves a new patient on the backend (which also shows it on every dashboard). Null if that failed. */
+export async function createPatient(base: string, patient: Patient): Promise<Patient | null> {
+  try {
+    const res = await fetchWithTimeout(`${base}/api/patients`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patient),
+    });
+    return res.ok ? ((await res.json()) as Patient) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A patient_id the backend accepts (lowercase letters, digits, dashes, up to 32), not already used. */
+export function newPatientId(name: string, taken: readonly string[]): string {
+  const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "patient";
+  let id = `p-${slug}`;
+  for (let n = 2; taken.includes(id); n++) id = `p-${slug}-${n}`;
+  return id;
+}
+
 /** The spoken question as audio bytes, or null when the backend has no voice (204) or is down. */
 export async function fetchPromptAudio(base: string, patientId: string): Promise<ArrayBuffer | null> {
   try {

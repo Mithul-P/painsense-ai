@@ -91,9 +91,9 @@ export const CONFIG = {
 
   blink: {
     // Both eyeBlink blendshapes at or above this means the eyes are closed...
-    closedThreshold: 0.5,
+    closedThreshold: 0.4,
     // ...and both below this means they are open again (the gap avoids flicker).
-    openThreshold: 0.35,
+    openThreshold: 0.25,
     // A deliberate blink keeps the eyes closed at least this long (a normal blink is ~0.1 s).
     minClosedMs: 200,
     // Eyes closed longer than this is not a blink (dozing off), so it is ignored.

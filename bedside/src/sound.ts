@@ -28,8 +28,18 @@ class Capture extends AudioWorkletProcessor {
 registerProcessor("painsense-capture", Capture);
 `;
 
+/** Resumes a suspended AudioContext, giving up after `ms` instead of waiting forever
+ *  (Chrome leaves the promise pending when no tap allows audio). */
+export async function resumeAudio(ctx: AudioContext, ms = 1500): Promise<boolean> {
+  if (ctx.state === "running") return true;
+  await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+  return (ctx.state as string) === "running";
+}
+
 export interface SoundResult {
   signal: number;
+  /** Loudness of the last window, 0-1 (RMS scaled so normal speech near the phone is ~0.3-0.6). */
+  level: number;
   cues: Record<SoundReason, number>;
   at: number;
 }
@@ -42,7 +52,7 @@ export class SoundAnalyzer {
   private pending = new Float32Array(0);
   private timer: number | undefined;
   private busy = false;
-  latest: SoundResult = { signal: 0, cues: { groaning: 0, crying: 0, screaming: 0, heavy_breathing: 0 }, at: 0 };
+  latest: SoundResult = { signal: 0, level: 0, cues: { groaning: 0, crying: 0, screaming: 0, heavy_breathing: 0 }, at: 0 };
   onResult: ((r: SoundResult) => void) | null = null;
 
   async load(): Promise<void> {
@@ -52,9 +62,13 @@ export class SoundAnalyzer {
     tf.tidy(() => this.model!.execute(tf.zeros([CONFIG.sound.windowSamples])));
   }
 
-  /** Must be called from a user gesture (a tap), because browsers block audio until then. */
-  async start(stream: MediaStream): Promise<AudioContext> {
-    this.ctx = new AudioContext();
+  /**
+   * `ctx` must be created inside the Start tap (before any await), because browsers keep an
+   * AudioContext made later muted: the microphone then delivers nothing and the voice is silent.
+   */
+  async start(stream: MediaStream, ctx: AudioContext): Promise<AudioContext> {
+    this.ctx = ctx;
+    if (ctx.state === "suspended") await resumeAudio(ctx);
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -101,7 +115,10 @@ export class SoundAnalyzer {
       input.dispose();
       out.forEach((t) => t.dispose());
       const { cues, signal } = soundCues(scores);
-      this.latest = { signal, cues, at: performance.now() };
+      let sum = 0;
+      for (const v of this.ring) sum += v * v;
+      const level = Math.min(1, Math.sqrt(sum / this.ring.length) * 8);
+      this.latest = { signal, level, cues, at: performance.now() };
       this.onResult?.(this.latest);
     } finally {
       this.busy = false;

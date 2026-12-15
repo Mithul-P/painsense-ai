@@ -3,52 +3,104 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B2A6F" />
+    <meta name="theme-color" content="#060c17" />
     <title>PainSense · Bedside</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <header class="top">
-      <div class="brand">PainSense</div>
-      <div class="patient" id="patient">Loading patient…</div>
-      <div class="pill offline" id="backend">backend offline</div>
+      <div class="brand"><span class="plus">+</span> painsense <span class="tag">bedside</span></div>
+      <div class="pill offline" id="backend"><i></i><span>Offline</span></div>
     </header>
 
     <main class="layout">
-      <section class="camera">
-        <video id="video" playsinline muted autoplay></video>
-        <canvas id="overlay"></canvas>
-        <div class="privacy">Video and sound stay on this phone</div>
+      <section class="left">
+        <article class="patient-card">
+          <div class="avatar" id="avatar">–</div>
+          <div class="who">
+            <h1 id="patient-name">Loading patient…</h1>
+            <p id="patient-meta"></p>
+          </div>
+          <span class="lang" id="patient-lang"></span>
+        </article>
+
+        <section class="camera">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="overlay"></canvas>
+          <div class="privacy">Video and sound stay on this phone</div>
+        </section>
       </section>
 
       <section class="panel">
-        <div class="score-box">
-          <div class="score" id="score">–</div>
-          <div class="score-label">pain score / 10</div>
+        <div class="score-card" id="score-card">
+          <div class="eyebrow" id="band">Not started</div>
+          <div class="score-row"><span class="score" id="score">–</span><span class="of">/10</span></div>
+          <div class="status" id="status">Tap Start to begin</div>
+          <div class="progress" id="calib"><div></div></div>
         </div>
-        <div class="status" id="status">Tap Start to begin</div>
-        <div class="progress" id="calib"><div></div></div>
 
-        <div class="bars">
-          <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
-          <div class="bar"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
-          <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
+        <div class="card">
+          <h2>What each model sees</h2>
+          <div class="bars">
+            <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
+            <div class="bar"><span>Movement</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
+            <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
+          </div>
+          <div class="sound-state" id="sound-state">Microphone: not started</div>
         </div>
-        <div class="reasons" id="reasons"></div>
-        <button class="test-alert" id="test-alert" hidden>Test alert (debug)</button>
+
+        <div class="card">
+          <h2>Signs right now</h2>
+          <div class="reasons" id="reasons"><em>None</em></div>
+        </div>
+
+        <button class="ghost" id="test-alert" hidden>Try the blink check</button>
         <pre class="debug" id="debug" hidden></pre>
       </section>
     </main>
 
     <div class="ask" id="ask" hidden>
-      <div class="ask-text" id="ask-text"></div>
-      <div class="blinks"><span id="blink1"></span><span id="blink2"></span></div>
+      <div class="ask-box">
+        <div class="eyebrow coral" id="ask-eyebrow">Checking with the patient</div>
+        <div class="ask-text" id="ask-text"></div>
+        <div class="blinks" aria-label="Blinks counted"><span id="blink1"></span><span id="blink2"></span></div>
+        <div class="ask-sub" id="ask-sub">Blink twice slowly, or tap below</div>
+        <div class="ask-buttons" id="ask-buttons">
+          <button class="yes" id="ask-yes">Yes, I am in pain</button>
+          <button class="no" id="ask-no">No</button>
+        </div>
+      </div>
     </div>
 
     <div class="start" id="start">
-      <h1>PainSense bedside</h1>
-      <p>Place the phone so the patient's face and upper body are in view.<br />
+      <div class="brand big"><span class="plus">+</span> painsense</div>
+      <h1>Bedside monitor</h1>
+      <p>Place the phone so the patient's face and upper body are in view.
         The first 20 seconds learn the patient's relaxed face.</p>
+
+      <div class="who-picker">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-existing" class="on">Existing patient</button>
+          <button type="button" role="tab" id="tab-new">New patient</button>
+        </div>
+        <div id="pane-existing">
+          <label>Patient<select id="pick-patient"></select></label>
+        </div>
+        <div id="pane-new" hidden>
+          <label>Name<input id="new-name" autocomplete="off" placeholder="e.g. Meena K" maxlength="60" /></label>
+          <label>Bed<input id="new-bed" autocomplete="off" placeholder="e.g. Ward 2 · Bed 6" maxlength="40" /></label>
+          <div class="row">
+            <label>Language<select id="new-lang">
+              <option value="en">English</option><option value="ta">Tamil</option><option value="hi">Hindi</option>
+            </select></label>
+            <label>Condition<select id="new-cond">
+              <option value="stroke">Stroke</option><option value="dementia">Dementia</option>
+              <option value="autism">Autism, non-verbal</option><option value="icu">ICU</option><option value="other" selected>Other</option>
+            </select></label>
+          </div>
+        </div>
+      </div>
+
       <button id="start-btn">Start monitoring</button>
       <p class="small" id="start-note"></p>
     </div>
