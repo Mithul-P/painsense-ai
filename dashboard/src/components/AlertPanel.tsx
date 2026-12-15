@@ -26,19 +26,19 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
   return (
     <article
       aria-labelledby={`alert-${alert.alert_id}`}
-      className="animate-enter overflow-hidden rounded-2xl bg-card ring-[3px] ring-attention"
+      className="review-card overflow-hidden bg-card"
     >
-      <header className="flex h-11 items-center justify-between gap-3 bg-attention px-5 text-on-attention">
-        <span className="inline-flex items-center gap-2 text-[15px] font-semibold">
+      <header className="review-card-head">
+        <span className="review-card-status">
           <BellRing size={18} strokeWidth={2} aria-hidden="true" />
-          Review requested{waitingLongest ? ' · waiting longest' : ''}
+          <span>Review requested{waitingLongest && <small>Waiting longest</small>}</span>
         </span>
-        <span className="font-mono text-sm tabular-nums" aria-label={`Raised ${since(alert.created_at, now)} ago`}>
+        <span className="review-elapsed font-mono text-sm tabular-nums" aria-label={`Raised ${since(alert.created_at, now)} ago`}>
           {since(alert.created_at, now)}
         </span>
       </header>
 
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4 p-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 id={`alert-${alert.alert_id}`} className="text-2xl leading-8 font-medium">
@@ -80,12 +80,12 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest, caregiv
         </dl>
 
         <Reasons codes={alert.reasons} />
-        <p className="rounded-xl border border-line bg-raised p-3 text-sm text-secondary">Assess the patient directly. The observation score and blink response support, but do not replace, clinical assessment.</p>
+        <p className="text-sm text-secondary">Assess the patient directly. The observation score and blink response support, but do not replace, clinical assessment.</p>
 
         <AckControl patientName={name} caregiverName={caregiverName} onAck={(who) => onAck(alert.alert_id, who)} />
 
         <a href={patientHref(alert.patient_id)} className="self-start text-sm text-accent-text underline-offset-4 hover:underline">
-          Open patient history
+          View care record
         </a>
       </div>
     </article>
