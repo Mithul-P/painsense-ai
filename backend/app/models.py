@@ -94,7 +94,7 @@ class ModalityAvailability(ContractModel):
 
 
 class AssessmentSummary(ContractModel):
-    status: Literal["review", "low", "uncertain"]
+    status: Literal["review", "watch", "low", "uncertain"]
     coverage: Unit
     available: ModalityAvailability
 
@@ -135,6 +135,9 @@ class Alert(ContractModel):
     status: AlertStatus
     acked_at: Timestamp | None
     acked_by: str | None
+    feedback: Literal["supported", "false_alarm", "uncertain"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    feedback_by: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    feedback_at: Timestamp | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AckRequest(ContractModel):
