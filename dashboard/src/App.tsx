@@ -12,7 +12,6 @@ import { useHashRoute } from './hooks/useHashRoute'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
 import { useWard } from './hooks/useWard'
-import { BACKEND_URL } from './lib/config'
 import { formatDuration } from './lib/time'
 import { connectivity, openAlerts, recentlyAcked } from './state/ward'
 
@@ -48,7 +47,7 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
 
   // The browser tab title shows open alerts, for when the tab is in the background.
   useEffect(() => {
-    document.title = open.length ? `(${open.length}) Pain alert · PainSense ward` : 'PainSense ward'
+    document.title = open.length ? `(${open.length}) Care review · PainSense ward` : 'PainSense ward'
   }, [open.length])
 
   return (
@@ -70,7 +69,7 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
         <p className="text-sm text-secondary">Signed in as <strong>{user.name}</strong></p>
         {user.email && <button className="rounded-lg border border-line bg-card px-3 py-2 text-sm" onClick={() => { void logout().catch(() => window.alert('Could not sign out. Check the connection and try again.')) }}>Sign out</button>}
       </div>
-      <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
+      <ModeBanner mode={mode} onRetry={retryLive} />
 
       <main id="main" className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
         {!patientId && (
@@ -88,16 +87,16 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
             </section>
             <section aria-label="Ward metrics" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
               <Metric icon={<Users size={19} />} label="Registered patients" value={state.ready ? String(patients.length) : '—'} detail="Patients in this ward" />
-              <Metric icon={<Activity size={19} />} label="Live readings" value={state.ready ? String(monitored) : '—'} detail="Devices sending recent cues" />
-              <Metric icon={<BellRing size={19} />} label="Open alerts" value={state.ready ? String(open.length) : '—'} detail="Awaiting acknowledgement" urgent={open.length > 0} />
-              <Metric icon={<Timer size={19} />} label="Average acknowledgement" value={averageAck} detail={elapsed.length ? `Across ${elapsed.length} session alerts` : 'No acknowledged alerts this session'} />
+              <Metric icon={<Activity size={19} />} label="Beds reporting" value={state.ready ? String(monitored) : '—'} detail="Receiving bedside observations" />
+              <Metric icon={<BellRing size={19} />} label="Care requests" value={state.ready ? String(open.length) : '—'} detail="Awaiting acknowledgement" urgent={open.length > 0} />
+              <Metric icon={<Timer size={19} />} label="Average response" value={averageAck} detail={elapsed.length ? `Across ${elapsed.length} session alerts` : 'No acknowledged alerts this session'} />
             </section>
           </>
         )}
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="order-2 min-w-0 lg:order-1">
           {patientId ? (
-            <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
+            <Suspense fallback={<p className="text-secondary">Retrieving care record</p>}>
               <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
             </Suspense>
           ) : (
