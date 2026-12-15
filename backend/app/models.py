@@ -175,5 +175,40 @@ class BedsideStatusMessage(ContractModel):
     ts: Timestamp
 
 
+# --- backend -> bedside ---------------------------------------------------------
+
+
+class HelpComingMessage(ContractModel):
+    type: Literal["help_coming"] = "help_coming"
+    patient_id: PatientId
+    alert_id: str
+    acked_by: str
+    language: Language
+    text: Annotated[str, Field(min_length=1)]
+    audio_url: str | None
+    ts: Timestamp
+
+
+# --- shift handover ---------------------------------------------------------------
+
+
+class HandoverStats(ContractModel):
+    alerts: Annotated[int, Field(ge=0)]
+    confirmed: Annotated[int, Field(ge=0)]
+    open: Annotated[int, Field(ge=0)]
+    median_response_s: float | None
+
+
+class Handover(ContractModel):
+    patient_id: PatientId
+    generated_at: Timestamp
+    hours: Annotated[float, Field(gt=0)]
+    summary: Annotated[str, Field(min_length=1)]
+    summary_local: Annotated[str, Field(min_length=1)]
+    language: Language
+    source: Literal["gemini", "template"]
+    stats: HandoverStats
+
+
 # A tick is forwarded to dashboards unchanged, so Tick is also a dashboard message.
 DashboardMessage = SnapshotMessage | Tick | AlertMessage | AlertAckMessage | PatientMessage | BedsideStatusMessage

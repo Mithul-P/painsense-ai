@@ -55,7 +55,8 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
         pass
     finally:
         if manager.remove_bedside(patient_id, websocket):
-            await manager.broadcast(BedsideStatusMessage(patient_id=patient_id, online=False, ts=utc_now()))
+            # Don't wait here: the phone is gone, and one slow dashboard must not hold up its clean-up.
+            manager.broadcast_soon(BedsideStatusMessage(patient_id=patient_id, online=False, ts=utc_now()))
         log.info("Bedside %s disconnected", patient_id)
 
 

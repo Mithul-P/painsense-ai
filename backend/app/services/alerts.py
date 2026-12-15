@@ -6,12 +6,14 @@ clip gets whatever budget is left, capped at ELEVENLABS_TIMEOUT_S. Anything
 too slow falls back (template sentence, audio_url null) instead of waiting.
 """
 
+import asyncio
 import logging
 import time
 import uuid
 
 from ..connections import ConnectionManager
-from ..models import Alert, AlertAckMessage, AlertMessage, PainEvent, Patient, utc_now
+from ..models import Alert, AlertAckMessage, AlertMessage, HelpComingMessage, PainEvent, Patient, utc_now
+from . import phrases
 from ..storage import Repository
 from .explain import Explainer
 from .voice import VoiceService
@@ -33,6 +35,7 @@ class AlertService:
         self.explainer = explainer
         self.voice = voice
         self.budget_s = budget_s
+        self._background: set[asyncio.Task] = set()  # keep references so tasks are not dropped
 
     async def create(self, event: PainEvent, patient: Patient) -> Alert:
         start = time.perf_counter()
@@ -95,4 +98,28 @@ class AlertService:
         )
         response_s = (updated.acked_at - alert.created_at).total_seconds()
         log.info("Alert %s acked by %s after %.1f s", alert.alert_id[:8], acked_by, response_s)
+        # Tell the patient help is coming, without making the nurse's ack wait for the voice clip.
+        task = asyncio.create_task(self.tell_patient_help_is_coming(updated, acked_by))
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
         return updated
+
+    async def tell_patient_help_is_coming(self, alert: Alert, acked_by: str) -> None:
+        """ElevenLabs speaks "Help is coming, <name> is on the way" in the patient's language."""
+        try:
+            language = alert.language
+            text = phrases.HELP_COMING[language].format(name=acked_by)
+            audio_url = await self.voice.clip(f"{alert.alert_id}-help", text, language, timeout_s=6.0)
+            message = HelpComingMessage(
+                patient_id=alert.patient_id,
+                alert_id=alert.alert_id,
+                acked_by=acked_by,
+                language=language,
+                text=text,
+                audio_url=audio_url,
+                ts=utc_now(),
+            )
+            sent = await self.manager.send_to_bedside(alert.patient_id, message)
+            log.info("help_coming for %s sent to %d phone(s), voice %s", alert.patient_id, sent, "ok" if audio_url else "none")
+        except Exception:
+            log.exception("help_coming failed for alert %s", alert.alert_id[:8])

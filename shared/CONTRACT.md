@@ -100,6 +100,22 @@ Without an ElevenLabs key it returns `204 No Content`, and the bedside page uses
 | ta | உங்களுக்கு வலிக்கிறதா? ஆம் என்றால் இரண்டு முறை கண் சிமிட்டுங்கள். |
 | hi | क्या आपको दर्द हो रहा है? हाँ के लिए दो बार पलकें झपकाइए। |
 
+### Backend → bedside, on the same WebSocket: `help_coming`
+Sent to every phone of a patient when a caregiver acknowledges that patient's alert, so the patient hears that help is on the way. The phone plays `audio_url` (ElevenLabs), or speaks `text` with `speechSynthesis` when it is `null`, and shows `text` on screen.
+```json
+{
+  "type": "help_coming",
+  "patient_id": "bed-01",
+  "alert_id": "6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11",
+  "acked_by": "Nurse Priya",
+  "language": "ta",
+  "text": "உதவி வருகிறது. Nurse Priya வந்துகொண்டிருக்கிறார்.",
+  "audio_url": "/api/audio/6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11-help.mp3",
+  "ts": "2026-12-15T21:05:02.000Z"
+}
+```
+The backend sends it right after the acknowledgement; making the voice clip never delays the ack itself.
+
 ## 2. Backend → dashboard
 
 ### WebSocket `ws://<backend>/ws/dashboard`
@@ -175,8 +191,25 @@ After that it sends:
 | `POST /api/patients` | `Patient` | `201 Patient`. An existing `patient_id` is replaced. Either way a `patient` message is broadcast. |
 | `GET /api/alerts?patient_id=bed-01&limit=50` | none | `[Alert]`, newest first (`patient_id` optional) |
 | `POST /api/alerts/{alert_id}/ack` | `{ "acked_by": "Nurse Priya" }` | `200 Alert` (`status: "acked"`), and an `alert_ack` broadcast. Acking an already-acked alert returns `200` with the first ack unchanged and broadcasts nothing. |
+| `GET /api/audio/{alert_id}-help.mp3` | none | `audio/mpeg`, the `help_coming` voice clip; `404` if there is none |
 | `GET /api/audio/{alert_id}.mp3` | none | `audio/mpeg`, the alert's voice clip (the target of `audio_url`); `404` if there is none |
+| `GET /api/patients/{patient_id}/handover?hours=12` | none | `200 Handover`: a short shift-handover summary of that patient's alerts (see below); `404` for an unknown patient |
 | `GET /api/health` | none | `{ "ok": true, "gemini": bool, "elevenlabs": bool, "firebase": bool }` |
+
+### Handover
+```json
+{
+  "patient_id": "bed-01",
+  "generated_at": "2026-12-16T07:00:00.000Z",
+  "hours": 12,
+  "summary": "Lakshmi had 2 pain alerts overnight, both confirmed by blinking; nurses responded in about 1 minute and her score settled after care each time.",
+  "summary_local": "…",
+  "language": "ta",
+  "source": "gemini",
+  "stats": { "alerts": 2, "confirmed": 2, "open": 0, "median_response_s": 62 }
+}
+```
+`summary` is English; `summary_local` is in the patient's language (same text for `"en"`). `source` is `"gemini"`, or `"template"` when Gemini is off or fails. `median_response_s` is `null` when no alert was acknowledged.
 
 ## Score bands (for display)
 
