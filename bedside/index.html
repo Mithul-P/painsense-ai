@@ -3,55 +3,108 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B2A6F" />
-    <title>PainSense · Bedside</title>
+    <meta name="theme-color" content="#0b1c3a" />
+    <title>PainSense bedside</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="top">
-      <div class="brand">PainSense</div>
-      <div class="patient" id="patient">Loading patient…</div>
-      <div class="pill offline" id="backend">backend offline</div>
-    </header>
+    <!-- Step 1: the caregiver sets the phone up -->
+    <main class="setup" id="start">
+      <header class="setup-head">
+        <img src="/favicon.svg" width="40" height="40" alt="" />
+        <div>
+          <h1>PainSense</h1>
+          <p id="setup-net">Looking for the nurse station</p>
+        </div>
+      </header>
 
-    <main class="layout">
-      <section class="camera">
-        <video id="video" playsinline muted autoplay></video>
-        <canvas id="overlay"></canvas>
-        <div class="privacy">Video and sound stay on this phone</div>
+      <section aria-labelledby="who">
+        <h2 id="who">Who is this phone for?</h2>
+        <div class="beds" id="beds" role="radiogroup" aria-labelledby="who"></div>
       </section>
 
-      <section class="panel">
-        <div class="score-box">
-          <div class="score" id="score">–</div>
-          <div class="score-label">pain score / 10</div>
+      <section aria-labelledby="place">
+        <h2 id="place">Place the phone</h2>
+        <ul class="tips">
+          <li>About one metre away, with the face and shoulders in view</li>
+          <li>Some light on the face, and the charger plugged in</li>
+          <li>The first 20 seconds teach it the relaxed face, so start while the patient is calm</li>
+        </ul>
+        <div class="seg" role="radiogroup" aria-label="Camera">
+          <label><input type="radio" name="camera" value="front" /> Front camera</label>
+          <label><input type="radio" name="camera" value="back" /> Back camera</label>
         </div>
-        <div class="status" id="status">Tap Start to begin</div>
-        <div class="progress" id="calib"><div></div></div>
-
-        <div class="bars">
-          <div class="bar"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0.00</b></div>
-          <div class="bar"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0.00</b></div>
-          <div class="bar"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0.00</b></div>
-        </div>
-        <div class="reasons" id="reasons"></div>
-        <button class="test-alert" id="test-alert" hidden>Test alert (debug)</button>
-        <pre class="debug" id="debug" hidden></pre>
       </section>
+
+      <footer class="setup-foot">
+        <p class="start-note" id="start-note" role="status"></p>
+        <button class="primary" id="start-btn">Start watching</button>
+        <p class="private">Video and sound are checked on this phone and never leave it.</p>
+      </footer>
     </main>
 
+    <!-- Step 2: watching -->
+    <main class="watch" id="watch" hidden>
+      <header class="bar">
+        <div class="who">
+          <strong id="patient"></strong>
+          <span id="patient-bed"></span>
+        </div>
+        <span class="net" id="backend" role="status"></span>
+        <button class="quiet" id="dim-btn">Dim screen</button>
+        <button class="quiet" id="stop-btn">Stop</button>
+      </header>
+
+      <p class="undelivered" id="undelivered" role="alert" hidden></p>
+
+      <div class="layout">
+        <section class="camera" aria-label="Camera view">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="overlay"></canvas>
+          <ul class="checks" aria-label="What the phone can sense">
+            <li id="check-face">Face</li>
+            <li id="check-body">Body</li>
+            <li id="check-sound">Sound</li>
+          </ul>
+        </section>
+
+        <section class="panel">
+          <div class="state" aria-live="polite">
+            <h1 id="status">Getting ready</h1>
+            <p id="status-note"></p>
+          </div>
+          <div class="progress" id="progress" hidden><div></div></div>
+
+          <div class="score" id="score-box" data-band="calm">
+            <p class="score-num"><b id="score">–</b><span>/10</span></p>
+            <div class="scale" aria-hidden="true"><i id="score-mark"></i></div>
+            <p class="score-band" id="score-band">Pain score</p>
+          </div>
+
+          <div class="signals">
+            <div class="signal"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0%</b></div>
+            <div class="signal"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0%</b></div>
+            <div class="signal"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0%</b></div>
+          </div>
+          <ul class="reasons" id="reasons" aria-label="Signs seen now"></ul>
+
+          <button class="quiet test-alert" id="test-alert" hidden>Send a test alert</button>
+          <pre class="debug" id="debug" hidden></pre>
+        </section>
+      </div>
+    </main>
+
+    <!-- The question to the patient. The nurse is being called at the same time. -->
     <div class="ask" id="ask" hidden>
-      <div class="ask-text" id="ask-text"></div>
-      <div class="blinks"><span id="blink1"></span><span id="blink2"></span></div>
+      <p class="ask-text" id="ask-text"></p>
+      <div class="blinks" id="blinks" aria-hidden="true"><span id="blink1"></span><span id="blink2"></span></div>
+      <div class="ask-time" id="ask-time"><div></div></div>
+      <p class="ask-note" id="ask-note"></p>
     </div>
 
-    <div class="start" id="start">
-      <h1>PainSense bedside</h1>
-      <p>Place the phone so the patient's face and upper body are in view.<br />
-        The first 20 seconds learn the patient's relaxed face.</p>
-      <button id="start-btn">Start monitoring</button>
-      <p class="small" id="start-note"></p>
-    </div>
+    <!-- A dark screen for the night. Monitoring keeps running behind it. -->
+    <button class="dim" id="dim" hidden><span id="dim-text">Watching</span><small>Tap to wake the screen</small></button>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

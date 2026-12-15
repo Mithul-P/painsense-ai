@@ -1,62 +1,89 @@
 // The bedside page: wires camera + mic -> models -> score -> ticks, alert, blink check.
 //
 // URL options:
-//   ?patient=bed-01   which patient this phone watches (default bed-01)
-//   ?debug=1          draw face/pose landmarks on the video and show raw cue values
-//   ?camera=back      use the back camera instead of the front one
+//   ?patient=bed-01   preselect the patient this phone watches
+//   ?camera=back      preselect the back camera
+//   ?debug=1          draw face/pose landmarks on the video, show raw cue values and a test button
 
 import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
 import { BodyAnalyzer } from "./bodyScore";
 import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
-import { fuseScore, pickReasons, ScoreSmoother } from "./fusion";
+import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
 import { buildPainEvent, buildTick } from "./messages";
-import { loadPatients, postPainEvent, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
+import { loadPatients, resolveBackendUrl, TickSocket, wsUrlFor } from "./net";
+import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
 import { PROMPT_TEXT, playPrompt } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { ALL_REASONS, FACE_REASONS, type Cues, type FaceReason, type Language, type ReasonCode, type Signals } from "./types";
+import { LANGUAGE_NAME, REASON_LABEL, REPLY_TEXT } from "./text";
+import {
+  ALL_REASONS,
+  FACE_REASONS,
+  type Answer,
+  type Cues,
+  type FaceReason,
+  type Language,
+  type Patient,
+  type ReasonCode,
+  type Signals,
+} from "./types";
 import { mean, TimeWindow } from "./util";
 import { blendshapeMap, loadVision, type FaceLandmarkerResult, type PoseLandmarkerResult, type Vision } from "./vision";
 import { keepScreenAwake } from "./wakeLock";
 
 const params = new URLSearchParams(location.search);
-const PATIENT_ID = params.get("patient") || "bed-01";
 const DEBUG = params.get("debug") === "1";
-const FRONT_CAMERA = params.get("camera") !== "back";
 const BACKEND = resolveBackendUrl(import.meta.env.VITE_BACKEND_URL, location);
+const LAST_PATIENT_KEY = "painsense.patient";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const video = $<HTMLVideoElement>("video");
 const ui = {
+  start: $("start"),
+  setupNet: $("setup-net"),
+  beds: $("beds"),
+  startBtn: $<HTMLButtonElement>("start-btn"),
+  startNote: $("start-note"),
+  watch: $("watch"),
   patient: $("patient"),
+  patientBed: $("patient-bed"),
   backend: $("backend"),
-  score: $("score"),
+  undelivered: $("undelivered"),
   status: $("status"),
-  calib: $("calib"),
+  statusNote: $("status-note"),
+  progress: $("progress"),
+  scoreBox: $("score-box"),
+  score: $("score"),
+  scoreMark: $("score-mark"),
+  scoreBand: $("score-band"),
   reasons: $("reasons"),
   debug: $("debug"),
   ask: $("ask"),
   askText: $("ask-text"),
+  askTime: $("ask-time"),
+  askNote: $("ask-note"),
   blink1: $("blink1"),
   blink2: $("blink2"),
-  start: $("start"),
-  startBtn: $<HTMLButtonElement>("start-btn"),
-  startNote: $("start-note"),
+  dim: $("dim"),
+  dimText: $("dim-text"),
 };
 
-type Phase = "starting" | "calibrating" | "watching" | "asking";
+type Phase = "setup" | "loading" | "calibrating" | "watching" | "asking";
 
 // ----- state -----
+let patients: Patient[] = [];
+let patientId = params.get("patient") ?? "";
 let language: Language = "en";
-let phase: Phase = "starting";
+let phase: Phase = "setup";
 let backendOnline = false;
-let statusNote = "";
-// When the last alert finished (performance.now() ms); the status line shows it for a minute.
-let alertShownAt = -Infinity;
+// The last alert of this session; the status line talks about it for a minute.
+let lastAlert: { id: string; at: number; answer: Answer | "pending" } | null = null;
 const ALERT_STATUS_MS = 60_000;
 let soundUnavailable = false;
+// Created first: it resends alerts left over from before a reload, even while the setup screen shows.
+const outbox = new Outbox(BACKEND);
 let vision: Vision | null = null;
 const sound = new SoundAnalyzer();
 let soundReady = false;
@@ -83,62 +110,120 @@ let lastPose: PoseLandmarkerResult | null = null;
 let frameCount = 0;
 let fps = 0;
 
-// ----- startup -----
+// ----- setup: choose the bed, then start -----
 async function init(): Promise<void> {
-  const { patients, fromBackend } = await loadPatients(BACKEND);
-  const patient = patients.find((p) => p.patient_id === PATIENT_ID);
-  if (patient) {
-    language = patient.language;
-    ui.patient.textContent = `${patient.name} · ${patient.bed} · ${language.toUpperCase()}`;
-  } else {
-    ui.patient.textContent = `${PATIENT_ID} (unknown patient, using English)`;
+  const backCamera = params.get("camera") === "back";
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="camera"]')) {
+    radio.checked = radio.value === (backCamera ? "back" : "front");
   }
-  if (!fromBackend) ui.startNote.textContent = "Backend not reachable: using the built-in sample patient list.";
-
-  const socket = new TickSocket(wsUrlFor(BACKEND, PATIENT_ID));
-  socket.onStatus = (online) => {
-    backendOnline = online;
-    ui.backend.textContent = online ? "backend connected" : "backend offline";
-    ui.backend.className = `pill ${online ? "online" : "offline"}`;
-    renderStatus();
-  };
-  socket.connect();
-  setInterval(() => {
-    socket.send(buildTick(PATIENT_ID, new Date(), current.score, current.signals, current.reasons));
-  }, CONFIG.network.tickEveryMs);
-
-  if (DEBUG) {
-    ui.debug.hidden = false;
-    // Runs the ask -> blink -> send flow right now, for demos and testing without a real grimace.
-    const btn = $<HTMLButtonElement>("test-alert");
-    btn.hidden = false;
-    btn.onclick = () => {
-      if (phase === "starting" || phase === "asking") return;
-      const ep = { peakScore: current.score, peakSignals: current.signals, reasons: new Set(current.reasons) };
-      void confirmAndAlert(performance.now(), ep);
-    };
-  }
+  outbox.onChange = () => (phase === "setup" ? renderSetupNet() : renderStatus());
+  ui.startBtn.disabled = true;
   ui.startBtn.onclick = () => void start();
+  $("stop-btn").onclick = () => location.reload();
+  $("dim-btn").onclick = () => (ui.dim.hidden = false);
+  ui.dim.onclick = () => (ui.dim.hidden = true);
+
+  showPatients(await loadPatients(BACKEND));
+  // The nurse station was down when the page opened: keep looking, so the real list appears by itself.
+  while (!backendOnline && phase === "setup") {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const loaded = await loadPatients(BACKEND);
+    const starting = patientId !== "" && ui.startBtn.disabled;
+    if (loaded.fromBackend && phase === "setup" && !starting) showPatients(loaded);
+  }
 }
 
+function showPatients(loaded: { patients: Patient[]; fromBackend: boolean }): void {
+  patients = loaded.patients;
+  backendOnline = loaded.fromBackend;
+  renderSetupNet();
+
+  const wanted = patientId || localStorage.getItem(LAST_PATIENT_KEY) || "";
+  // An unknown ?patient= still works, in English, so a typo is visible instead of silently ignored.
+  if (patientId && !patients.some((p) => p.patient_id === patientId)) {
+    patients = [...patients, { patient_id: patientId, name: patientId, bed: "Not on the patient list", language: "en", condition: "other" }];
+  }
+  renderBeds();
+  if (patients.some((p) => p.patient_id === wanted)) choose(wanted);
+  else ui.startNote.textContent = "Choose the patient first.";
+}
+
+function renderSetupNet(): void {
+  ui.setupNet.textContent = outbox.state.waitingAlerts
+    ? "An earlier alert has not reached the nurse station yet. Please call a nurse."
+    : backendOnline
+      ? "Connected to the nurse station"
+      : "Nurse station not reachable. Showing the sample patients.";
+}
+
+function renderBeds(): void {
+  ui.beds.replaceChildren(
+    ...patients.map((p) => {
+      const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "") => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+      };
+      const btn = el("button");
+      btn.type = "button";
+      btn.className = "bed";
+      btn.dataset.id = p.patient_id;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", "false");
+      const who = el("span");
+      who.append(el("strong", p.name), el("small", p.bed));
+      btn.append(el("i"), who, el("small", LANGUAGE_NAME[p.language]));
+      btn.onclick = () => choose(p.patient_id);
+      return btn;
+    }),
+  );
+}
+
+function choose(id: string): void {
+  const patient = patients.find((p) => p.patient_id === id)!;
+  patientId = id;
+  language = patient.language;
+  ui.patient.textContent = patient.name;
+  ui.patientBed.textContent = patient.bed;
+  for (const b of ui.beds.querySelectorAll<HTMLElement>(".bed")) b.setAttribute("aria-checked", String(b.dataset.id === id));
+  ui.startBtn.disabled = false;
+  ui.startNote.textContent = "";
+}
+
+const patientName = () => ui.patient.textContent || patientId;
+
 async function start(): Promise<void> {
+  const frontCamera = document.querySelector<HTMLInputElement>('input[name="camera"]:checked')?.value !== "back";
+  const fail = (text: string) => {
+    ui.watch.hidden = true;
+    ui.start.hidden = false;
+    phase = "setup";
+    ui.startBtn.disabled = false;
+    ui.startNote.textContent = text;
+  };
   ui.startBtn.disabled = true;
-  ui.startNote.textContent = "Asking for camera and microphone…";
+  ui.startNote.textContent = "Please allow the camera and the microphone.";
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: FRONT_CAMERA ? "user" : "environment", width: { ideal: 640 }, height: { ideal: 480 } },
+      video: { facingMode: frontCamera ? "user" : "environment", width: { ideal: 640 }, height: { ideal: 480 } },
       // Noise suppression and auto gain would hide exactly the groans we are listening for.
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false },
     });
   } catch (err) {
-    ui.startBtn.disabled = false;
-    ui.startNote.textContent = `Camera/microphone blocked: ${(err as Error).message}. On a phone the page must be opened over https.`;
+    fail(`The camera or microphone is blocked (${(err as Error).message}). Allow both and try again. On a phone the address must start with https.`);
     return;
   }
+  localStorage.setItem(LAST_PATIENT_KEY, patientId);
+
+  // Show the camera at once, so the phone can be placed while the AI loads.
+  phase = "loading";
+  ui.start.hidden = true;
+  ui.watch.hidden = false;
+  renderStatus();
   video.srcObject = stream;
   await video.play();
-  if (FRONT_CAMERA) video.parentElement!.classList.add("mirror");
+  video.parentElement!.classList.toggle("mirror", frontCamera);
 
   // The audio context must be created inside the tap, or the browser keeps it muted.
   try {
@@ -148,8 +233,7 @@ async function start(): Promise<void> {
   }
   void keepScreenAwake();
 
-  ui.startNote.textContent = "Loading AI models (first time takes a few seconds)…";
-  const soundLoad = sound
+  sound
     .load()
     .then(() => (soundReady = true))
     .catch((err) => {
@@ -159,13 +243,13 @@ async function start(): Promise<void> {
   try {
     vision = await loadVision();
   } catch (err) {
-    ui.startBtn.disabled = false;
-    ui.startNote.textContent = `Could not load the vision models: ${(err as Error).message}`;
+    stream.getTracks().forEach((t) => t.stop());
+    fail(`The AI could not be loaded (${(err as Error).message}). Check the internet connection and try again.`);
     return;
   }
-  void soundLoad;
 
-  ui.start.hidden = true;
+  // Only now does this bed count as watched on the dashboard.
+  connect();
   phase = "calibrating";
   monitoringStartedAt = performance.now();
   const overlay = DEBUG ? new Overlay($<HTMLCanvasElement>("overlay")) : null;
@@ -177,6 +261,31 @@ async function start(): Promise<void> {
     fps = frameCount;
     frameCount = 0;
   }, 1000);
+
+  if (DEBUG) {
+    ui.debug.hidden = false;
+    // Runs the alert -> ask -> blink flow right now, for demos and testing without a real grimace.
+    const btn = $<HTMLButtonElement>("test-alert");
+    btn.hidden = false;
+    btn.onclick = () => {
+      if (phase === "asking") return;
+      void alertAndAsk(performance.now(), { peakScore: current.score, peakSignals: current.signals, reasons: new Set(current.reasons) });
+    };
+  }
+}
+
+function connect(): void {
+  backendOnline = false;
+  const socket = new TickSocket(wsUrlFor(BACKEND, patientId));
+  socket.onStatus = (online) => {
+    backendOnline = online;
+    if (online) outbox.kick(); // deliver anything that is waiting, right away
+    renderStatus();
+  };
+  socket.connect();
+  setInterval(() => {
+    socket.send(buildTick(patientId, new Date(), current.score, current.signals, current.reasons));
+  }, CONFIG.network.tickEveryMs);
 }
 
 // ----- per video frame: run the models -----
@@ -225,7 +334,7 @@ function scoreLoop(): void {
 
   const signals = { face, body: bodySig, sound: soundSig };
   const cues: Cues = { ...faceCues, ...bodyCues, ...soundCues };
-  const score = smoother.push(now, fuseScore(signals, undefined, faceVisible));
+  const score = smoother.push(now, fuseScore(signals, undefined, faceVisible, clearPainFace(faceCues)));
   current = { score, signals, reasons: pickReasons(cues), cues };
 
   if (phase === "calibrating" && readyToWatch(now)) phase = "watching";
@@ -240,54 +349,58 @@ function scoreLoop(): void {
     }
     if (update.fired && episode) {
       const started = now - update.aboveForS * 1000;
-      void confirmAndAlert(started, episode);
+      void alertAndAsk(started, episode);
       episode = null;
     }
   }
   render(now);
 }
 
-// ----- alert: ask, count blinks, send the pain event -----
-async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof episode>): Promise<void> {
+// ----- alert: call the nurse first, then ask the patient and send the answer after it -----
+async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>): Promise<void> {
   phase = "asking";
+  const id = crypto.randomUUID();
+  const duration = (performance.now() - episodeStart) / 1000;
+  const alert = { id, at: performance.now(), answer: "pending" as Answer | "pending" };
+  lastAlert = alert;
+  outbox.alert(buildPainEvent(id, patientId, new Date(), ep.peakScore, ep.peakSignals, sortReasons([...ep.reasons]), duration, "pending"));
+
+  ui.ask.lang = language;
+  ui.ask.classList.remove("done");
+  ui.askTime.classList.remove("on");
   ui.askText.textContent = PROMPT_TEXT[language];
   ui.ask.hidden = false;
   blinks.reset();
   renderBlinks();
+  renderStatus();
 
-  await playPrompt(audioCtx, BACKEND, PATIENT_ID, language);
+  await playPrompt(audioCtx, BACKEND, patientId, language);
 
   // Listen for blinks for up to 8 s, stopping early once there are two.
   listeningForBlinks = true;
+  ui.askTime.classList.add("on");
   const listenStart = performance.now();
   await new Promise<void>((resolve) => {
     const check = setInterval(() => {
-      if (blinks.count >= CONFIG.blink.blinksForYes || performance.now() - listenStart >= CONFIG.blink.listenMs) {
+      const used = (performance.now() - listenStart) / CONFIG.blink.listenMs;
+      (ui.askTime.firstElementChild as HTMLElement).style.width = `${Math.max(0, 100 - used * 100)}%`;
+      if (blinks.count >= CONFIG.blink.blinksForYes || used >= 1) {
         clearInterval(check);
         resolve();
       }
     }, 100);
   });
   listeningForBlinks = false;
-  const confirmed = decideConfirmation(blinks.times, listenStart);
 
-  const now = performance.now();
-  const reasons = [...ep.reasons];
-  const event = buildPainEvent(PATIENT_ID, new Date(), ep.peakScore, ep.peakSignals, sortReasons(reasons), (now - episodeStart) / 1000, confirmed);
-  ui.askText.textContent = confirmed === "yes" ? "Thank you. Help is coming." : "Calling the caregiver.";
-  setTimeout(() => (ui.ask.hidden = true), 3000);
+  const answer = decideConfirmation(blinks.times, listenStart);
+  alert.answer = answer;
+  outbox.answer(id, answer);
+  ui.askText.textContent = REPLY_TEXT[language][answer];
+  ui.ask.classList.add("done");
+  setTimeout(() => (ui.ask.hidden = true), 4000);
 
   // Back to watching (or to calibrating, if a test alert interrupted calibration).
   phase = readyToWatch(performance.now()) ? "watching" : "calibrating";
-  alertShownAt = performance.now();
-  statusNote = "sending…";
-  renderStatus();
-  const ok = await postPainEvent(BACKEND, event, (n) => {
-    statusNote = `not delivered yet, retrying (${n})`;
-    renderStatus();
-  });
-  statusNote = ok ? `delivered (${confirmed === "yes" ? "confirmed by blinking" : "no response from patient"})` : "could not be delivered";
-  console.info("Pain event", ok ? "sent" : "NOT sent", event);
   renderStatus();
 }
 
@@ -295,18 +408,29 @@ async function confirmAndAlert(episodeStart: number, ep: NonNullable<typeof epis
 const sortReasons = (rs: ReasonCode[]): ReasonCode[] => ALL_REASONS.filter((r) => rs.includes(r));
 
 // ----- rendering -----
+const BANDS = { calm: "Calm", watch: "Watch", pain: "Pain" } as const;
+// Same bands as the nurse dashboard (shared/CONTRACT.md).
+const bandFor = (score: number): keyof typeof BANDS =>
+  score >= CONFIG.alert.scoreThreshold ? "pain" : score >= 4 ? "watch" : "calm";
+
+const faceInView = () => Boolean(lastFace?.faceLandmarks?.length);
+
 function render(now: number): void {
   const s = current.score;
+  const band = bandFor(s);
   ui.score.textContent = s.toFixed(1);
-  ui.score.className = `score ${s >= CONFIG.alert.scoreThreshold ? "high" : s >= 3 ? "mid" : "low"}`;
+  ui.scoreBox.dataset.band = band;
+  ui.scoreBand.textContent = BANDS[band];
+  ui.scoreMark.style.left = `${s * 10}%`;
   for (const k of ["face", "body", "sound"] as const) {
-    $(`bar-${k}`).style.width = `${Math.round(current.signals[k] * 100)}%`;
-    $(`val-${k}`).textContent = current.signals[k].toFixed(2);
+    const pct = `${Math.round(current.signals[k] * 100)}%`;
+    $(`bar-${k}`).style.width = pct;
+    $(`val-${k}`).textContent = pct;
   }
-  ui.reasons.innerHTML = current.reasons.map((r) => `<span>${r.replace(/_/g, " ")}</span>`).join("");
-  const progress = baseline.progress(now);
-  (ui.calib.firstElementChild as HTMLElement).style.width = `${Math.round(progress * 100)}%`;
-  ui.calib.classList.toggle("done", baseline.calibrated);
+  ui.reasons.innerHTML = current.reasons.map((r) => `<li>${REASON_LABEL[r]}</li>`).join("");
+  $("check-face").classList.toggle("on", faceInView());
+  $("check-body").classList.toggle("on", Boolean(lastPose?.landmarks?.length));
+  $("check-sound").classList.toggle("on", soundReady && now - sound.latest.at < 2000);
   renderStatus();
 
   if (DEBUG) {
@@ -323,30 +447,65 @@ function render(now: number): void {
   }
 }
 
+/** One plain sentence about what is happening, one line of detail, and a progress bar if it helps. */
+function describe(now: number): { title: string; note: string; progress?: number } {
+  const who = patientName();
+  if (phase === "loading") return { title: "Getting ready", note: "Loading the AI. The first time takes a few seconds." };
+  if (phase === "asking") return { title: "Calling the nurse", note: `Asking ${who} now.` };
+  if (phase === "calibrating") {
+    const progress = baseline.progress(now);
+    return faceInView()
+      ? { title: "Learning the relaxed face", note: "Keep the face calm and in view.", progress }
+      : { title: "Looking for the face", note: "Turn the phone until the face is in the picture.", progress };
+  }
+  if (alertRule.episodeStart !== null) {
+    return { title: "Signs of pain", note: "Checking that they last before calling a nurse.", progress: alertRule.progress(now) };
+  }
+  if (lastAlert && now - lastAlert.at < ALERT_STATUS_MS) {
+    const told = outbox.delivery(lastAlert.id) === "delivered";
+    return {
+      title: told ? "The nurse has been called" : "Please call a nurse",
+      note: lastAlert.answer === "yes" ? `${who} answered yes by blinking.` : `${who} did not answer the question.`,
+    };
+  }
+  const seesFace = faceInView() && baseline.calibrated;
+  return {
+    title: `Watching ${who}`,
+    note: !seesFace
+      ? "The face is not in view, so it uses movement and sound."
+      : bandFor(current.score) === "calm"
+        ? "No signs of pain."
+        : "Some signs of discomfort.",
+  };
+}
+
+const setText = (el: HTMLElement, text: string) => {
+  if (el.textContent !== text) el.textContent = text; // screen readers announce every change
+};
+
 function renderStatus(): void {
   const now = performance.now();
-  let text: string;
-  switch (phase) {
-    case "starting":
-      text = "Tap Start to begin";
-      break;
-    case "calibrating":
-      text = lastFace?.faceLandmarks?.length ? `Calibrating… ${Math.round(baseline.progress(now) * 100)}%` : "Calibrating… (face not in view)";
-      break;
-    case "watching":
-      text = alertRule.episodeStart !== null ? "Watching · high score, checking…" : "Watching";
-      // Tell the caregiver why the face bar stays at 0: no face is in view or none calibrated yet.
-      if (!lastFace?.faceLandmarks?.length || !baseline.calibrated) text += " · no face in view, using body and sound";
-      break;
-    case "asking":
-      text = "Asking the patient…";
-      break;
-  }
-  if (phase !== "asking" && now - alertShownAt < ALERT_STATUS_MS) text = `Alert · ${statusNote}`;
-  const extras = [!backendOnline && "backend offline", soundUnavailable && "sound model unavailable"]
-    .filter(Boolean)
-    .join(" · ");
-  ui.status.textContent = extras ? `${text} · ${extras}` : text;
+  const { title, note, progress } = describe(now);
+  setText(ui.status, title);
+  setText(ui.statusNote, soundUnavailable ? `${note} Sound could not be loaded.` : note);
+  ui.progress.hidden = progress === undefined;
+  if (progress !== undefined) (ui.progress.firstElementChild as HTMLElement).style.width = `${Math.round(progress * 100)}%`;
+
+  setText(ui.backend, phase === "loading" ? "" : backendOnline ? "Nurse station connected" : "Nurse station offline");
+  ui.backend.dataset.online = String(backendOnline);
+
+  // An alert nobody has received is the worst case, so the phone itself says so, loudly.
+  const { waitingAlerts, failures } = outbox.state;
+  const rejected = lastAlert !== null && now - lastAlert.at < ALERT_STATUS_MS && outbox.delivery(lastAlert.id) === "rejected";
+  const stuck = waitingAlerts > 0 && failures > 0;
+  const problem = rejected
+    ? "The nurse station did not accept the alert. Please call a nurse."
+    : "The alert has not reached the nurse station. Please call a nurse. Still trying.";
+  ui.undelivered.hidden = !stuck && !rejected;
+  setText(ui.undelivered, problem);
+  if (stuck || rejected) ui.dim.hidden = true;
+  if (phase === "asking") setText(ui.askNote, stuck || rejected ? problem : waitingAlerts ? "Calling the nurse" : "The nurse has been called");
+  setText(ui.dimText, title);
 }
 
 function renderBlinks(): void {
