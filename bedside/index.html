@@ -17,7 +17,7 @@
       <div><p class="eyebrow">Patient care</p><h1>Bedside observation</h1><p>A private 10-second observation of facial, movement and vocal signs.</p></div>
       <div class="privacy-badge"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Private by design<br/><small>Only observation summaries and alerts are shared</small></span></div>
     </section>
-    <div class="layout">
+    <section class="communication-entry"><div><h2>SilentVoice</h2><p>Tell the care team what you need, without waiting for an AI alert.</p></div><button type="button" id="communication-open">Request assistance</button></section><div class="layout">
       <section class="camera-card card">
         <div class="card-head"><div><h2>Live observation</h2><p>Keep the face and upper body in frame.</p></div><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span></div>
         <div class="camera">
@@ -68,10 +68,27 @@
           <small>Use the patient credentials created at admission. Your caregiver can assist.</small><label class="caregiver-toggle"><input id="caregiver-mode" type="checkbox"/> Caregiver-assisted sign-in</label>
         </form>
         <div id="patient-picker" class="bedside-form" hidden><label>Choose registered patient<select id="patient-select"><option value="">Select a patient</option></select></label></div>
-        <label id="monitor-consent-wrap" class="caregiver-toggle" hidden><input type="checkbox" id="monitor-consent"/> Consent confirmed for camera and microphone monitoring</label><button id="start-btn" hidden disabled>Begin observation <span aria-hidden="true">→</span></button><button type="button" id="switch-account" class="switch-account" hidden>Use another account</button><p class="small" id="start-note" role="status"></p><p class="consent-note">Use only with appropriate consent. Camera and microphone permission is required. Not a diagnostic device.</p>
+        <label id="monitor-consent-wrap" class="caregiver-toggle" hidden><input type="checkbox" id="monitor-consent"/> Consent confirmed for camera and microphone monitoring</label><button id="start-btn" hidden disabled>Begin observation <span aria-hidden="true">→</span></button><button type="button" id="communication-ready" class="switch-account" hidden>Request assistance without camera</button><button type="button" id="switch-account" class="switch-account" hidden>Use another account</button><p class="small" id="start-note" role="status"></p><p class="consent-note">Use only with appropriate consent. Camera and microphone permission is required. Not a diagnostic device.</p>
       </div>
     </section>
   </div>
+  <dialog id="communication-board" class="communication-board" aria-labelledby="communication-title">
+    <div class="communication-inner">
+      <header class="communication-header"><div><p class="eyebrow">SilentVoice</p><h2 id="communication-title">What assistance do you need?</h2></div><button type="button" id="communication-close" class="communication-secondary">Close</button></header>
+      <p id="communication-hint"></p>
+      <div class="communication-tools"><button type="button" id="communication-scan" class="communication-secondary">Enable blink selection</button><button type="button" id="communication-calibrate" class="communication-secondary">Personalize blink control</button></div>
+      <div class="communication-settings"><label><input type="checkbox" id="communication-say"/><span id="communication-say-label">Read options aloud</span></label><label><input type="checkbox" id="communication-assisted"/><span id="communication-assisted-label">Caregiver-assisted selection</span></label></div>
+      <div id="communication-map" class="communication-map" hidden>
+        <svg viewBox="0 0 150 255" role="img" aria-label="Front body outline, choose a body area using the buttons">
+          <g fill="var(--soft)" stroke="var(--muted)" stroke-width="1.6"><circle cx="75" cy="25" r="20"/><path d="M63 46h24v13H63z"/><path d="M45 59Q75 48 105 59L98 110H52Z"/><path d="M52 110H98L102 150Q75 163 48 150Z"/><path d="M45 62L25 120L19 154M105 62L125 120L131 154" fill="none" stroke-width="18" stroke-linecap="round"/><path d="M60 155L55 201L50 243M90 155L95 201L100 243" fill="none" stroke-width="23" stroke-linecap="round"/></g>
+        </svg>
+        <button type="button" data-place="head" class="map-head">Head</button><button type="button" data-place="chest" class="map-chest">Chest</button><button type="button" data-place="abdomen" class="map-abdomen">Abdomen</button><button type="button" data-place="arms" class="map-arms">Arms</button><button type="button" data-place="legs" class="map-legs">Legs</button>
+      </div>
+      <p id="communication-summary" class="communication-summary"></p><div id="communication-options" class="communication-options"></div>
+      <p id="communication-status" role="status" aria-live="polite"></p>
+      <p class="care-note">If assistance is urgent or the request cannot be delivered, contact the care team directly.</p>
+    </div>
+  </dialog>
   <script type="module" src="/src/theme.ts"></script>
   <script type="module" src="/src/main.ts"></script>
 </body>
