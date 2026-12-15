@@ -27,6 +27,27 @@ def error_detail(exc):
     # Never print exception strings, URLs, headers, or response bodies.
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
+        # Only print recognized provider error identifiers, never arbitrary
+        # messages, response bodies, or credentials.
+        try:
+            detail = exc.response.json().get("detail", {})
+            safe_codes = {
+                "invalid_api_key": "Invalid API key; create or copy the correct key",
+                "missing_permissions": "Enable Text to Speech permission for the API key",
+                "quota_exceeded": "Insufficient remaining credits",
+                "voice_not_found": "Configured voice not found",
+                "voice_access_denied": "Configured voice is not accessible",
+                "authentication_error": "Authentication failed",
+                "authorization_error": "Access denied; check permissions",
+                "detected_unusual_activity": "Provider flagged unusual activity; check account or contact support",
+            }
+            if isinstance(detail, dict):
+                for field in ("status", "code", "type"):
+                    value = detail.get(field)
+                    if isinstance(value, str) and value in safe_codes:
+                        return f"HTTP {code}: {value} — {safe_codes[value]}"
+        except (ValueError, AttributeError):
+            pass
     else:
         code = getattr(exc, "code", None)
     if code in (400, 404, 422):
