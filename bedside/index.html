@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <div class="brand-wrap"><span class="brand-mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span><div><strong class="brand">PainSense AI</strong><div class="brand-sub">Bedside monitor</div></div></div>
-    <div class="top-right"><div class="patient" id="patient">Loading patient…</div><div class="pill offline" id="backend" role="status">backend offline</div></div>
+    <div class="top-right"><button type="button" id="bedside-logout" class="logout-btn" hidden>Stop &amp; sign out</button><div class="patient" id="patient">Loading patient…</div><div class="pill offline" id="backend" role="status">backend offline</div></div>
   </header>
   <main class="page-shell">
     <section class="intro-card">
@@ -54,7 +54,14 @@
 <div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m4 9 8 2 8-2M12 11v5m0 0-5 5m5-5 5 5"/></svg></span><div><strong>Body movement</strong><small>Observe movement and posture</small></div></div>
 <div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg></span><div><strong>Sound patterns</strong><small>Detect vocal cues</small></div></div>
 <div class="feature"><span class="icon-tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Blink confirmation</strong><small>Give the patient a way to respond</small></div></div></div>
-        <button id="start-btn">Start monitoring <span aria-hidden="true">→</span></button><p class="small" id="start-note" role="status"></p><p class="consent-note">Use only with appropriate consent. Camera and microphone permission is required. Not a diagnostic device.</p>
+        <form id="bedside-login" class="bedside-form" hidden>
+          <label>Caregiver email<input name="email" type="email" autocomplete="username" required/></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12"/></label>
+          <button type="submit">Sign in</button>
+          <small>Create your caregiver account on the dashboard first.</small>
+        </form>
+        <div id="patient-picker" class="bedside-form" hidden><label>Choose registered patient<select id="patient-select"><option value="">Select a patient</option></select></label></div>
+        <button id="start-btn" disabled>Start monitoring <span aria-hidden="true">→</span></button><p class="small" id="start-note" role="status"></p><p class="consent-note">Use only with appropriate consent. Camera and microphone permission is required. Not a diagnostic device.</p>
       </div>
     </section>
   </div>
