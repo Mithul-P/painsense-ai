@@ -1,5 +1,6 @@
 """Verify role separation and migrated caregiver sessions."""
 import pytest
+from uuid import uuid4
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from app.main import create_app
@@ -45,6 +46,10 @@ def test_patient_isolation(tmp_path):
         assert set(receipt) == {"alert_id","created_at","status","acked_at","acked_by"}
         assert client.get(receipt_path,params={"alert_id":alert_id}).json() == receipt
         assert client.get("/api/patients/bed-b/care-receipt").status_code == 403
+        direct={"request_id":str(uuid4()),"patient_id":"bed-b","need":"caregiver","selection_method":"touch"}
+        assert client.post("/api/assistance",json=direct).status_code == 403
+        assert client.get("/api/communication/voice",params={"patient_id":"bed-b","option":"water"}).status_code == 403
+        assert client.post("/api/assistance",json={**direct,"patient_id":"bed-a"}).status_code == 201
         assert client.get("/api/alerts").status_code == 403
         assert client.get("/api/status").status_code == 403
         assert client.post(path,json={"outcome":"false_alarm"}).status_code == 403
