@@ -35,6 +35,7 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
   const patients = Object.values(state.patients)
   const monitored = patients.filter((p) => connectivity(p, now) === 'online' && p.lastTick !== null).length
   const elapsed = Object.values(state.alerts).filter((a) => a.status === 'acked' && a.acked_at).map((a) => Date.parse(a.acked_at!) - Date.parse(a.created_at)).filter((v) => Number.isFinite(v) && v >= 0)
+  const notReporting = Math.max(0, patients.length - monitored)
   const averageAck = elapsed.length ? formatDuration(elapsed.reduce((sum, v) => sum + v, 0) / elapsed.length) : '—'
   const patientFor = useCallback((id: string) => state.patients[id]?.patient, [state.patients])
   const audioSrc = useCallback((u: string) => backend.audioSrc(u), [backend])
@@ -74,12 +75,16 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
       <main id="main" className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
         {!patientId && (
           <>
-            <section aria-label="Care monitoring overview" className="clinical-hero relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-8">
+            <section aria-label="Care monitoring overview" className="clinical-hero relative mb-6 overflow-hidden rounded-3xl p-5 sm:p-6">
               <HeartPulse size={160} strokeWidth={0.7} className="pointer-events-none absolute -right-3 -bottom-9 hidden text-white opacity-10 sm:block" aria-hidden="true" />
               <p className="hero-kicker mb-2 text-xs font-semibold tracking-widest uppercase">Caregiver workspace · {mode.kind === 'mock' ? 'Simulation' : 'Monitoring'}</p>
               <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Ward overview</h1>
               <p className="mt-2 max-w-xl text-sm leading-6 sm:text-base">See who needs attention, track bedside connectivity and respond to patient alerts.</p>
-              <p className="mt-5 flex items-center gap-2 text-xs"><ShieldCheck size={16} aria-hidden="true" /> Bedside video and audio stay on the device</p>
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                <span className="rounded-full border border-white/25 px-3 py-1.5">{open.length} alerts to review</span>
+                <span className="rounded-full border border-white/25 px-3 py-1.5">{notReporting} beds without current readings</span>
+                <span className="flex items-center gap-2 text-xs"><ShieldCheck size={16} aria-hidden="true" /> Media stays on the bedside device</span>
+              </div>
             </section>
             <section aria-label="Ward metrics" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
               <Metric icon={<Users size={19} />} label="Registered patients" value={state.ready ? String(patients.length) : '—'} detail="Patients in this ward" />
