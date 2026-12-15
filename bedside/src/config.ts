@@ -5,10 +5,14 @@ export const CONFIG = {
   fusion: {
     // score = 10 x (face x 0.45 + body x 0.25 + sound x 0.30), from docs/ARCHITECTURE.md
     weights: { face: 0.45, body: 0.25, sound: 0.3 },
+    // A very strong face, or strong body and sound together, is enough without the rest: each
+    // counts on its own at this share of its full strength, so it needs to reach about 0.7 to
+    // pass the alert threshold. Many patients show pain in only one way.
+    aloneFactor: 0.85,
     // How often the score is recomputed (the screen updates at this rate).
     updateEveryMs: 250,
     // The raw score is averaged over this window before it is shown, sent or used for alerts.
-    smoothingWindowMs: 5000,
+    smoothingWindowMs: 3000,
     // Each signal is the average of the last second of per-frame values.
     signalWindowMs: 1000,
     // A reason code is reported when its cue is at or above this strength.
@@ -18,8 +22,12 @@ export const CONFIG = {
   alert: {
     // Smoothed score at or above this...
     scoreThreshold: 6,
-    // ...for this long fires the blink check and then the alert.
+    // ...for this long fires the alert.
     sustainMs: 10_000,
+    // Severe pain does not have to wait that long: at or above this score...
+    severeThreshold: 8,
+    // ...this long is enough.
+    severeSustainMs: 5000,
     // After an alert, no new alert for this long (per patient, i.e. per phone).
     cooldownMs: 5 * 60_000,
   },
@@ -109,8 +117,9 @@ export const CONFIG = {
     reconnectMaxMs: 30_000,
     // The prompt request gives up after this long and the browser voice is used instead.
     promptTimeoutMs: 4000,
-    // A pain event that fails to send is retried this many times.
-    eventRetries: 5,
+    // An alert that could not be delivered is retried until it is this old. After that, "possible
+    // pain now" would no longer be true.
+    alertMaxAgeMs: 60 * 60_000,
   },
 } as const;
 

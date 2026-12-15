@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { combineCues, fuseScore, pickReasons, ScoreSmoother } from "../src/fusion";
+import { FaceBaseline, faceSignal, rawFaceCues } from "../src/faceScore";
+import { clearPainFace, combineCues, fuseScore, pickReasons, ScoreSmoother } from "../src/fusion";
 
 describe("fuseScore", () => {
-  it("applies 10 x (0.45 face + 0.25 body + 0.30 sound)", () => {
+  it("applies 10 x (0.45 face + 0.25 body + 0.30 sound) when signs come together", () => {
     expect(fuseScore({ face: 0, body: 0, sound: 0 })).toBe(0);
     expect(fuseScore({ face: 1, body: 1, sound: 1 })).toBeCloseTo(10);
-    expect(fuseScore({ face: 1, body: 0, sound: 0 })).toBeCloseTo(4.5);
-    expect(fuseScore({ face: 0, body: 1, sound: 0 })).toBeCloseTo(2.5);
-    expect(fuseScore({ face: 0, body: 0, sound: 1 })).toBeCloseTo(3.0);
     expect(fuseScore({ face: 0.72, body: 0.35, sound: 0.8 })).toBeCloseTo(10 * (0.45 * 0.72 + 0.25 * 0.35 + 0.3 * 0.8));
+  });
+
+  it("a strong face alone passes the alert threshold, a mild one does not", () => {
+    expect(fuseScore({ face: 1, body: 0, sound: 0 })).toBeCloseTo(8.5);
+    expect(fuseScore({ face: 0.72, body: 0, sound: 0 })).toBeGreaterThanOrEqual(6);
+    expect(fuseScore({ face: 0.5, body: 0, sound: 0 })).toBeLessThan(6);
+  });
+
+  it("strong body and sound pass the threshold even when the face is calm", () => {
+    expect(fuseScore({ face: 0, body: 0.8, sound: 0.8 })).toBeGreaterThanOrEqual(6);
+    expect(fuseScore({ face: 0, body: 0.4, sound: 0.5 })).toBeLessThan(6);
+  });
+
+  it("sound or movement alone never passes it: that may be the next bed, or turning over", () => {
+    expect(fuseScore({ face: 0, body: 0, sound: 1 })).toBeLessThan(6);
+    expect(fuseScore({ face: 0, body: 1, sound: 0 })).toBeLessThan(6);
+    expect(fuseScore({ face: 0, body: 0, sound: 1 }, undefined, false)).toBeLessThan(6);
   });
 
   it("shares the face weight between body and sound when no face is in view", () => {
@@ -22,7 +37,32 @@ describe("fuseScore", () => {
   });
 
   it("clamps out-of-range and non-finite signals", () => {
-    expect(fuseScore({ face: 2, body: -1, sound: NaN })).toBeCloseTo(4.5);
+    expect(fuseScore({ face: 2, body: -1, sound: NaN })).toBeCloseTo(8.5);
+  });
+});
+
+describe("face alone", () => {
+  const relaxed = { eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05, browDownLeft: 0.05, browDownRight: 0.05 };
+  /** The score for a still, silent patient whose face changes from relaxed to this. */
+  function scoreFor(face: Record<string, number>): number {
+    const baseline = new FaceBaseline();
+    for (let t = 0; t <= 25_000; t += 100) baseline.feed(rawFaceCues(relaxed), t);
+    const cues = baseline.feed(rawFaceCues(face), 26_000)!;
+    return fuseScore({ face: faceSignal(cues), body: 0, sound: 0 }, undefined, true, clearPainFace(cues));
+  }
+  const both = (names: Record<string, number>) =>
+    Object.fromEntries(Object.entries(names).flatMap(([k, v]) => [[`${k}Left`, v], [`${k}Right`, v]]));
+
+  it("a clear grimace passes the alert threshold", () => {
+    expect(scoreFor(both({ browDown: 0.8, eyeSquint: 0.7, noseSneer: 0.6, mouthUpperUp: 0.5 }))).toBeGreaterThanOrEqual(6);
+  });
+
+  it("sleeping with closed eyes does not", () => {
+    expect(scoreFor(both({ eyeBlink: 1, eyeSquint: 0.6 }))).toBeLessThan(4);
+  });
+
+  it("laughing does not", () => {
+    expect(scoreFor({ ...both({ eyeSquint: 0.9, mouthUpperUp: 0.8, mouthSmile: 0.9 }), jawOpen: 0.5 })).toBeLessThan(6);
   });
 });
 

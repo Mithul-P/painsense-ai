@@ -3,26 +3,43 @@
 // trained model (docs/ARCHITECTURE.md, Part 5).
 
 import { CONFIG } from "./config";
-import { ALL_REASONS, type Cues, type ReasonCode, type Signals } from "./types";
+import { ALL_REASONS, FACE_REASONS, type Cues, type ReasonCode, type Signals } from "./types";
 import { clamp01, mean, round, TimeWindow } from "./util";
 
 type Weights = { face: number; body: number; sound: number };
 
-/** Raw (unsmoothed) score: 10 x (0.45 face + 0.25 body + 0.30 sound), between 0 and 10.
+/** Raw (unsmoothed) score from 0 to 10: the highest of three readings.
  *
- *  When no face is in view (`faceVisible` false: patient turned away, face covered), the face
- *  weight is shared out between body and sound: 10 x (0.25 body + 0.30 sound) / 0.55.
- *  Otherwise body and sound could never pass 5.5, and no alert could ever fire. */
+ *  1. All signals together: 10 x (0.45 face + 0.25 body + 0.30 sound).
+ *  2. Face alone: 10 x 0.85 x face. A patient who cannot move or make a sound still counts.
+ *     Only when the face clearly shows pain (`clearFace`, see clearPainFace below).
+ *  3. Body and sound without the face: 10 x 0.85 x (0.25 body + 0.30 sound) / 0.55. A patient
+ *     whose face is stiff (stroke, Parkinson's) still counts.
+ *
+ *  Sound alone stays below the alert threshold on purpose: it may be the patient in the next bed.
+ *
+ *  When no face is in view (`faceVisible` false: patient turned away, face covered), only body
+ *  and sound are left, at full strength: 10 x (0.25 body + 0.30 sound) / 0.55. */
 export function fuseScore(
   signals: Signals,
   weights: Weights = CONFIG.fusion.weights,
   faceVisible = true,
+  clearFace = true,
 ): number {
+  const face = clamp01(signals.face);
   const bodySound = weights.body * clamp01(signals.body) + weights.sound * clamp01(signals.sound);
-  const s = faceVisible
-    ? weights.face * clamp01(signals.face) + bodySound
-    : bodySound / (weights.body + weights.sound || 1);
-  return Math.min(10, Math.max(0, 10 * s));
+  const withoutFace = bodySound / (weights.body + weights.sound || 1);
+  if (!faceVisible) return 10 * clamp01(withoutFace);
+  const alone = CONFIG.fusion.aloneFactor * Math.max(clearFace ? face : 0, withoutFace);
+  return 10 * clamp01(Math.max(weights.face * face + bodySound, alone));
+}
+
+/** True when the face shows at least two signs, and one of them is lowered brows or a wrinkled
+ *  nose. Closed eyes alone are sleep, and narrow eyes with a raised lip are a smile or a laugh, so
+ *  neither may call a nurse without help from body or sound. */
+export function clearPainFace(cues: Cues, threshold: number = CONFIG.fusion.reasonThreshold): boolean {
+  const seen = FACE_REASONS.filter((code) => (cues[code] ?? 0) >= threshold);
+  return seen.length >= 2 && (seen.includes("brow_lowering") || seen.includes("nose_wrinkle"));
 }
 
 /** Reason codes whose cue is at or above the threshold, in the contract's fixed order. */

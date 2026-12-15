@@ -30,7 +30,7 @@ export function rawFaceCues(b: Blendshapes): Record<FaceReason, number> {
   return {
     brow_lowering: avg(b, "browDownLeft", "browDownRight"),
     // Squinting, or eyes partly squeezed shut. A full blink scores lower than a squint so normal
-    // blinking does not look like pain (the 5 s smoothing removes the rest).
+    // blinking does not look like pain (the smoothing removes the rest).
     eye_tightening: Math.max(squint, 0.6 * blink),
     nose_wrinkle: avg(b, "noseSneerLeft", "noseSneerRight"),
     lip_raise: avg(b, "mouthUpperUpLeft", "mouthUpperUpRight"),
