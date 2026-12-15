@@ -140,3 +140,27 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Clinical palette: white surfaces, teal monitoring, amber attention. */
+:root, .light {
+  color-scheme: light;
+  --c-page: #f0f6f7; --c-bar: #fff; --c-card: #fff; --c-raised: #eaf3f3;
+  --c-line: #dce7e9; --c-line-strong: #b3c9ce;
+  --c-text: #17333e; --c-text-2: #45636c; --c-text-3: #58717b;
+  --c-accent: #087e82; --c-accent-hover: #06666a; --c-on-accent: #fff; --c-accent-text: #08696e;
+  --c-attention: #f3b94c; --c-on-attention: #402900; --c-attention-text: #925100; --c-attention-soft: #fff3da;
+  --c-calm: #158075; --c-watch: #2873ad; --c-offline: #6e7f86;
+}
+.dark {
+  color-scheme: dark;
+  --c-page: #10242c; --c-bar: #0c1e26; --c-card: #17313a; --c-raised: #203f48;
+  --c-line: #32505a; --c-line-strong: #4e6d76;
+  --c-text: #edf7f7; --c-text-2: #b4ced1; --c-text-3: #a3bfc4;
+  --c-accent: #087e82; --c-accent-hover: #06666a; --c-on-accent: #fff; --c-accent-text: #80ddd5;
+  --c-attention: #f3b94c; --c-on-attention: #402900; --c-attention-text: #ffd18a; --c-attention-soft: #413725;
+  --c-calm: #5bd1b8; --c-watch: #79bfff; --c-offline: #a3bfc4;
+}
+.clinical-card { box-shadow: 0 3px 12px rgb(13 59 68 / 0.045); }
+.clinical-hero { background: #104c55; color: #fff; }
+.clinical-hero p { color: #d4ecec; }
+.clinical-hero .hero-kicker { color: #a6e6dc; }
