@@ -15,7 +15,7 @@ copy .env.example .env      # optional; the default backend is http://localhost:
 npm run dev
 ```
 
-Open **http://localhost:5174/?patient=bed-01&debug=1**, check the patient, tap **Start watching** and allow the camera and microphone.
+Open **http://localhost:5174/?patient=bed-01&debug=1**, check the patient, tap **Hear the question** to test the voice, tick that the patient or family agreed, tap **Start watching** and allow the camera and microphone.
 
 - Sit still and relaxed for the first **20 seconds**. The page is learning your neutral face ("Learning the relaxed face").
 - With `debug=1` you see the face mesh (light blue) and body skeleton (mint) over the video, raw cue values, and a **Send a test alert** button that runs the alert → ask → blink flow immediately.

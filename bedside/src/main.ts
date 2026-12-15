@@ -16,7 +16,7 @@ import { buildPainEvent, buildTick } from "./messages";
 import { getSession, loadPatients, signIn, signOut, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
-import { playHelpComing, playPrompt } from "./prompt";
+import { playHelpComing, playPrompt, type VoiceUsed } from "./prompt";
 import { SoundAnalyzer } from "./sound";
 import { LANGUAGE_NAME, PROMPT_TEXT, REASON_LABEL, REPLY_TEXT } from "./text";
 import {
@@ -50,6 +50,9 @@ const ui = {
   beds: $("beds"),
   startBtn: $<HTMLButtonElement>("start-btn"),
   startNote: $("start-note"),
+  consent: $<HTMLInputElement>("consent"),
+  hearBtn: $<HTMLButtonElement>("hear-btn"),
+  hearNote: $("hear-note"),
   watch: $("watch"),
   patient: $("patient"),
   patientBed: $("patient-bed"),
@@ -80,6 +83,7 @@ type Phase = "setup" | "loading" | "calibrating" | "watching" | "asking";
 let patients: Patient[] = [];
 let patientId = params.get("patient") ?? "";
 let language: Language = "en";
+let chosenId = ""; // the bed picked on the setup screen
 let phase: Phase = "setup";
 let backendOnline = false;
 let tickSocket: TickSocket | null = null;
@@ -128,6 +132,8 @@ async function init(): Promise<void> {
   outbox.onChange = () => (phase === "setup" ? renderSetupNet() : renderStatus());
   ui.startBtn.disabled = true;
   ui.startBtn.onclick = () => void start();
+  ui.hearBtn.onclick = () => void hearQuestion();
+  ui.consent.onchange = renderStart;
   $("stop-btn").onclick = () => location.reload();
   $("dim-btn").onclick = () => (ui.dim.hidden = false);
   ui.dim.onclick = () => (ui.dim.hidden = true);
@@ -227,8 +233,35 @@ function choose(id: string): void {
   ui.patient.textContent = patient.name;
   ui.patientBed.textContent = patient.bed;
   for (const b of ui.beds.querySelectorAll<HTMLElement>(".bed")) b.setAttribute("aria-checked", String(b.dataset.id === id));
-  ui.startBtn.disabled = false;
-  ui.startNote.textContent = "";
+  // Each patient agrees for themselves.
+  if (id !== chosenId) ui.consent.checked = false;
+  chosenId = id;
+  $("sample-question").textContent = PROMPT_TEXT[language];
+  $("sample-question").lang = language;
+  ui.hearBtn.disabled = false;
+  ui.hearNote.textContent = "";
+  renderStart();
+}
+
+function renderStart(): void {
+  ui.startBtn.disabled = !chosenId || !ui.consent.checked;
+  ui.startNote.textContent = !chosenId ? "Choose the patient first." : ui.consent.checked ? "" : "Tick the box to start.";
+}
+
+/** Plays the patient's question before the watch starts, so a silent phone is noticed now. */
+async function hearQuestion(): Promise<void> {
+  unlockAudio();
+  const id = chosenId;
+  ui.hearBtn.disabled = true;
+  ui.hearNote.textContent = "Playing the question.";
+  const said: Record<VoiceUsed, string> = {
+    backend: "This is the voice the patient will hear. No sound? Turn up the volume of this phone.",
+    browser: "This is the phone's own voice, because the natural voice is not available now.",
+    none: `This phone has no ${LANGUAGE_NAME[language]} voice, so the patient will read the question on the screen.`,
+  };
+  const used = await playPrompt(audioCtx, BACKEND, id, language);
+  ui.hearBtn.disabled = false;
+  if (id === chosenId) ui.hearNote.textContent = said[used];
 }
 
 const patientName = () => ui.patient.textContent || patientId;
@@ -244,6 +277,7 @@ function unlockAudio(): void {
 }
 
 async function start(): Promise<void> {
+  if (!ui.consent.checked) return;
   unlockAudio();
   const frontCamera = document.querySelector<HTMLInputElement>('input[name="camera"]:checked')?.value !== "back";
   const fail = (text: string) => {

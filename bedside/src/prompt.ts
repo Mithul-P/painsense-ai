@@ -7,6 +7,9 @@ import type { HelpComing, Language } from "./types";
 
 const SPEECH_LANG: Record<Language, string> = { en: "en-IN", ta: "ta-IN", hi: "hi-IN" };
 
+/** Which voice spoke: the natural one (ElevenLabs), the phone's own, or none (text on screen only). */
+export type VoiceUsed = "backend" | "browser" | "none";
+
 /** Plays one clip and resolves when it has finished. */
 async function playClip(ctx: AudioContext, audio: ArrayBuffer): Promise<void> {
   const running = () => ctx.state === "running";
@@ -27,7 +30,7 @@ async function playClip(ctx: AudioContext, audio: ArrayBuffer): Promise<void> {
 }
 
 /** Plays the prompt and resolves when it has finished (or after a safety timeout). */
-export async function playPrompt(ctx: AudioContext | null, base: string, patientId: string, language: Language): Promise<"backend" | "browser"> {
+export async function playPrompt(ctx: AudioContext | null, base: string, patientId: string, language: Language): Promise<VoiceUsed> {
   const audio = await fetchPromptAudio(base, patientId);
   if (audio && ctx) {
     try {
@@ -37,12 +40,11 @@ export async function playPrompt(ctx: AudioContext | null, base: string, patient
       console.warn("Could not play backend prompt audio, using browser voice", err);
     }
   }
-  await speak(PROMPT_TEXT[language], language);
-  return "browser";
+  return speak(PROMPT_TEXT[language], language);
 }
 
 /** "Help is coming, <nurse> is on the way": the ElevenLabs clip, or the browser voice if there is none. */
-export async function playHelpComing(ctx: AudioContext | null, base: string, m: HelpComing): Promise<"backend" | "browser"> {
+export async function playHelpComing(ctx: AudioContext | null, base: string, m: HelpComing): Promise<VoiceUsed> {
   if (m.audio_url && ctx) {
     try {
       const url = /^https?:\/\//.test(m.audio_url) ? m.audio_url : base + m.audio_url;
@@ -55,13 +57,12 @@ export async function playHelpComing(ctx: AudioContext | null, base: string, m: 
       console.warn("Could not play help-coming audio, using browser voice", err);
     }
   }
-  await speak(m.text, m.language);
-  return "browser";
+  return speak(m.text, m.language);
 }
 
-function speak(text: string, language: Language): Promise<void> {
+function speak(text: string, language: Language): Promise<VoiceUsed> {
   return new Promise((resolve) => {
-    if (!("speechSynthesis" in window)) return resolve();
+    if (!("speechSynthesis" in window)) return void setTimeout(() => resolve("none"), 3000);
     const u = new SpeechSynthesisUtterance(text);
     u.lang = SPEECH_LANG[language];
     const voices = speechSynthesis.getVoices();
@@ -69,13 +70,12 @@ function speak(text: string, language: Language): Promise<void> {
     if (voice) u.voice = voice;
     // No voice for this language on the phone: the question is on the screen, so give the patient
     // time to read it instead of waiting for speech that never comes.
-    else if (voices.length) return void setTimeout(resolve, 3000);
+    else if (voices.length) return void setTimeout(() => resolve("none"), 3000);
     u.rate = 0.9;
-    const done = () => resolve();
-    u.onend = done;
-    u.onerror = done;
+    u.onend = () => resolve("browser");
+    u.onerror = () => resolve("none");
     // Some browsers never fire onend; don't wait forever.
-    setTimeout(done, 8000);
+    setTimeout(() => resolve("browser"), 8000);
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
   });
