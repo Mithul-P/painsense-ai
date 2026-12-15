@@ -94,6 +94,9 @@ async function init(): Promise<void> {
   const picker = $("patient-picker");
   const select = $<HTMLSelectElement>("patient-select");
   const logout = $<HTMLButtonElement>("bedside-logout");
+  const consent = $<HTMLInputElement>("monitor-consent");
+  const consentWrap = $("monitor-consent-wrap");
+  const caregiverMode = $<HTMLInputElement>("caregiver-mode");
   ui.startBtn.disabled = true;
   const showPatients = async () => {
     const { patients, fromBackend } = await loadPatients(BACKEND);
@@ -102,15 +105,17 @@ async function init(): Promise<void> {
       return;
     }
     loginForm.hidden = true;
-    picker.hidden = false;
+    picker.hidden = patients.length === 1;
+    consentWrap.hidden = false;
+    consent.checked = false;
     logout.hidden = false;
     select.replaceChildren(new Option("Select a patient", ""));
     patients.forEach(p => select.add(new Option(p.name + " · " + p.bed, p.patient_id)));
-    select.value = patients.some(p => p.patient_id === PATIENT_ID) ? PATIENT_ID : "";
+    select.value = patients.length === 1 ? patients[0].patient_id : patients.some(p => p.patient_id === PATIENT_ID) ? PATIENT_ID : "";
     const update = () => {
       const p = patients.find(p => p.patient_id === select.value);
       PATIENT_ID = p?.patient_id ?? "";
-      ui.startBtn.disabled = !p;
+      ui.startBtn.disabled = !p || !consent.checked;
       if (p) {
         language = p.language;
         ui.patient.textContent = p.name + " · " + p.bed + " · " + language.toUpperCase();
@@ -121,6 +126,7 @@ async function init(): Promise<void> {
       }
     };
     select.onchange = update;
+    consent.onchange = update;
     update();
   };
   loginForm.onsubmit = async (e) => {
@@ -128,7 +134,7 @@ async function init(): Promise<void> {
     const submit = loginForm.querySelector<HTMLButtonElement>("button")!;
     submit.disabled = true;
     try {
-      const res = await fetch(BACKEND + "/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.fromEntries(new FormData(loginForm)))});
+      const res = await fetch(BACKEND + (caregiverMode.checked ? "/api/auth/login" : "/api/auth/patient/login"), {credentials:"same-origin",method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.fromEntries(new FormData(loginForm)))});
       if (!res.ok) {
         const error = await res.json().catch(() => ({}));
         throw new Error(typeof error.detail === "string" ? error.detail : "Sign-in failed");
@@ -153,7 +159,7 @@ async function init(): Promise<void> {
   try {
     const me = await fetch(BACKEND + "/api/auth/me");
     if (me.ok) await showPatients();
-    else if (me.status === 401) { loginForm.hidden = false; ui.startNote.textContent = "Sign in before selecting a patient."; }
+    else if (me.status === 401) { loginForm.hidden = false; ui.startNote.textContent = "Sign in with your patient account or choose caregiver-assisted sign-in."; }
     else throw new Error("Backend unavailable");
   } catch {
     ui.startNote.textContent = "Backend unavailable. Check the connection and reload.";
@@ -174,7 +180,7 @@ async function init(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  if (!PATIENT_ID) return;
+  if (!PATIENT_ID || !$<HTMLInputElement>("monitor-consent").checked) return;
   ui.startBtn.disabled = true;
   ui.startNote.textContent = "Asking for camera and microphone…";
   let stream: MediaStream;
