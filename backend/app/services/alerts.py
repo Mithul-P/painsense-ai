@@ -12,10 +12,11 @@ import time
 import uuid
 
 from ..connections import ConnectionManager
-from ..models import Alert, AlertAckMessage, AlertMessage, PainEvent, Patient, utc_now
+from ..models import AssistanceRequest, Alert, AlertAckMessage, AlertMessage, PainEvent, Patient, utc_now
 from ..storage import Repository
 from .explain import Explainer, template_explanation
 from .voice import VoiceService
+from .phrases import assistance_text
 
 log = logging.getLogger("painsense.alerts")
 
@@ -96,6 +97,25 @@ class AlertService:
             sent,
         )
         return alert
+
+    async def request_assistance(self, request: AssistanceRequest, patient: Patient, request_id: str) -> Alert:
+        # Direct communication bypasses fusion thresholds and third-party APIs.
+        async with self._create_lock:
+            existing = await self.repo.get_alert(request_id)
+            if existing:
+                if existing.patient_id != patient.patient_id or existing.source != "patient_request":
+                    raise PermissionError("Request identifier is already in use")
+                return existing
+            alert = Alert(alert_id=request_id, patient_id=patient.patient_id, created_at=utc_now(),
+                          score=0, signals={"face":0,"body":0,"sound":0}, reasons=[], duration_s=0,
+                          confirmed="yes", explanation=assistance_text(request.need, request.location, "en"),
+                          explanation_local=assistance_text(request.need, request.location, patient.language),
+                          language=patient.language, audio_url=None, status="open", acked_at=None, acked_by=None,
+                          source="patient_request", need=request.need, location=request.location,
+                          selection_method=request.selection_method)
+            await self.repo.save_alert(alert)
+            await self.manager.broadcast(AlertMessage(alert=alert))
+            return alert
 
     async def confirm(self, alert: Alert, confirmation: str) -> Alert:
         async with self._ack_lock:
