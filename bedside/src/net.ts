@@ -56,15 +56,15 @@ export async function fetchPromptAudio(base: string, patientId: string): Promise
 }
 
 /** Sends a pain event, retrying with growing waits. Resolves true once the backend accepted it. */
-export async function postPainEvent(base: string, event: PainEvent, onRetry?: (attempt: number) => void): Promise<boolean> {
+export async function postPainEvent(base: string, event: PainEvent, onRetry?: (attempt: number) => void, observationId?: string): Promise<boolean> {
   let wait: number = CONFIG.network.reconnectMinMs;
   for (let attempt = 0; attempt <= CONFIG.network.eventRetries; attempt++) {
     try {
       const res = await fetchWithTimeout(`${base}/api/events`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(observationId ? {"Idempotency-Key":observationId} : {}) },
         body: JSON.stringify(event),
-      });
+      }, 12000);
       if (res.ok) return true;
       // 4xx means the backend rejected the message itself; retrying won't help.
       if (res.status >= 400 && res.status < 500) {
@@ -150,4 +150,18 @@ export class TickSocket {
     clearTimeout(this.timer);
     this.ws?.close();
   }
+}
+
+
+export async function submitConfirmation(base:string, observationId:string, confirmed:"yes"|"no_response"):Promise<boolean> {
+  for(let attempt=0;attempt<3;attempt++){
+    try {
+      const res=await fetchWithTimeout(base+"/api/events/"+encodeURIComponent(observationId)+"/confirmation",
+        {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmed})},8000);
+      if(res.ok)return true;
+      if(res.status>=400 && res.status<500)return false;
+    } catch { /* retry transient failures */ }
+    await new Promise(r=>setTimeout(r,1000*(attempt+1)));
+  }
+  return false;
 }
