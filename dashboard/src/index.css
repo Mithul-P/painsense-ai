@@ -203,3 +203,13 @@ h1,h2,h3{letter-spacing:-.025em}
 .care-review-rail section>div:first-child h2{font-weight:700;letter-spacing:-.025em}
 .care-review-rail{scroll-margin-top:100px}
 @media(max-width:767px){.auth-story{min-height:auto}.auth-story-features{display:none}.auth-story h1{font-size:32px}.ward-hero h1{font-size:30px}}
+
+.patient-trend{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;padding:6px 2px}
+.mini-trend{width:min(45%,130px);min-width:82px;text-align:right;color:var(--c-text-3);font-size:10px;line-height:1.5}
+.mini-trend svg{display:block;width:100%;height:42px}
+.patient-observation-card{border-radius:20px}
+.patient-observation-card .patient-signal{padding:9px 7px}
+.patient-observation-card .patient-signal>span:first-child{flex-wrap:wrap;gap:3px}
+.patient-observation-card:hover{transform:translateY(-1px)}
+.admission-panel h3{padding:9px 0;border-bottom:1px solid var(--c-line)}
+@media(prefers-reduced-motion:reduce){.patient-observation-card:hover{transform:none}}
