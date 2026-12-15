@@ -164,7 +164,7 @@ async function init(): Promise<void> {
     const btn = $<HTMLButtonElement>("voice-preview");
     btn.disabled = true; ui.startBtn.disabled = true; $("preview-status").textContent = "Preparing your care question…";
     let ctx: AudioContext | null = null;
-    try { ctx = new AudioContext(); void ctx.resume().catch(()=>{}); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Personalized voice played." : source === "browser" ? "Device voice played." : "Voice unavailable. Read the question above."; }
+    try { ctx = new AudioContext(); void ctx.resume().catch(()=>{}); const source = await playPrompt(ctx, BACKEND, PATIENT_ID, language); $("preview-status").textContent = source === "elevenlabs" ? "Voice played" : source === "browser" ? "Device voice played" : "Voice unavailable. Read the question above."; }
     catch { $("preview-status").textContent = "Voice unavailable. Read the question above."; }
     finally { if(ctx) void ctx.close(); btn.disabled=false; ui.startBtn.disabled=!PATIENT_ID || !consent.checked; }
   };
