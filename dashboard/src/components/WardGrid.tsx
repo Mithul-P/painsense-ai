@@ -18,8 +18,8 @@ export function WardGrid({ state, now }: { state: WardState; now: number }) {
   return (
     <section aria-labelledby="ward-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 id="ward-title" className="text-[28px] leading-8 font-medium">
-          Ward overview
+        <h1 id="ward-title" className="text-2xl leading-8 font-medium">
+          Patient observations
         </h1>
         <p className="text-sm text-secondary">
           {state.order.length} patients · {openCount === 0 ? 'no open alerts' : `${openCount} open alert${openCount > 1 ? 's' : ''}`}
@@ -30,10 +30,10 @@ export function WardGrid({ state, now }: { state: WardState; now: number }) {
           <Search size={17} aria-hidden="true" />
           <input aria-label="Search patients" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient or bed" className="w-full min-w-0 bg-transparent text-sm text-primary" />
         </label>
-        <button type="button" aria-pressed={alertsOnly} onClick={() => setAlertsOnly(!alertsOnly)} className={`rounded-xl border px-3 py-2 text-sm font-medium ${alertsOnly ? 'border-accent bg-accent text-on-accent' : 'border-line bg-card text-secondary'}`}>Alerts only</button>
+        <button type="button" aria-pressed={alertsOnly} onClick={() => setAlertsOnly(!alertsOnly)} className={`rounded-xl border px-3 py-2 text-sm font-medium ${alertsOnly ? 'border-accent bg-accent text-on-accent' : 'border-line bg-card text-secondary'}`}>Needs review</button>
       </div>
       {!state.ready && state.order.length === 0 ? (
-        <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">Waiting for the ward list from the backend</p>
+        <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">Waiting for ward records</p>
       ) : visible.length === 0 ? (
         <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">{state.order.length === 0 ? 'No patients registered. Add a patient to begin.' : 'No patients match this view.'}</p>
       ) : (
