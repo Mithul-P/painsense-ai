@@ -80,8 +80,9 @@ export function AckControl({ onAck, patientName, caregiverName }: Props) {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={start} disabled={busy} className={`${button} w-full`} aria-label={`Acknowledge alert for ${patientName}`}>
-        {busy ? 'Acknowledging…' : 'Acknowledge'}
+        {busy ? 'Acknowledging…' : 'Acknowledge care request'}
       </button>
+      <p className="text-xs leading-relaxed text-secondary">Marks the request as seen and notifies the bedside. Assessment and care still need to be provided.</p>
       {caregiverName && !busy && <p className="text-[13px] text-muted">As {caregiverName}</p>}
       {!caregiverName && name && !busy && (
         <p className="text-[13px] text-muted">
