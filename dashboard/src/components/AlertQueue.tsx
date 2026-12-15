@@ -32,7 +32,7 @@ export function AlertQueue({ open, acked, patientFor, now, onAck }: Props) {
       {open.length === 0 ? (
         <div className="flex items-center gap-3 rounded-2xl bg-card p-5 ring-1 ring-line">
           <CircleCheck size={18} strokeWidth={1.5} className="text-secondary" aria-hidden="true" />
-          <p className="text-[15px] text-secondary">No patient is waiting for help</p>
+          <p className="text-[15px] text-secondary">No open alerts received</p>
         </div>
       ) : (
         open.map((a, i) => (
