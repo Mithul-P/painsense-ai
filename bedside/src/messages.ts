@@ -1,7 +1,7 @@
 // Builds the exact objects defined in shared/CONTRACT.md. Tests check these against
 // shared/contract.schema.json, so a mistake here fails `npm test`, not the backend.
 
-import type { Confirmation, PainEvent, ReasonCode, Signals, Tick } from "./types";
+import type { AssessmentSummary, Confirmation, PainEvent, ReasonCode, Signals, Tick } from "./types";
 import { clamp01, round } from "./util";
 
 const cleanSignals = (s: Signals): Signals => ({
@@ -12,7 +12,7 @@ const cleanSignals = (s: Signals): Signals => ({
 
 const cleanScore = (score: number): number => round(Math.min(10, Math.max(0, score)), 1);
 
-export function buildTick(patientId: string, at: Date, score: number, signals: Signals, reasons: ReasonCode[]): Tick {
+export function buildTick(patientId: string, at: Date, score: number, signals: Signals, reasons: ReasonCode[], assessment?: AssessmentSummary): Tick {
   return {
     type: "tick",
     patient_id: patientId,
@@ -20,6 +20,7 @@ export function buildTick(patientId: string, at: Date, score: number, signals: S
     score: cleanScore(score),
     signals: cleanSignals(signals),
     reasons: [...reasons],
+    ...(assessment ? {assessment} : {}),
   };
 }
 
