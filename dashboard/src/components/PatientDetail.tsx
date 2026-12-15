@@ -5,16 +5,20 @@ import type { Backend } from '../api/backend'
 import { wardHref } from '../hooks/useHashRoute'
 import { BAND_LABEL, bandFor, formatScore, PAIN_FROM } from '../lib/bands'
 import { CONDITION_LABEL, CONFIRMATION_LABEL, LANGUAGE_LABEL, OUTCOME_LABEL } from '../lib/labels'
+import { isRising } from '../lib/trend'
 import { clockTime, formatDuration, responseTime } from '../lib/time'
 import { alertStats, connectivity, HISTORY_MS, openAlertFor, type WardState } from '../state/ward'
 import type { Alert, Outcome } from '../types'
 import { AlertPanel } from './AlertPanel'
 import { BedsideStatus } from './BedsideStatus'
 import { HandoverCard } from './HandoverCard'
+import { LiveAnalysis } from './LiveAnalysis'
 import { OutcomeControl } from './OutcomeControl'
 import { MissingSenses, nothingSensed } from './MissingSenses'
 import { Reasons } from './Reasons'
 import { ScoreGauge } from './ScoreGauge'
+import { PatientAccount } from './PatientAccount'
+import { RisingNote } from './RisingNote'
 import { SignalBars } from './SignalBars'
 
 interface Props {
@@ -102,8 +106,10 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
             </h2>
             <ScoreGauge score={lastTick && !nothingSensed(available) ? lastTick.score : null} />
             {lastTick && <SignalBars signals={lastTick.signals} available={available} />}
+            {!old && isRising(live.history, now) && <RisingNote />}
             {!old && <MissingSenses available={available} /> /* an old reading says nothing about now */}
             {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
+            <LiveAnalysis key={patientId} tick={lastTick} live={status === 'online'} />
           </section>
         </div>
 
@@ -178,6 +184,8 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
       </div>
 
       <HandoverCard backend={backend} patientId={patientId} />
+
+      <PatientAccount key={patientId} patientId={patientId} name={patient.name} />
 
       <section aria-labelledby="history-title" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">

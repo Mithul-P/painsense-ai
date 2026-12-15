@@ -7,6 +7,8 @@ import type { Alert } from '../types'
 import { BedsideStatus } from './BedsideStatus'
 import { MissingSenses, nothingSensed } from './MissingSenses'
 import { Reasons } from './Reasons'
+import { RisingNote } from './RisingNote'
+import { isRising } from '../lib/trend'
 import { ScoreGauge } from './ScoreGauge'
 import { Sparkline } from './Sparkline'
 
@@ -61,6 +63,7 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
 
         <div className="flex min-h-8 flex-col gap-2">
+          {!old && !alert && isRising(live.history, now) && <RisingNote />}
           {!old && <MissingSenses available={available} /> /* an old reading says nothing about now */}
           {!nothingSensed(available) && <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No signs of pain' : 'No readings yet'} />}
         </div>
