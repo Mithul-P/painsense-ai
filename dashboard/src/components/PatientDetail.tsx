@@ -1,3 +1,4 @@
+import { apiRequest } from './AuthGate'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Backend } from '../api/backend'
@@ -37,7 +38,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
   // Refetch the history whenever an alert for this patient appears or is acked.
   const alertKey = Object.values(state.alerts)
     .filter((a) => a.patient_id === patientId)
-    .map((a) => a.alert_id + a.status + a.confirmed)
+    .map((a) => a.alert_id + a.status + a.confirmed + (a.feedback_at ?? ''))
     .join()
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
         </div>
       </div>
 
-      {lastTick?.assessment && connectivity(live, now) === "online" && <section className="rounded-2xl border border-line bg-card p-5"><h2 className="font-semibold">Latest completed observation</h2><p className="mt-2 text-lg">{lastTick.assessment.status === "review" ? "Possible discomfort · review requested" : lastTick.assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed"}</p><p className="mt-2 text-sm text-secondary">Sample coverage: {Math.round(lastTick.assessment.coverage*100)}%. Low scores do not rule out pain.</p></section>}
+      {lastTick?.assessment && connectivity(live, now) === "online" && <section className="rounded-2xl border border-line bg-card p-5"><h2 className="font-semibold">Latest completed observation</h2><p className="mt-2 text-lg">{lastTick.assessment.status === "review" ? "Possible discomfort · review requested" : lastTick.assessment.status === "watch" ? "Elevated cues · watch closely" : lastTick.assessment.status === "uncertain" ? "Observation incomplete" : "No strong discomfort cues observed"}</p><p className="mt-2 text-sm text-secondary">Sample coverage: {Math.round(lastTick.assessment.coverage*100)}%. Low scores do not rule out pain.</p></section>}
       <section aria-labelledby="chart-title" className="rounded-2xl bg-card p-5 ring-1 ring-line">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="chart-title" className="text-lg leading-6 font-medium">
@@ -142,6 +143,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
                   <th className="px-4 py-3 font-normal">Blink check</th>
                   <th className="px-4 py-3 font-normal">Acknowledged by</th>
                   <th className="px-4 py-3 text-right font-normal">Response time</th>
+                  <th className="px-4 py-3 font-normal">Caregiver feedback</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -163,6 +165,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-mono whitespace-nowrap tabular-nums">{rt ?? '–'}</td>
+                      <td className="px-4 py-3"><FeedbackControl alert={a} onSaved={updated => setHistory(rows => rows?.map(row => row.alert_id === updated.alert_id ? updated : row) ?? null)} /></td>
                     </tr>
                   )
                 })}
@@ -197,4 +200,19 @@ function ObservationChart({points,now,alerts}:{points:{t:number;score:number}[];
     <polyline points={valid.map(p=>x(p.t)+','+y(p.score)).join(' ')} fill="none" stroke="var(--c-accent-text)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
     <circle cx={x(valid[valid.length-1].t)} cy={y(valid[valid.length-1].score)} r="3" fill="var(--c-accent-text)"/>
   </svg>
+}
+
+
+function FeedbackControl({alert,onSaved}:{alert:Alert;onSaved:(a:Alert)=>void}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  if(alert.status!=='acked') return <span className="text-xs text-muted">Awaiting review</span>
+  const labels={supported:'Concern supported',false_alarm:'False alarm',uncertain:'Unsure'}
+  async function save(outcome:NonNullable<Alert['feedback']>){
+    setBusy(true);setError('')
+    try {onSaved(await apiRequest<Alert>('/api/alerts/'+encodeURIComponent(alert.alert_id)+'/feedback',{outcome}))}
+    catch {setError('Could not save feedback. Try again.')}
+    finally{setBusy(false)}
+  }
+  return <div className="min-w-[144px]"><select aria-label="Caregiver assessment feedback" className="w-full rounded-lg border border-line bg-card p-2 text-sm" value={alert.feedback??''} disabled={busy} onChange={e=>{const value=e.target.value as NonNullable<Alert['feedback']>;if(value)void save(value)}}><option value="">Record feedback</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>{alert.feedback_by&&<p className="mt-1 text-xs text-muted">{alert.feedback_by}</p>}{error&&<p role="alert" className="mt-1 text-xs text-attention-text">{error}</p>}</div>
 }
