@@ -33,7 +33,7 @@ export class ObservationWindow {
     const available = Object.fromEntries(modalities.map(k=>[k,rows.filter(r=>r.available[k]).length>=28])) as Availability;
     const signals = Object.fromEntries(modalities.map(k=>[k,mean(rows.filter(r=>r.available[k]).map(r=>r.signals[k]))])) as Signals;
     const reasons = ALL_REASONS.filter(k=>rows.filter(r=>(r.cues[k]??0)>=.4).length>=8);
-    const strong = modalities.some(k=>rows.filter(r=>r.available[k] && r.signals[k]>=.55 && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.4)).length>=12);
+    const strong = modalities.some(k=>rows.filter(r=>r.available[k] && r.signals[k]>=(k==="face"?.42:.55) && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.5)).length>=12);
     const corroborated = modalities.filter(k=>rows.filter(r=>r.available[k] && r.signals[k]>=.35 && reasonsFor[k].some(reason=>(r.cues[reason]??0)>=.4)).length>=8).length>=2;
     const elevated = valid.filter(r=>r.score>=6).length>=12;
     const status:AssessmentStatus = coverage>=.7 && reasons.length>0 && (strong || corroborated || elevated) ? "review" : coverage<.7 || !modalities.every(k=>available[k]) ? "uncertain" : "low";
