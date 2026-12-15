@@ -16,9 +16,9 @@ export function bandFor(score: number): Band {
 }
 
 export const BAND_LABEL: Record<Band, string> = {
-  calm: 'Calm',
-  watch: 'Watch',
-  pain: 'Pain',
+  calm: 'Low cues',
+  watch: 'Elevated cues',
+  pain: 'High cues',
 }
 
 /** Clamp to 0-10 and keep one decimal place, as the contract specifies. */
