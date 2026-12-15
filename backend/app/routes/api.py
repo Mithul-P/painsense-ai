@@ -33,7 +33,7 @@ def _state(request: Request):
 @router.get("/health", response_model=Health, summary="Which services are switched on")
 async def health(request: Request) -> Health:
     s = _state(request)
-    return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=s.repo.persistent)
+    return Health(ok=True, gemini=s.explainer.enabled, elevenlabs=s.voice.enabled, firebase=getattr(s.repo, "storage_name", "firestore" if s.repo.persistent else "memory") == "firestore")
 
 
 @router.get("/status", response_model=ServiceStatus, summary="Operational status for the demo")
@@ -46,7 +46,7 @@ async def service_status(request: Request) -> ServiceStatus:
         connected_bedsides=len(s.manager.online_patients()),
         connected_dashboards=len(s.manager.dashboards),
         open_alerts=len(open_alerts),
-        storage="firestore" if s.repo.persistent else "memory",
+        storage=getattr(s.repo, "storage_name", "firestore" if s.repo.persistent else "memory"),
         gemini_configured=s.explainer.enabled,
         elevenlabs_configured=s.voice.enabled,
     )
@@ -101,7 +101,7 @@ async def ack_alert(alert_id: str, body: AckRequest, request: Request) -> Alert:
     if alert is None:
         raise HTTPException(status_code=404, detail=f"Unknown alert: {alert_id}")
     try:
-        return await s.alerts.acknowledge(alert, body.acked_by)
+        return await s.alerts.acknowledge(alert, getattr(request.state, 'user', {}).get('name', body.acked_by))
     except LookupError:
         raise HTTPException(status_code=404, detail="Alert no longer exists") from None
 
