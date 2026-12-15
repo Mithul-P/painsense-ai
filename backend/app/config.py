@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # Adaption: offline training and read-only progress checks.
     adaption_api_key: str = ""
-    adaption_dataset_id: str = "bcd11f3a-45b2-419c-87bf-72213aa8b031"
+    adaption_dataset_id: str = "7acb3e8d-8ada-41c6-b722-be39a82fce1a"
     adaption_experiment_id: str = ""
 
     # Firebase: path to the service-account JSON file. Empty = in-memory storage.
