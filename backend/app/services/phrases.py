@@ -59,17 +59,20 @@ AND: dict[str, str] = {"en": "and", "ta": "மற்றும்", "hi": "और
 
 CONFIRMATION: dict[str, dict[str, str]] = {
     "en": {
-        "yes": "Patient confirmed by blinking.",
+        "pending": "Awaiting patient response.",
+        "yes": "Patient indicated discomfort by blinking.",
         "no": "Patient answered no.",
         "no_response": "No blink response.",
     },
     "ta": {
-        "yes": "நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.",
+        "pending": "நோயாளியின் பதிலுக்காக காத்திருக்கிறது.",
+        "yes": "நோயாளி கண் சிமிட்டி வலியைக் குறிப்பிட்டார்.",
         "no": "நோயாளி இல்லை என்று பதிலளித்தார்.",
         "no_response": "கண் சிமிட்டல் பதில் இல்லை.",
     },
     "hi": {
-        "yes": "मरीज़ ने पलकें झपकाकर पुष्टि की।",
+        "pending": "मरीज़ के जवाब की प्रतीक्षा है।",
+        "yes": "मरीज़ ने पलकें झपकाकर दर्द का संकेत दिया।",
         "no": "मरीज़ ने ना में जवाब दिया।",
         "no_response": "पलक झपकाकर कोई जवाब नहीं मिला।",
     },
@@ -77,7 +80,7 @@ CONFIRMATION: dict[str, dict[str, str]] = {
 
 # {cues}, {duration} and {confirmation} are filled in by explain.template_explanation.
 SENTENCE: dict[str, str] = {
-    "en": "Possible pain: {cues} for {duration} seconds. {confirmation}",
-    "ta": "சாத்தியமான வலி: {duration} விநாடிகள் {cues}. {confirmation}",
-    "hi": "संभावित दर्द: {duration} सेकंड से {cues}। {confirmation}",
+    "en": "Possible discomfort: {cues} observed during a {duration}-second assessment. {confirmation}",
+    "ta": "சாத்தியமான அசௌகரியம்: {duration} விநாடி கண்காணிப்பில் {cues}. {confirmation}",
+    "hi": "संभावित असुविधा: {duration} सेकंड के अवलोकन में {cues}। {confirmation}",
 }
