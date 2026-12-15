@@ -14,6 +14,7 @@ Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
 Confirmation = Literal["yes", "no", "no_response"]
 AlertStatus = Literal["open", "acked"]
+ExplanationSource = Literal["gemini", "template"]
 ReasonCode = Literal[
     "brow_lowering",
     "eye_tightening",
@@ -117,6 +118,7 @@ class Alert(ContractModel):
     confirmed: Confirmation
     explanation: str
     explanation_local: str
+    explanation_source: ExplanationSource = "template"
     language: Language
     audio_url: str | None
     status: AlertStatus
@@ -166,6 +168,16 @@ class AlertAckMessage(ContractModel):
     alert_id: str
     acked_at: Timestamp
     acked_by: str
+
+
+class AlertExplanationMessage(ContractModel):
+    """Gemini's wording replaced an alert's template sentence (sent in the background)."""
+
+    type: Literal["alert_explanation"] = "alert_explanation"
+    alert_id: str
+    explanation: Annotated[str, Field(min_length=1)]
+    explanation_local: Annotated[str, Field(min_length=1)]
+    explanation_source: Literal["gemini"] = "gemini"
 
 
 class BedsideStatusMessage(ContractModel):

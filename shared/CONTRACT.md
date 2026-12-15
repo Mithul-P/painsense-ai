@@ -149,6 +149,18 @@ After that it sends:
 { "type": "alert_ack", "alert_id": "6f1c…", "acked_at": "2026-12-15T21:05:02.000Z", "acked_by": "Nurse Priya" }
 ```
 
+**alert_explanation** (Gemini's wording replaced an alert's template sentence):
+```json
+{
+  "type": "alert_explanation",
+  "alert_id": "6f1c…",
+  "explanation": "Possible pain: sustained grimacing and groaning for 12 seconds; the patient confirmed by blinking.",
+  "explanation_local": "…",
+  "explanation_source": "gemini"
+}
+```
+An alert is sent at once with the template sentence (`explanation_source: "template"`). When Gemini is on, the backend asks it in the background, saves its wording on the alert and sends this message, usually within a few seconds. The dashboard replaces the text in place. It must not treat this as a new alert: no new sound and no new voice clip, because `audio_url` still holds the clip made from the template sentence. If Gemini fails or is slow, no message is sent and the template text stays.
+
 **patient** (a patient was added, or replaced, through `POST /api/patients`):
 ```json
 { "type": "patient", "patient": Patient }
@@ -172,6 +184,7 @@ After that it sends:
   "confirmed": "yes",
   "explanation": "Possible pain: grimacing and groaning for 12 seconds. Patient confirmed by blinking.",
   "explanation_local": "சாத்தியமான வலி: 12 விநாடிகள் முகம் சுளித்தல் மற்றும் முனகல். நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.",
+  "explanation_source": "template",
   "language": "ta",
   "audio_url": "/api/audio/6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11.mp3",
   "status": "open",
@@ -180,6 +193,7 @@ After that it sends:
 }
 ```
 - `explanation` is always English. `explanation_local` is in the patient's `language`, or the same English text when `language` is `"en"`.
+- `explanation_source` is `"template"` (our fixed sentence, used so the alert is never held up) or `"gemini"` (after an `alert_explanation` upgrade). Optional on input, defaults to `"template"`; the backend always sends it.
 - `audio_url` is relative to the backend, or `null` when there is no ElevenLabs key. The dashboard then speaks `explanation` with `speechSynthesis`.
 - `status` is `"open"` or `"acked"`.
 

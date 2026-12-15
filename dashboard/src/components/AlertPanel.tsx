@@ -1,4 +1,4 @@
-import { BellRing, Eye, EyeOff, Timer } from 'lucide-react'
+import { BellRing, Eye, EyeOff, Sparkles, Timer } from 'lucide-react'
 import { patientHref } from '../hooks/useHashRoute'
 import { formatScore } from '../lib/bands'
 import { CONFIRMATION_LABEL, LANGUAGE_LABEL } from '../lib/labels'
@@ -53,13 +53,22 @@ export function AlertPanel({ alert, patient, now, onAck, waitingLongest }: Props
           </div>
         </div>
 
-        <p className="text-base leading-6 text-primary">{alert.explanation}</p>
-        {showLocal && (
-          <p lang={alert.language} className="text-[15px] leading-6 text-secondary">
-            <span className="sr-only">{LANGUAGE_LABEL[alert.language]}: </span>
-            {alert.explanation_local}
-          </p>
-        )}
+        {/* Keyed on the text so Gemini's upgrade fades in instead of jumping. */}
+        <div key={alert.explanation} className="flex flex-col gap-1 animate-enter">
+          <p className="text-base leading-6 text-primary">{alert.explanation}</p>
+          {showLocal && (
+            <p lang={alert.language} className="text-[15px] leading-6 text-secondary">
+              <span className="sr-only">{LANGUAGE_LABEL[alert.language]}: </span>
+              {alert.explanation_local}
+            </p>
+          )}
+          {alert.explanation_source === 'gemini' && (
+            <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+              <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
+              Reason written by Gemini
+            </p>
+          )}
+        </div>
 
         <dl className="grid grid-cols-1 gap-2 text-sm">
           <div className="flex items-center gap-2">

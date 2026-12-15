@@ -223,6 +223,12 @@
         "explanation_local": {
           "type": "string"
         },
+        "explanation_source": {
+          "enum": [
+            "gemini",
+            "template"
+          ]
+        },
         "language": {
           "$ref": "#/$defs/language"
         },
@@ -344,6 +350,36 @@
             },
             "acked_by": {
               "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "alert_id",
+            "explanation",
+            "explanation_local",
+            "explanation_source"
+          ],
+          "properties": {
+            "type": {
+              "const": "alert_explanation"
+            },
+            "alert_id": {
+              "type": "string"
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "explanation_local": {
+              "type": "string",
+              "minLength": 1
+            },
+            "explanation_source": {
+              "const": "gemini"
             }
           },
           "additionalProperties": false
