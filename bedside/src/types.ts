@@ -28,7 +28,7 @@ export interface Signals {
   sound: number;
 }
 
-export type Confirmation = "yes" | "no" | "no_response";
+export type Confirmation = "yes" | "no" | "no_response" | "pending";
 
 export interface Patient {
   patient_id: string;
