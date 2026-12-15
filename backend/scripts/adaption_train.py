@@ -15,7 +15,7 @@ env_path = Path(__file__).resolve().parents[1] / ".env"
 env = dotenv_values(env_path)
 import os
 key = os.getenv("ADAPTION_API_KEY") or env.get("ADAPTION_API_KEY")
-dataset = str(UUID(args.dataset or os.getenv("ADAPTION_DATASET_ID") or env.get("ADAPTION_DATASET_ID") or "bcd11f3a-45b2-419c-87bf-72213aa8b031"))
+dataset = str(UUID(args.dataset or os.getenv("ADAPTION_DATASET_ID") or env.get("ADAPTION_DATASET_ID") or "7acb3e8d-8ada-41c6-b722-be39a82fce1a"))
 if not key:
     raise SystemExit("Configure ADAPTION_API_KEY in backend/.env first.")
 with httpx.Client(base_url="https://api.prod.adaptionlabs.ai", headers={"Authorization":"Bearer " + key}, timeout=30) as client:
