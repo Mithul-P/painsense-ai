@@ -141,29 +141,65 @@ body {
   }
 }
 
-/* Clinical palette: white surfaces, teal monitoring, amber attention. */
-:root, .light {
-  color-scheme: light;
-  --c-page: #f0f6f7; --c-bar: #fff; --c-card: #fff; --c-raised: #eaf3f3;
-  --c-line: #dce7e9; --c-line-strong: #b3c9ce;
-  --c-text: #17333e; --c-text-2: #45636c; --c-text-3: #58717b;
-  --c-accent: #087e82; --c-accent-hover: #06666a; --c-on-accent: #fff; --c-accent-text: #08696e;
-  --c-attention: #f3b94c; --c-on-attention: #402900; --c-attention-text: #925100; --c-attention-soft: #fff3da;
-  --c-calm: #158075; --c-watch: #2873ad; --c-offline: #6e7f86;
+/* PainSense Iris — a distinct, restrained clinical identity. */
+:root,.light {
+  color-scheme:light;
+  --c-page:#f5f4fa; --c-bar:#ffffff; --c-card:#ffffff; --c-raised:#eeedf7;
+  --c-line:#e1dfed; --c-line-strong:#bbb7d0;
+  --c-text:#232039; --c-text-2:#57536d; --c-text-3:#6c6881;
+  --c-accent:#5542a6; --c-accent-hover:#443287; --c-on-accent:#fff; --c-accent-text:#5943aa;
+  --c-attention:#f0b47a; --c-on-attention:#422409; --c-attention-text:#864715; --c-attention-soft:#fff1e2;
+  --c-calm:#21776c; --c-watch:#6554b6; --c-offline:#746f88;
+  --iris-mint:#b5ecdc; --iris-hero:#262047; --iris-shadow:0 12px 32px #29204c0b;
 }
 .dark {
-  color-scheme: dark;
-  --c-page: #10242c; --c-bar: #0c1e26; --c-card: #17313a; --c-raised: #203f48;
-  --c-line: #32505a; --c-line-strong: #4e6d76;
-  --c-text: #edf7f7; --c-text-2: #b4ced1; --c-text-3: #a3bfc4;
-  --c-accent: #087e82; --c-accent-hover: #06666a; --c-on-accent: #fff; --c-accent-text: #80ddd5;
-  --c-attention: #f3b94c; --c-on-attention: #402900; --c-attention-text: #ffd18a; --c-attention-soft: #413725;
-  --c-calm: #5bd1b8; --c-watch: #79bfff; --c-offline: #a3bfc4;
+  color-scheme:dark;
+  --c-page:#141326; --c-bar:#19182e; --c-card:#211f37; --c-raised:#2c2946;
+  --c-line:#383450; --c-line-strong:#5d5679;
+  --c-text:#f2f0ff; --c-text-2:#c2bddb; --c-text-3:#aaa4c4;
+  --c-accent:#b7a9fa; --c-accent-hover:#c9bfff; --c-on-accent:#231846; --c-accent-text:#c8baff;
+  --c-attention:#f0b47a; --c-on-attention:#422409; --c-attention-text:#ffce9d; --c-attention-soft:#403028;
+  --c-calm:#85ddc7; --c-watch:#b5a4ff; --c-offline:#aaa4c4;
+  --iris-mint:#b5ecdc; --iris-hero:#262047; --iris-shadow:0 12px 32px #08071630;
 }
-.clinical-card { box-shadow: 0 3px 12px rgb(13 59 68 / 0.045); }
-.clinical-hero { background: #104c55; color: #fff; }
-.clinical-hero p { color: #d4ecec; }
-.clinical-hero .hero-kicker { color: #a6e6dc; }
-
-.clinical-hero{background:linear-gradient(125deg,#114d58 10%,#126a70 70%,#0b535c);box-shadow:0 12px 28px rgb(13 59 68 / .12)}
-.clinical-card{transition:box-shadow 160ms ease,border-color 160ms ease}.clinical-card:hover{box-shadow:0 5px 20px rgb(13 59 68 / .10)}
+body{font-family:Inter,"Segoe UI","Nirmala UI",system-ui,sans-serif}
+h1,h2,h3{letter-spacing:-.025em}
+.ward-top{box-shadow:0 3px 18px #1f16400a}
+.clinical-card{box-shadow:var(--iris-shadow);transition:box-shadow .18s,border-color .18s}
+.clinical-card:hover{box-shadow:0 8px 24px #22174316}
+.clinical-hero{background:radial-gradient(ellipse at 95% 0%,#594783 0%,transparent 48%),linear-gradient(115deg,#211c40,#342750 72%,#292243);color:#fff;isolation:isolate}
+.clinical-hero p{color:#e2def4}
+.clinical-hero .hero-kicker{color:var(--iris-mint)}
+.ward-hero{padding-right:clamp(1.5rem,4vw,3rem);display:grid;grid-template-columns:1fr;gap:0;box-shadow:0 14px 34px #20183d20}
+.ward-hero h1{letter-spacing:-.045em}
+.ward-coverage{margin-top:1.35rem;max-width:370px;border:1px solid #ffffff35;background:#ffffff0d;padding:14px 18px;border-radius:16px;color:#e2def4;font-size:13px}
+.ward-coverage strong{color:#fff;font-size:22px;font-variant-numeric:tabular-nums}
+.coverage-track{height:7px;overflow:hidden;border-radius:8px;margin:10px 0;background:#ffffff26}
+.coverage-track span{display:block;height:100%;background:var(--iris-mint);border-radius:8px;transition:width .25s}
+.ward-coverage small{font-size:12px;color:#e2def4}
+@media(min-width:1000px){.ward-hero{grid-template-columns:minmax(0,1fr) minmax(240px,340px);column-gap:32px}.ward-hero>p,.ward-hero>h1,.ward-hero>div:not(.ward-coverage){grid-column:1}.ward-coverage{grid-column:2;grid-row:1/5;align-self:center;margin:0}}
+.ward-account{border-bottom:1px solid var(--c-line)}
+.metric-card{position:relative;overflow:hidden;min-height:126px}
+.metric-card:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 4px 4px 0;background:var(--c-accent)}
+.metric-card:nth-child(3):before{background:var(--c-attention)}
+.metric-card:nth-child(2):before{background:var(--c-calm)}
+.metric-card:nth-child(4):before{background:var(--c-watch)}
+.theme-control{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 13px;border:1px solid var(--c-line-strong);border-radius:12px;background:var(--c-raised);color:var(--c-text);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.theme-control:hover{border-color:var(--c-accent-text)}
+.auth-shell{background:radial-gradient(ellipse at 15% 15%,color-mix(in srgb,var(--c-accent) 10%,transparent),transparent 55%),var(--c-page)}
+.auth-card{box-shadow:0 24px 90px #2217431e}
+.auth-story{position:relative;min-height:510px}
+.auth-story h1{white-space:pre-line;letter-spacing:-.04em}
+.auth-story-features{display:grid;gap:14px;margin:10px 0}
+.auth-story-features>div{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid #ffffff29;background:#ffffff0b;border-radius:14px}
+.auth-story-features svg{color:var(--iris-mint);flex:none}
+.auth-story-features strong,.auth-story-features small{display:block}
+.auth-story-features small{font-size:12px;color:#ded9ef}
+.auth-form input,.admission-panel input,.admission-panel select{min-height:46px}
+.patient-outcome{border-radius:14px;padding:14px;border:1px solid var(--c-line);background:var(--c-raised)}
+.patient-outcome[data-review=true]{border-color:var(--c-attention);background:var(--c-attention-soft);color:var(--c-attention-text)}
+.patient-signal{border-radius:12px;background:var(--c-raised);padding:10px;min-width:0}
+.patient-signal svg{flex:none}
+.care-review-rail section>div:first-child h2{font-weight:700;letter-spacing:-.025em}
+.care-review-rail{scroll-margin-top:100px}
+@media(max-width:767px){.auth-story{min-height:auto}.auth-story-features{display:none}.auth-story h1{font-size:32px}.ward-hero h1{font-size:30px}}
