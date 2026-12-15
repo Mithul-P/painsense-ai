@@ -98,3 +98,6 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 .bedside-form input,.bedside-form select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--surface);color:var(--text);font:inherit}
 .bedside-form small{color:var(--muted);font-size:12px}
 .logout-btn{border:1px solid var(--line);border-radius:9px;background:white;color:var(--deep);padding:8px 12px;font-size:12px;font-weight:600}
+
+.training-card{margin-top:20px}.training-consent{display:flex!important;align-items:flex-start;gap:8px!important}.training-consent input{width:auto!important}
+.training-actions{display:flex;flex-wrap:wrap;gap:8px}.training-actions button{background:var(--surface);border:1px solid var(--line);color:var(--deep);padding:10px 12px;border-radius:8px;font-weight:600}.training-actions button:hover{background:var(--soft)}
