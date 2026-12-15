@@ -2,6 +2,8 @@
 
 from typing import Annotated, Literal
 import asyncio
+import json
+import math
 import httpx
 from uuid import UUID
 
@@ -104,6 +106,22 @@ async def check_integration(request: Request, provider: Literal["gemini", "eleve
             ok = False
     s.integration_results[provider] = ok
     return {"provider": provider, "configured": configured, "verified": ok}
+
+
+@router.get("/fusion/model", summary="Experimental on-device fusion parameters")
+async def fusion_model(request: Request):
+    try:
+        model = json.loads(_state(request).settings.fusion_model_path.read_text())
+        coeff = model["coefficients"]
+        if (model["features"] != ["face", "body", "sound"] or len(coeff) != 3
+                or not all(math.isfinite(float(v)) for v in [*coeff, model["intercept"]])
+                or model.get("clinical_validation") is not False):
+            raise ValueError("Invalid experimental model")
+        return {"features": model["features"], "coefficients": coeff,
+                "intercept": model["intercept"], "purpose": model.get("purpose", "volunteer_research"),
+                "clinical_validation": False}
+    except (OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "Experimental fusion model unavailable; use labelled rule fallback") from None
 
 
 @router.get("/patients", response_model=list[Patient], summary="All patients")
