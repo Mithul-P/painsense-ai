@@ -43,6 +43,7 @@ function speak(text: string, language: Language): Promise<boolean> {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = SPEECH_LANG[language];
     const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));
+    if (!voice && language !== "en") return resolve(false);
     if (voice) u.voice = voice;
     u.rate = 0.9;
     u.onend = () => resolve(true);
