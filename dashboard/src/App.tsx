@@ -101,7 +101,7 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
           )}
         </div>
         <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
-          <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
+          <AlertQueue caregiverName={user.email ? user.name : undefined} open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
         </aside>
         </div>
         {!patientId && mode.kind === 'live' && <IntegrationPanel />}
