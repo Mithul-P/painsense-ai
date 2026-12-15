@@ -44,6 +44,8 @@ export default function App() {
         Skip to content
       </a>
       <Header
+        screen={demo ? 'demo' : patientId ? 'patient' : 'ward'}
+        openCount={open.length}
         conn={conn}
         now={now}
         soundOn={soundOn}
@@ -55,24 +57,31 @@ export default function App() {
       />
       <ModeBanner mode={mode} backendUrl={BACKEND_URL} onRetry={retryLive} />
 
-      <main id="main" className="mx-auto grid max-w-[1600px] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-8 lg:py-8">
-        <div className="order-2 min-w-0 lg:order-1">
-          {demo ? (
-            <Suspense fallback={<p className="text-secondary">Loading demo</p>}>
-              <DemoStage state={state} backend={backend} mode={mode} now={now} soundOn={soundOn} />
-            </Suspense>
-          ) : patientId ? (
-            <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
-              <PatientDetail patientId={patientId} state={state} backend={backend} now={now} />
-            </Suspense>
-          ) : (
-            <WardGrid state={state} now={now} />
-          )}
-        </div>
-        <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
-          <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
-        </aside>
-      </main>
+      {/* The ward is one wide page with the featured alert on top. The patient
+          and demo pages keep the open-alerts column beside them, so an alert can
+          be acknowledged without leaving the page. */}
+      {!demo && !patientId ? (
+        <main id="main" className="mx-auto max-w-[1600px] px-6 py-10 lg:px-10 lg:py-12">
+          <WardGrid state={state} open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
+        </main>
+      ) : (
+        <main id="main" className="mx-auto grid max-w-[1600px] gap-8 px-6 py-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-10">
+          <div className="order-2 min-w-0 lg:order-1">
+            {demo ? (
+              <Suspense fallback={<p className="text-secondary">Loading demo</p>}>
+                <DemoStage state={state} backend={backend} mode={mode} now={now} soundOn={soundOn} />
+              </Suspense>
+            ) : (
+              <Suspense fallback={<p className="text-secondary">Loading patient</p>}>
+                <PatientDetail patientId={patientId!} state={state} backend={backend} now={now} />
+              </Suspense>
+            )}
+          </div>
+          <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2 lg:pb-4">
+            <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={ack} />
+          </aside>
+        </main>
+      )}
     </div>
   )
 }
