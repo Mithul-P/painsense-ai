@@ -165,3 +165,22 @@ export async function submitConfirmation(base:string, observationId:string, conf
   }
   return false;
 }
+
+
+export interface CareReceipt {
+  alert_id: string;
+  created_at: string;
+  status: "open" | "acked";
+  acked_at: string | null;
+  acked_by: string | null;
+}
+
+/** null = no persisted request yet; undefined = connection unavailable. */
+export async function fetchCareReceipt(base:string, patientId:string, alertId?:string):Promise<CareReceipt|null|undefined> {
+  try {
+    const path=base+"/api/patients/"+encodeURIComponent(patientId)+"/care-receipt"+(alertId?"?alert_id="+encodeURIComponent(alertId):"");
+    const res=await fetchWithTimeout(path,{credentials:"same-origin",cache:"no-store"});
+    if(!res.ok)return undefined;
+    return await res.json() as CareReceipt|null;
+  } catch {return undefined;}
+}
