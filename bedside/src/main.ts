@@ -519,7 +519,10 @@ function render(now: number): void {
       `-- face --\n${fmt([...FACE_REASONS])}\n` +
       `-- body --\n${fmt(["restlessness", "guarding", "rocking"])}\n` +
       `-- sound --\n${fmt(["groaning", "crying", "screaming", "heavy_breathing"])}\n` +
-      (neutral ? `neutral face: ${FACE_REASONS.map((k) => neutral[k].toFixed(2)).join(" / ")}` : "neutral face: calibrating");
+      (neutral
+        ? `neutral face: ${FACE_REASONS.map((k) => neutral[k].toFixed(2)).join(" / ")}\n` +
+          `highest rise: ${FACE_REASONS.map((k) => baseline.highestRise[k].toFixed(2)).join(" / ")}`
+        : "neutral face: calibrating");
   }
 }
 

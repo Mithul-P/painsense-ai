@@ -43,12 +43,12 @@ describe("fuseScore", () => {
 
 describe("face alone", () => {
   const relaxed = { eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05, browDownLeft: 0.05, browDownRight: 0.05 };
-  /** The score for a still, silent patient whose face changes from relaxed to this. */
-  function scoreFor(face: Record<string, number>): number {
+  /** The score when the face changes from relaxed to this; still and silent unless given. */
+  function scoreFor(face: Record<string, number>, body = 0, sound = 0): number {
     const baseline = new FaceBaseline();
     for (let t = 0; t <= 25_000; t += 100) baseline.feed(rawFaceCues(relaxed), t);
     const cues = baseline.feed(rawFaceCues(face), 26_000)!;
-    return fuseScore({ face: faceSignal(cues), body: 0, sound: 0 }, undefined, true, clearPainFace(cues));
+    return fuseScore({ face: faceSignal(cues), body, sound }, undefined, true, clearPainFace(cues));
   }
   const both = (names: Record<string, number>) =>
     Object.fromEntries(Object.entries(names).flatMap(([k, v]) => [[`${k}Left`, v], [`${k}Right`, v]]));
@@ -57,12 +57,32 @@ describe("face alone", () => {
     expect(scoreFor(both({ browDown: 0.8, eyeSquint: 0.7, noseSneer: 0.6, mouthUpperUp: 0.5 }))).toBeGreaterThanOrEqual(6);
   });
 
+  it("an ordinary pain face passes too, not only an extreme one", () => {
+    expect(scoreFor(both({ browDown: 0.45, eyeSquint: 0.4, noseSneer: 0.08, mouthUpperUp: 0.25 }))).toBeGreaterThanOrEqual(6);
+  });
+
+  it("a small pain face is not enough alone, but is with a hand on the chest and groaning", () => {
+    const small = both({ browDown: 0.3, eyeSquint: 0.25 });
+    expect(scoreFor(small)).toBeLessThan(6);
+    expect(scoreFor(small, 0.73, 0.8)).toBeGreaterThanOrEqual(6);
+  });
+
+  it("frowning at something does not", () => {
+    expect(scoreFor(both({ browDown: 0.25, eyeSquint: 0.2 }))).toBeLessThan(4);
+  });
+
+  it("talking does not", () => {
+    expect(scoreFor({ ...both({ browDown: 0.12, eyeSquint: 0.15, mouthUpperUp: 0.3, mouthLowerDown: 0.4, mouthStretch: 0.2 }), jawOpen: 0.35 })).toBeLessThan(6);
+  });
+
   it("sleeping with closed eyes does not", () => {
     expect(scoreFor(both({ eyeBlink: 1, eyeSquint: 0.6 }))).toBeLessThan(4);
   });
 
   it("laughing does not", () => {
     expect(scoreFor({ ...both({ eyeSquint: 0.9, mouthUpperUp: 0.8, mouthSmile: 0.9 }), jawOpen: 0.5 })).toBeLessThan(6);
+    // A hard laugh wrinkles the nose as well.
+    expect(scoreFor({ ...both({ eyeSquint: 0.9, mouthUpperUp: 0.8, mouthSmile: 0.9, noseSneer: 0.3 }), jawOpen: 0.5 })).toBeLessThan(6);
   });
 });
 

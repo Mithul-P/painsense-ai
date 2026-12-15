@@ -46,10 +46,25 @@ export const CONFIG = {
     // If no face has been calibrated this long after Start, watch anyway using body and sound
     // only. Calibration keeps going and finishes whenever a face comes into view.
     watchWithoutFaceAfterMs: 30_000,
-    // A cue reaches 1.0 when the blendshape rises this much above the patient's neutral value.
-    fullScaleDelta: 0.5,
+    // A cue reaches 1.0 when it rises this much (after the dead zone) above the patient's neutral
+    // value. Each cue has its own number, because a real face moves some of them much less than
+    // others: the nose value stays small even in a strong grimace. These are starting values, to be
+    // checked against real faces with the "highest rise" line of ?debug=1.
+    fullScaleDelta: {
+      brow_lowering: 0.35,
+      eye_tightening: 0.3,
+      nose_wrinkle: 0.15,
+      lip_raise: 0.3,
+      mouth_open_tense: 0.35,
+    },
     // Changes smaller than this are treated as noise.
-    deadZone: 0.05,
+    deadZone: {
+      brow_lowering: 0.05,
+      eye_tightening: 0.05,
+      nose_wrinkle: 0.03,
+      lip_raise: 0.05,
+      mouth_open_tense: 0.05,
+    },
     // If the face later looks more relaxed than what was learned (the patient was in pain when the
     // phone was placed), the neutral value follows it down over about this long. Never up.
     relaxMs: 20_000,

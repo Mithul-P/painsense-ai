@@ -165,7 +165,8 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `alert.severeThreshold` / `severeSustainMs` | 8 / 5000 | Severe pain: a score ≥ 8 needs only this long |
 | `alert.cooldownMs` | 300 000 | 5 minutes without a new alert after one is sent |
 | `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
-| `face.deadZone` / `fullScaleDelta` | 0.05 / 0.5 | Rise above neutral that is ignored / that counts as full |
+| `face.deadZone` | 0.05, nose 0.03 | Rise above neutral that is ignored |
+| `face.fullScaleDelta` | brow 0.35, eyes 0.3, nose 0.15, lip 0.3, mouth 0.35 | Rise (after `deadZone`) that counts as full. Each sign has its own number because a real face moves some much less than others. Starting values: check them on real faces with the "highest rise" line of `?debug=1` |
 | `body.windowMs` / `rockingWindowMs` | 3000 / 6000 | History used for restlessness and guarding / for rocking |
 | `body.restlessNoiseSpeed` / `restlessFullSpeed` | 0.08 / 1.0 | Speed (shoulder widths per second) treated as jitter / as fully restless |
 | `body.guardDistance` / `guardMaxSpeed` / `guardFullFraction` | 0.45 / 0.35 / 0.8 | How close and how still a hand must be, and for what share of the window |
@@ -231,13 +232,13 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 71 tests:
+`npm test` runs 75 tests:
 
 - **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
 - **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a dip restarts the count; the 5 min cooldown; can fire again after.
 - **outbox**: alert before answer, retries for as long as the backend is down, survives a reload, stops when the backend rejects the message, drops alerts older than an hour, works without storage.
 - **blink counter**: fed synthetic 30 fps `eyeBlink` sequences. Normal blinks are ignored, deliberate ones counted, long closures and one-eye winks ignored, flicker not double-counted; two blinks in 8 s give `yes`, otherwise `no_response`.
-- **face, body, sound scoring**: baseline calibration; a naturally frowning face does not score; synthetic poses for stillness, flailing, swaying and hand-on-belly; YAMNet class mapping; resampling accuracy.
+- **face, body, sound scoring**: baseline calibration; a naturally frowning face does not score; an ordinary pain face passes the alert level while laughing, talking, frowning and sleeping do not; synthetic poses for stillness, flailing, swaying and hand-on-belly; YAMNet class mapping; resampling accuracy.
 - **contract**: `tick` and `pain_event` objects (and the bundled patient list) are validated against `shared/contract.schema.json`, read from disk at test time. A change to the shared contract shows up here immediately.
 
 ## Known limits

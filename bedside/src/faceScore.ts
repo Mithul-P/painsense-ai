@@ -21,6 +21,7 @@ const avg = (b: Blendshapes, ...names: string[]): number =>
 export function rawFaceCues(b: Blendshapes): Record<FaceReason, number> {
   const squint = avg(b, "eyeSquintLeft", "eyeSquintRight");
   const blink = avg(b, "eyeBlinkLeft", "eyeBlinkRight");
+  const smile = clamp01(avg(b, "mouthSmileLeft", "mouthSmileRight"));
   const jawOpen = b["jawOpen"] ?? 0;
   const tension = Math.max(
     avg(b, "mouthStretchLeft", "mouthStretchRight"),
@@ -32,7 +33,8 @@ export function rawFaceCues(b: Blendshapes): Record<FaceReason, number> {
     // Squinting, or eyes partly squeezed shut. A full blink scores lower than a squint so normal
     // blinking does not look like pain (the smoothing removes the rest).
     eye_tightening: Math.max(squint, 0.6 * blink),
-    nose_wrinkle: avg(b, "noseSneerLeft", "noseSneerRight"),
+    // A broad smile or a laugh wrinkles the nose too, so the more smile, the less this counts.
+    nose_wrinkle: avg(b, "noseSneerLeft", "noseSneerRight") * (1 - smile),
     lip_raise: avg(b, "mouthUpperUpLeft", "mouthUpperUpRight"),
     // Geometric mean: only high when the mouth is open AND tense (not when just talking or yawning).
     mouth_open_tense: Math.sqrt(clamp01(jawOpen) * clamp01(tension)),
@@ -51,6 +53,8 @@ export class FaceBaseline {
   private lastAt = 0;
   private firstFrameAt: number | null = null;
   private baseline: Record<FaceReason, number> | null = null;
+  /** The highest rise above neutral seen for each cue, for checking the limits on real faces. */
+  readonly highestRise = zeroCues();
 
   constructor(private cfg: FaceConfig = CONFIG.face) {}
 
@@ -96,8 +100,9 @@ export class FaceBaseline {
     }
     const out = zeroCues();
     for (const k of FACE_REASONS) {
-      const delta = raw[k] - this.baseline[k] - this.cfg.deadZone;
-      out[k] = clamp01(delta / this.cfg.fullScaleDelta);
+      const rise = raw[k] - this.baseline[k];
+      this.highestRise[k] = Math.max(this.highestRise[k], rise);
+      out[k] = clamp01((rise - this.cfg.deadZone[k]) / this.cfg.fullScaleDelta[k]);
     }
     return out;
   }
@@ -106,6 +111,7 @@ export class FaceBaseline {
     this.samples = [];
     this.firstFrameAt = null;
     this.baseline = null;
+    Object.assign(this.highestRise, zeroCues());
   }
 }
 
