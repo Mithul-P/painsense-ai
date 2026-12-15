@@ -52,19 +52,20 @@ def _join(items: list[str], language: str) -> str:
     return f"{', '.join(items[:-1])} {phrases.AND[language]} {items[-1]}"
 
 
-def _template_sentence(event: PainEvent, language: str) -> str:
+def _template_sentence(event: PainEvent, language: str, window: bool = False) -> str:
     labels = [phrases.CUE_LABELS[language][c] for c in spoken_cues(event.reasons)]
     cues = _join(labels, language) if labels else phrases.NO_CUES[language]
-    return phrases.SENTENCE[language].format(
+    sentences = phrases.WINDOW_SENTENCE if window or event.confirmed == "pending" else phrases.SENTENCE
+    return sentences[language].format(
         cues=cues,
         duration=_format_duration(event.duration_s),
         confirmation=phrases.CONFIRMATION[language][event.confirmed],
     )
 
 
-def template_explanation(event: PainEvent, language: str) -> Explanation:
-    english = _template_sentence(event, "en")
-    local = english if language == "en" else _template_sentence(event, language)
+def template_explanation(event: PainEvent, language: str, window: bool = False) -> Explanation:
+    english = _template_sentence(event, "en", window)
+    local = english if language == "en" else _template_sentence(event, language, window)
     return Explanation(english, local, "template")
 
 
