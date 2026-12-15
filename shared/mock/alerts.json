@@ -14,7 +14,9 @@
     "audio_url": null,
     "status": "open",
     "acked_at": null,
-    "acked_by": null
+    "acked_by": null,
+    "outcome": null,
+    "outcome_at": null
   },
   {
     "alert_id": "0b7d4e2f-8a61-4f0c-b2d3-5e9a7c1f4a22",
@@ -31,6 +33,8 @@
     "audio_url": null,
     "status": "acked",
     "acked_at": "2026-12-15T20:42:30.000Z",
-    "acked_by": "Nurse Priya"
+    "acked_by": "Nurse Priya",
+    "outcome": "real_pain",
+    "outcome_at": "2026-12-15T20:47:10.000Z"
   }
 ]

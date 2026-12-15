@@ -53,7 +53,10 @@ A short, fixed list, so Gemini and the dashboard always receive the same words:
 | `heavy_breathing` | Gasping or wheezing |
 
 ### Confirmation
-`"yes"` (patient blinked twice), `"no"` (patient said no; reserved, not used in v1) or `"no_response"`.
+`"pending"` (the patient is being asked right now), `"yes"` (patient blinked twice), `"no"` (patient said no; reserved, not used yet) or `"no_response"`.
+
+### Outcome
+What the caregiver found at the bedside: `"real_pain"` or `"false_alarm"`. `null` until someone answers.
 
 ## 1. Bedside → backend
 
@@ -74,21 +77,31 @@ Rules:
 - The `patient_id` in the tick must equal the one in the URL. A tick that doesn't, or that fails validation, is dropped (logged, no error sent back).
 - An unknown `patient_id` in the URL: the backend accepts the socket, then closes it with code **4404**.
 
-### `POST /api/events`: pain event, sent once the blink check is finished
+### `POST /api/events`: pain event, sent as soon as the alert rule fires
+The phone does not wait for the blink check: the caregiver is told first, and the answer follows as a confirmation (below).
 ```json
 {
+  "event_id": "6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11",
   "patient_id": "bed-01",
   "ts": "2026-12-15T21:04:15.000Z",
   "score": 7.1,
   "signals": { "face": 0.78, "body": 0.40, "sound": 0.85 },
   "reasons": ["brow_lowering", "eye_tightening", "groaning"],
-  "duration_s": 12,
-  "confirmed": "yes"
+  "duration_s": 5,
+  "confirmed": "pending"
 }
 ```
-`duration_s` is the number of seconds from the moment the smoothed score first reached the alert threshold (6) until the event is sent, so it includes the blink check.
+- `event_id` (optional) is a UUID made by the phone. The alert gets the same id. Sending the same event again returns the existing alert and creates nothing, so the phone can safely retry until it gets an answer.
+- `duration_s` is the number of seconds from the moment the smoothed score first reached the alert threshold (6) until the event is sent.
+- `confirmed` is `"pending"` when the patient is still being asked. A final answer is accepted too.
 
 Response `201`: the created **Alert** (see below).
+
+### `POST /api/alerts/{alert_id}/confirmation`: the patient's answer
+```json
+{ "confirmed": "yes" }
+```
+`confirmed` is `"yes"`, `"no"` or `"no_response"`. The backend adds the answer to both explanations and broadcasts `alert_update`. Only a `"pending"` alert changes; repeating the call returns `200` with the alert unchanged.
 
 ### `GET /api/tts/prompt?patient_id=bed-01`: the question the phone speaks
 Returns `audio/mpeg`: "Are you in pain? Blink twice for yes", in the patient's language. The backend caches it per language.
@@ -128,6 +141,11 @@ After that it sends:
 { "type": "alert", "alert": Alert }
 ```
 
+**alert_update** (the patient answered, or a caregiver recorded the outcome; replaces the alert with the same id):
+```json
+{ "type": "alert_update", "alert": Alert }
+```
+
 **alert_ack** (someone acknowledged an alert):
 ```json
 { "type": "alert_ack", "alert_id": "6f1c…", "acked_at": "2026-12-15T21:05:02.000Z", "acked_by": "Nurse Priya" }
@@ -160,11 +178,14 @@ After that it sends:
   "audio_url": "/api/audio/6f1c2a9e-1c1b-4c55-9a35-0f0f3b1d2e11.mp3",
   "status": "open",
   "acked_at": null,
-  "acked_by": null
+  "acked_by": null,
+  "outcome": null,
+  "outcome_at": null
 }
 ```
 - `explanation` is always English. `explanation_local` is in the patient's `language`, or the same English text when `language` is `"en"`.
 - `audio_url` is relative to the backend, or `null` when there is no ElevenLabs key. The dashboard then speaks `explanation` with `speechSynthesis`.
+- The voice clip starts with the bed ("Ward 3, Bed 1. Possible pain: …"), so a caregiver knows where to go. It never contains the patient's name, because the text is sent to ElevenLabs. It is in English, or in the patient's language when the backend runs with `ALERT_VOICE=patient`.
 - `status` is `"open"` or `"acked"`.
 
 ## 3. Dashboard → backend (REST)
@@ -175,6 +196,7 @@ After that it sends:
 | `POST /api/patients` | `Patient` | `201 Patient`. An existing `patient_id` is replaced. Either way a `patient` message is broadcast. |
 | `GET /api/alerts?patient_id=bed-01&limit=50` | none | `[Alert]`, newest first (`patient_id` optional) |
 | `POST /api/alerts/{alert_id}/ack` | `{ "acked_by": "Nurse Priya" }` | `200 Alert` (`status: "acked"`), and an `alert_ack` broadcast. Acking an already-acked alert returns `200` with the first ack unchanged and broadcasts nothing. |
+| `POST /api/alerts/{alert_id}/outcome` | `{ "outcome": "real_pain" }` | `200 Alert`, and an `alert_update` broadcast. Can be called again to correct a mistake. |
 | `GET /api/audio/{alert_id}.mp3` | none | `audio/mpeg`, the alert's voice clip (the target of `audio_url`); `404` if there is none |
 | `GET /api/health` | none | `{ "ok": true, "gemini": bool, "elevenlabs": bool, "firebase": bool }` |
 
@@ -195,7 +217,7 @@ Non-2xx responses use FastAPI's standard shape: `{ "detail": "message" }`. `404`
 |---|---|---|
 | bedside | `VITE_BACKEND_URL` | `http://localhost:8000` |
 | dashboard | `VITE_BACKEND_URL` | `http://localhost:8000` |
-| backend | `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `FIREBASE_CREDENTIALS` (path to service-account JSON), `CORS_ORIGINS` | see `backend/.env.example` |
+| backend | `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ALERT_VOICE`, `FIREBASE_CREDENTIALS` (path to service-account JSON), `CORS_ORIGINS` | see `backend/.env.example` |
 
 WebSocket URLs are made from `VITE_BACKEND_URL` by replacing `http` with `ws` (`https` becomes `wss`).
 

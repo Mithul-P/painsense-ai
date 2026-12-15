@@ -45,7 +45,8 @@
       "enum": [
         "yes",
         "no",
-        "no_response"
+        "no_response",
+        "pending"
       ]
     },
     "signals": {
@@ -147,6 +148,9 @@
         "confirmed"
       ],
       "properties": {
+        "event_id": {
+          "$ref": "#/$defs/event_id"
+        },
         "patient_id": {
           "$ref": "#/$defs/patient_id"
         },
@@ -189,7 +193,9 @@
         "audio_url",
         "status",
         "acked_at",
-        "acked_by"
+        "acked_by",
+        "outcome",
+        "outcome_at"
       ],
       "properties": {
         "alert_id": {
@@ -252,6 +258,26 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "outcome": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -317,6 +343,22 @@
           "properties": {
             "type": {
               "const": "alert"
+            },
+            "alert": {
+              "$ref": "#/$defs/alert"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "alert"
+          ],
+          "properties": {
+            "type": {
+              "const": "alert_update"
             },
             "alert": {
               "$ref": "#/$defs/alert"
@@ -424,6 +466,47 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "answer": {
+      "enum": [
+        "yes",
+        "no",
+        "no_response"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "real_pain",
+        "false_alarm"
+      ]
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "confirmation_request": {
+      "type": "object",
+      "required": [
+        "confirmed"
+      ],
+      "properties": {
+        "confirmed": {
+          "$ref": "#/$defs/answer"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome_request": {
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/outcome"
         }
       },
       "additionalProperties": false
