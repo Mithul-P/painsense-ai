@@ -85,8 +85,12 @@ class VoiceService:
         except Exception as exc:
             log.warning("ElevenLabs alert audio failed (%s: %s); audio_url=null", type(exc).__name__, exc)
             return None
-        self.audio_dir.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(audio)
+        try:
+            self.audio_dir.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(audio)
+        except OSError as exc:
+            log.warning("Alert audio cache unavailable (%s); sending text alert", type(exc).__name__)
+            return None
         return f"/api/audio/{alert_id}.mp3"
 
     async def prompt_audio(self, language: str, text: str) -> Path | None:
@@ -101,10 +105,17 @@ class VoiceService:
             if path.exists():
                 return path
             try:
-                audio = await self.synthesize(text, language, self.prompt_timeout_s)
+                audio = await asyncio.wait_for(
+                    self.synthesize(text, language, self.prompt_timeout_s),
+                    timeout=self.prompt_timeout_s,
+                )
             except Exception as exc:
                 log.warning("ElevenLabs prompt audio failed for %s (%s: %s)", language, type(exc).__name__, exc)
                 return None
-            self.audio_dir.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(audio)
+            try:
+                self.audio_dir.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(audio)
+            except OSError as exc:
+                log.warning("Prompt audio cache unavailable (%s); using browser voice", type(exc).__name__)
+                return None
             return path
