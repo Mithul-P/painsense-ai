@@ -4,6 +4,7 @@
 
 import { CONFIG } from "./config";
 import { fetchWithTimeout, nextBackoff } from "./net";
+import type { CareRequest } from "./helpBoard";
 import type { Answer, PainEvent } from "./types";
 
 interface Item {
@@ -51,6 +52,11 @@ export class Outbox {
 
   alert(event: PainEvent): void {
     this.add({ kind: "alert", alertId: event.event_id, path: "/api/events", body: event });
+  }
+
+  /** What the patient asked for on the help board. Kept and sent again exactly like an alert. */
+  request(body: CareRequest): void {
+    this.add({ kind: "alert", alertId: body.request_id, path: "/api/requests", body });
   }
 
   /** The patient's answer. Always queued after its alert, so it arrives after it. */

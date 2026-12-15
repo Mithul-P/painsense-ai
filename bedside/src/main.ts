@@ -8,7 +8,7 @@
 
 import { AlertRule } from "./alertRule";
 import { BlinkCounter, decideConfirmation } from "./blink";
-import { BodyAnalyzer } from "./bodyScore";
+import { BodyAnalyzer, HandRaise } from "./bodyScore";
 import { CONFIG } from "./config";
 import { expression, FaceBaseline, faceSignal, rawFaceCues, turnedAway } from "./faceScore";
 import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
@@ -17,9 +17,10 @@ import { buildPainEvent, buildTick } from "./messages";
 import { getSession, loadPatients, signIn, signOut, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
-import { playHelpComing, playPrompt, type VoiceUsed } from "./prompt";
+import { HelpBoard } from "./helpBoard";
+import { playHelpComing, playPrompt, speak, type VoiceUsed } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { ANSWER_LABEL, BLINK_HINT, LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
+import { ANSWER_LABEL, BLINK_HINT, HAND_TEXT, LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
 import {
   ALL_REASONS,
   FACE_REASONS,
@@ -108,6 +109,7 @@ let audioCtx: AudioContext | null = null;
 const baseline = new FaceBaseline();
 const faceCueHistory = new TimeWindow<Record<FaceReason, number>>(CONFIG.fusion.signalWindowMs);
 const body = new BodyAnalyzer();
+const hand = new HandRaise();
 const smoother = new ScoreSmoother();
 const alertRule = new AlertRule();
 const blinks = new BlinkCounter();
@@ -118,6 +120,23 @@ let tapped: "yes" | "no" | null = null;
 let signedIn = false;
 let trySocket: TickSocket | null = null;
 let helpWaiting: HelpComing | null = null;
+let boardCamera: (() => void) | null = null; // switches off the camera that the help board switched on
+const board = new HelpBoard({
+  patientId: () => patientId,
+  language: () => language,
+  send: (request) => outbox.request(request),
+  delivery: (id) => outbox.delivery(id),
+  eyes: async () => {
+    if (phase !== "setup") return vision !== null;
+    if (!ui.consent.checked) return false;
+    boardCamera ??= await eyesForTry().catch((err) => (console.warn("No camera for the help board", err), null));
+    return boardCamera !== null;
+  },
+  closed: () => {
+    boardCamera?.();
+    boardCamera = null;
+  },
+});
 let hideAskTimer = 0;
 
 let monitoringStartedAt = 0;
@@ -162,6 +181,11 @@ async function init(): Promise<void> {
   $("login-back").onclick = () => (ui.login.hidden = true);
   $("try-setup").onclick = () => void tryAlert();
   $("try-watch").onclick = () => void tryAlert();
+  $("board-setup").onclick = () => {
+    hearFromNurse();
+    board.open();
+  };
+  $("board-watch").onclick = () => board.open();
   $("answer-yes").onclick = () => (tapped = "yes");
   $("answer-no").onclick = () => (tapped = "no");
   await findPatients();
@@ -281,6 +305,7 @@ function choose(id: string): void {
   $("sample-question").lang = language;
   ui.hearBtn.disabled = false;
   $<HTMLButtonElement>("try-setup").disabled = false;
+  $<HTMLButtonElement>("board-setup").disabled = false;
   ui.hearNote.textContent = "";
   trySocket?.close();
   trySocket = null;
@@ -424,6 +449,7 @@ function connect(): void {
 /** A caregiver is on the way: tell the patient, on the screen and out loud. */
 async function showHelpComing(m: HelpComing): Promise<void> {
   clearTimeout(hideAskTimer);
+  board.close();
   ui.ask.lang = m.language;
   ui.ask.classList.add("done");
   ui.askText.textContent = m.text;
@@ -451,7 +477,7 @@ function runFrames(overlay: Overlay | null): void {
     } catch (err) {
       console.warn("This picture could not be checked", err);
     }
-    if (framesRunning) setTimeout(next, listeningForBlinks ? CONFIG.vision.askingIntervalMs : CONFIG.vision.frameIntervalMs);
+    if (framesRunning) setTimeout(next, listeningForBlinks || board.scanning ? CONFIG.vision.askingIntervalMs : CONFIG.vision.frameIntervalMs);
   };
   next();
 }
@@ -475,6 +501,7 @@ function frameLoop(overlay: Overlay | null): void {
     const eyes = [shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0] as const;
     if (listeningForBlinks) blinks.feed(...eyes, now, calibrated?.brow_lowering);
     else blinks.watch(...eyes, now);
+    if (phase !== "asking") board.eyes(...eyes, now, calibrated?.brow_lowering);
   }
   if (listeningForBlinks) {
     renderBlinks();
@@ -488,7 +515,9 @@ function frameLoop(overlay: Overlay | null): void {
     // down would count differently from movement sideways.
     const aspect = video.videoWidth / video.videoHeight || 1;
     // Without both shoulders in the picture nothing about the body can be measured.
-    if (lm && body.feed(lm.map((p) => ({ ...p, x: p.x * aspect })), now)) lastPoseAt = now;
+    const points = lm?.map((p) => ({ ...p, x: p.x * aspect }));
+    if (points && body.feed(points, now)) lastPoseAt = now;
+    if (points && (phase === "watching" || phase === "calibrating") && hand.feed(points, now)) handRaised();
   }
   overlay?.render(video, lastFace, lastPose);
 }
@@ -521,6 +550,7 @@ function scoreLoop(): void {
   current = { score, signals, reasons: pickReasons(cues), cues };
 
   if (phase === "calibrating" && readyToWatch(now)) phase = "watching";
+  if (phase === "asking") alertRule.noticeDrop(score);
   if (phase === "watching") {
     const update = alertRule.update(score, now);
     if (update.state === "building" || update.state === "fired") {
@@ -538,6 +568,18 @@ function scoreLoop(): void {
     }
   }
   render(now);
+}
+
+// ----- a raised hand: the patient asks for help, whatever the pain score says -----
+function handRaised(): void {
+  outbox.request({ request_id: crypto.randomUUID(), patient_id: patientId, need: "hand", place: null });
+  ui.ask.lang = language;
+  ui.ask.classList.add("done");
+  ui.askText.textContent = HAND_TEXT[language];
+  ui.askNote.textContent = "";
+  ui.ask.hidden = false;
+  void speak(HAND_TEXT[language], language);
+  hideAskSoon();
 }
 
 // ----- alert: call the nurse first, then ask the patient and send the answer after it -----
@@ -565,6 +607,7 @@ async function alertAndAsk(episodeStart: number, ep: NonNullable<typeof episode>
     alertRule.forget();
     phase = before === "setup" ? "setup" : readyToWatch(performance.now()) ? "watching" : "calibrating";
     $("answers").hidden = true;
+    board.restartLight();
   }
   alert.answer = answer;
   outbox.answer(id, answer);
@@ -652,20 +695,23 @@ async function eyesForTry(): Promise<() => void> {
 
 const PRACTICE_LISTEN_MS = 20_000; // time to find the buttons
 
+/** Before Start: lets the nurse's "I am coming" reach this screen. No readings are sent. */
+function hearFromNurse(): void {
+  unlockAudio();
+  if (phase !== "setup" || trySocket) return;
+  trySocket = new TickSocket(wsUrlFor(BACKEND, patientId));
+  trySocket.onHelpComing = (m) => {
+    if (phase === "asking") helpWaiting = m;
+    else void showHelpComing(m);
+  };
+  trySocket.connect();
+}
+
 /** The whole alert with sample values, so nobody has to act: the nurse is called, the question is
  *  asked out loud, and the answer and "the nurse is coming" follow. The nurse sees "Practice alert". */
 async function tryAlert(): Promise<void> {
   if (phase === "asking" || !patientId) return;
-  unlockAudio();
-  if (phase === "setup" && !trySocket) {
-    // No readings are sent here. This only lets the nurse's reply reach the screen.
-    trySocket = new TickSocket(wsUrlFor(BACKEND, patientId));
-    trySocket.onHelpComing = (m) => {
-      if (phase === "asking") helpWaiting = m;
-      else void showHelpComing(m);
-    };
-    trySocket.connect();
-  }
+  hearFromNurse();
   let camera: Promise<() => void> | null = null;
   if (phase === "setup" && ui.consent.checked) {
     camera = eyesForTry();

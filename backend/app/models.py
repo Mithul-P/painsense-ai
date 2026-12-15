@@ -8,7 +8,7 @@ silently accepted.
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, model_serializer
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, model_serializer, model_validator
 
 Language = Literal["en", "ta", "hi"]
 Condition = Literal["stroke", "dementia", "autism", "icu", "other"]
@@ -128,6 +128,30 @@ class PainEvent(ContractModel):
     practice: bool = False
 
 
+Need = Literal["water", "position", "pain", "temperature", "toilet", "nurse", "hand"]
+Place = Literal["head", "chest", "belly", "arms", "legs", "back", "unsure"]
+
+
+class CareRequest(ContractModel):
+    """What the patient asked for on the help board, and where it hurts (only with "pain").
+    "hand" is not on the board: the camera saw a raised hand."""
+
+    need: Need
+    place: Place | None = None
+
+    @model_validator(mode="after")
+    def _place_only_with_pain(self):
+        if self.place and self.need != "pain":
+            raise ValueError("A place belongs to pain only")
+        return self
+
+
+class RequestBody(CareRequest):
+    # Made by the phone, so a request sent twice still makes one card.
+    request_id: Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
+    patient_id: PatientId
+
+
 class Alert(ContractModel):
     alert_id: str
     patient_id: PatientId
@@ -149,6 +173,8 @@ class Alert(ContractModel):
     outcome: Outcome | None = None
     outcome_at: Timestamp | None = None
     practice: bool = False
+    # Set when the patient asked for something. Then nothing was detected: score and signals are 0.
+    request: CareRequest | None = None
 
 
 class AckRequest(ContractModel):

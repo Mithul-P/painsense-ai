@@ -86,6 +86,32 @@ SENTENCE: dict[str, str] = {
 }
 
 
+# The help board: what a patient can ask for, and where it hurts. The idea and most of the words
+# come from Maheendran's branch. The phone shows the same choices (bedside/src/helpBoard.ts).
+NEED: dict[str, dict[str, str]] = {
+    "en": {"water": "water", "position": "help to change position", "pain": "help with pain", "temperature": "help because it is too hot or too cold", "toilet": "help to use the toilet", "nurse": "a nurse"},
+    "ta": {"water": "தண்ணீர்", "position": "உடல் நிலையை மாற்ற உதவி", "pain": "வலிக்கு உதவி", "temperature": "அதிக வெப்பம் அல்லது குளிர்", "toilet": "கழிப்பறை உதவி", "nurse": "செவிலியர்"},
+    "hi": {"water": "पानी", "position": "शरीर की स्थिति बदलने में मदद", "pain": "दर्द में मदद", "temperature": "बहुत गर्मी या ठंड", "toilet": "शौचालय के लिए मदद", "nurse": "नर्स"},
+}
+PLACE: dict[str, dict[str, str]] = {
+    "en": {"head": "head", "chest": "chest", "belly": "belly", "arms": "arms", "legs": "legs", "back": "back", "unsure": "not sure"},
+    "ta": {"head": "தலை", "chest": "மார்பு", "belly": "வயிறு", "arms": "கைகள்", "legs": "கால்கள்", "back": "முதுகு", "unsure": "தெரியவில்லை"},
+    "hi": {"head": "सिर", "chest": "छाती", "belly": "पेट", "arms": "बाँहें", "legs": "पैर", "back": "पीठ", "unsure": "पता नहीं"},
+}
+ASKS: dict[str, str] = {"en": "The patient asks for {need}.", "ta": "நோயாளி கேட்கிறார்: {need}.", "hi": "मरीज़ ने माँगा है: {need}।"}
+HURTS: dict[str, str] = {"en": " Where it hurts: {place}.", "ta": " வலிக்கும் இடம்: {place}.", "hi": " दर्द की जगह: {place}।"}
+
+
+HAND: dict[str, str] = {"en": "The patient raised a hand for help.", "ta": "நோயாளி உதவிக்காக கையை உயர்த்தினார்.", "hi": "मरीज़ ने मदद के लिए हाथ उठाया।"}
+
+
+def care_request(need: str, place: str | None, language: str) -> str:
+    if need == "hand":
+        return HAND[language]
+    text = ASKS[language].format(need=NEED[language][need])
+    return text + (HURTS[language].format(place=PLACE[language][place]) if place else "")
+
+
 # What the nurse found, as told to Gemini for the handover note.
 OUTCOME: dict[str, str] = {"real_pain": "real pain", "false_alarm": "a false alarm"}
 

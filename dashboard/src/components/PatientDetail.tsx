@@ -223,9 +223,9 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
                 {history.map((a) => (
                   <tr key={a.alert_id} className="align-top">
                     <td className="px-4 py-3 whitespace-nowrap tabular-nums">{clockTime(a.created_at)}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{formatScore(a.score)}</td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">{a.request ? '–' : formatScore(a.score)}</td>
                     <td className="max-w-[360px] px-4 py-3">{a.explanation}</td>
-                    <td className="px-4 py-3 text-secondary">{a.confirmed === 'yes' ? 'Answered yes' : CONFIRMATION_LABEL[a.confirmed]}</td>
+                    <td className="px-4 py-3 text-secondary">{a.request?.need === 'hand' ? 'Raised a hand' : a.request ? 'Asked on the help board' : a.confirmed === 'yes' ? 'Answered yes' : CONFIRMATION_LABEL[a.confirmed]}</td>
                     <td className="px-4 py-3">
                       {a.status === 'open' ? (
                         <span className="inline-flex h-7 items-center rounded-md bg-pain px-2.5 text-sm font-semibold text-on-pain">Waiting</span>
@@ -239,7 +239,7 @@ export function PatientDetail({ patientId, state, backend, now, onAck, onOutcome
                     <td className="w-[230px] px-4 py-3">
                       {a.outcome ? (
                         <span className={a.outcome === 'real_pain' ? 'font-semibold' : 'text-secondary'}>{OUTCOME_LABEL[a.outcome]}</span>
-                      ) : a.status === 'open' ? (
+                      ) : a.status === 'open' || a.request ? (
                         <span className="text-muted">–</span>
                       ) : (
                         <OutcomeControl size="sm" patientName={patient.name} onOutcome={(o) => onOutcome(a.alert_id, o)} />

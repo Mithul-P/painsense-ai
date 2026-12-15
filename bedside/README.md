@@ -165,7 +165,9 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `alert.windowMs` | 20 000 | The high seconds are added up over this long, because pain comes in waves |
 | `alert.sustainMs` | 500 | The score must be ≥ 5.5 for this long in total (within 20 s) before alerting |
 | `alert.severeThreshold` / `severeSustainMs` | 8 / 500 | Severe pain may have its own, shorter time |
-| `alert.cooldownMs` | 60 000 | One minute without a new alert after one is sent |
+| `alert.cooldownMs` | 60 000 | While the score stays high, the nurse is called again after one minute |
+| `alert.releaseBelow` | 5 | Below this the alert is over, and the next rise above 5.5 is a new one |
+| `hand.holdMs` | 1000 | A hand held up this long calls the nurse |
 | `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
 | `face.deadZone` | 0.05, nose 0.03 | Rise above neutral that is ignored |
 | `face.fullScaleDelta` | brow 0.35, eyes 0.3, nose 0.15, lip 0.3, mouth 0.35 | Rise (after `deadZone`) that counts as full. Each sign has its own number because a real face moves some much less than others. Starting values: check them on real faces with the "highest rise" line of `?debug=1` |
@@ -197,7 +199,8 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `src/config.ts` | **Every threshold and timing**, in one place |
 | `src/types.ts` | TypeScript versions of the contract's messages and the reason-code lists |
 | `src/fusion.ts` | The score formula, reason picking, the 3 s smoother, and the cue-combining rule. Pure functions |
-| `src/alertRule.ts` | "≥ 5.5 for half a second, then one minute cooldown" |
+| `src/alertRule.ts` | "≥ 5.5 for half a second; new alert after the score was below 5, or after one minute" |
+| `src/helpBoard.ts` | The help board and the body map |
 | `src/blink.ts` | Deliberate-blink counter and the yes / no-response decision |
 | `src/faceScore.ts` | Blendshapes → five face cues; the neutral-face baseline |
 | `src/bodyScore.ts` | Pose points → restlessness, guarding, rocking |

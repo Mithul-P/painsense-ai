@@ -102,6 +102,12 @@ The phone does not wait for the blink check: the caregiver is told first, and th
 
 Response `201`: the created **Alert** (see below).
 
+### `POST /api/requests`: the patient asks for something
+```json
+{ "request_id": "0b8e1a52-6d0f-4a0e-9d0c-3f6a5b7c8d9e", "patient_id": "bed-01", "need": "pain", "place": "belly" }
+```
+`need` is `water`, `position`, `pain`, `temperature`, `toilet`, `nurse`, or `hand` (the camera saw a raised hand). `place` is only for `pain`: `head`, `chest`, `belly`, `arms`, `legs`, `back` or `unsure`. The answer is an **Alert** with `request: { "need", "place" }`, score 0 and no signals, because nothing was detected. `request` is `null` for a pain alert. Sending the same `request_id` again returns the same alert. Such an alert gets no outcome and is left out of the shift note and the training export.
+
 ### `POST /api/alerts/{alert_id}/confirmation`: the patient's answer
 ```json
 { "confirmed": "yes" }

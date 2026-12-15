@@ -33,6 +33,13 @@ export const BLINK_HINT: Record<Language, string> = {
   hi: "धीरे-धीरे दो बार पलकें झपकाइए",
 };
 
+/** Shown and said when the camera saw a raised hand. */
+export const HAND_TEXT: Record<Language, string> = {
+  en: "I saw your hand. A nurse is being called.",
+  ta: "உங்கள் கையைப் பார்த்தேன். செவிலியர் அழைக்கப்படுகிறார்.",
+  hi: "आपका हाथ दिख गया। नर्स को बुलाया जा रहा है।",
+};
+
 export const REASON_LABEL: Record<ReasonCode, string> = {
   brow_lowering: "Brows pulled down",
   eye_tightening: "Eyes squeezed",

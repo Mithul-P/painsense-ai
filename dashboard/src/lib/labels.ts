@@ -1,4 +1,4 @@
-import type { Available, Condition, Confirmation, Language, Outcome } from '../types'
+import type { Available, Condition, Confirmation, Language, Need, Outcome, Place } from '../types'
 
 export const CONDITION_LABEL: Record<Condition, string> = {
   stroke: 'Stroke',
@@ -29,6 +29,26 @@ export function missingLabel(available?: Available): string | null {
   const unseen = !face && !body ? 'see the patient' : !face ? 'see the face' : !body ? 'see the body' : null
   if (unseen) return sound ? `The phone cannot ${unseen}` : `The phone cannot ${unseen} or hear any sound`
   return sound ? null : 'The phone cannot hear any sound'
+}
+
+export const NEED_LABEL: Record<Need, string> = {
+  water: 'Water',
+  position: 'Change position',
+  pain: 'Pain',
+  temperature: 'Too hot or too cold',
+  toilet: 'Toilet',
+  nurse: 'Wants a nurse',
+  hand: 'Hand raised',
+}
+
+export const PLACE_LABEL: Record<Place, string> = {
+  head: 'Head',
+  chest: 'Chest',
+  belly: 'Belly',
+  arms: 'Arms',
+  legs: 'Legs',
+  back: 'Back',
+  unsure: 'Not sure where',
 }
 
 export const OUTCOME_LABEL: Record<Outcome, string> = {

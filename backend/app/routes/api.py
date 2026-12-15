@@ -22,6 +22,7 @@ from ..models import (
     PainEvent,
     Patient,
     PatientMessage,
+    RequestBody,
     Signals,
     utc_now,
 )
@@ -192,7 +193,7 @@ async def patient_handover(
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {patient_id}")
     since = utc_now() - timedelta(hours=hours)
-    alerts = [a for a in await s.repo.list_alerts(patient_id=patient_id, limit=500) if a.created_at >= since]
+    alerts = [a for a in await s.repo.list_alerts(patient_id=patient_id, limit=500) if a.created_at >= since and not a.request]
     return await s.explainer.handover(patient, alerts, hours)
 
 
@@ -209,6 +210,16 @@ async def create_event(event: PainEvent, request: Request) -> Alert:
     if patient is None:
         raise HTTPException(status_code=404, detail=f"Unknown patient: {event.patient_id}")
     return await s.alerts.create(event, patient)
+
+
+@router.post("/requests", response_model=Alert, status_code=status.HTTP_201_CREATED, summary="The patient asks for something on the help board")
+async def create_request(body: RequestBody, request: Request) -> Alert:
+    own_patient_only(request, body.patient_id)
+    s = _state(request)
+    patient = await s.repo.get_patient(body.patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail=f"Unknown patient: {body.patient_id}")
+    return await s.alerts.request(body, patient)
 
 
 @router.get("/alerts", response_model=list[Alert], summary="Alerts, newest first")
@@ -236,6 +247,8 @@ async def confirm_alert(alert_id: str, body: ConfirmationRequest, request: Reque
 
 @router.post("/alerts/{alert_id}/outcome", response_model=Alert, summary="Was it real pain or a false alarm?")
 async def alert_outcome(alert_id: str, body: OutcomeRequest, request: Request) -> Alert:
+    if _found(await _state(request).repo.get_alert(alert_id), alert_id).request:
+        raise HTTPException(409, "The patient asked for this, so it cannot be a false alarm")
     return _found(await _state(request).alerts.record_outcome(alert_id, body.outcome), alert_id)
 
 

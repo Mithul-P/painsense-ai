@@ -23,9 +23,12 @@ from ..models import (
     AlertExplanationMessage,
     AlertMessage,
     AlertUpdateMessage,
+    CareRequest,
     HelpComingMessage,
     PainEvent,
     Patient,
+    RequestBody,
+    Signals,
     utc_now,
 )
 from ..storage import Repository
@@ -78,6 +81,35 @@ class AlertService:
         async with _locked(self._creating, event.event_id):
             existing = await self.repo.get_alert(event.event_id)
             return existing or await self._create(event, patient, event.event_id)
+
+    async def request(self, body: RequestBody, patient: Patient) -> Alert:
+        """The patient asked for something on the help board. No score, no Gemini and no ElevenLabs:
+        the card is there at once, and the dashboard reads it out with the browser's own voice."""
+        async with _locked(self._creating, body.request_id):
+            if existing := await self.repo.get_alert(body.request_id):
+                return existing
+            alert = Alert(
+                alert_id=body.request_id,
+                patient_id=patient.patient_id,
+                created_at=utc_now(),
+                score=0,
+                signals=Signals(face=0, body=0, sound=0),
+                reasons=[],
+                duration_s=0,
+                confirmed="yes",
+                explanation=phrases.care_request(body.need, body.place, "en"),
+                explanation_local=phrases.care_request(body.need, body.place, patient.language),
+                language=patient.language,
+                audio_url=None,
+                status="open",
+                acked_at=None,
+                acked_by=None,
+                request=CareRequest(need=body.need, place=body.place),
+            )
+            await self.repo.save_alert(alert)
+        sent = await self.manager.broadcast(AlertMessage(alert=alert))
+        log.info("Request %s from %s: %s (sent to %d dashboards)", alert.alert_id[:8], patient.patient_id, body.need, sent)
+        return alert
 
     def spoken_text(self, patient: Patient, explanation: Explanation) -> tuple[str, str]:
         """What the voice clip says, and its language. The bed comes first, so the caregiver

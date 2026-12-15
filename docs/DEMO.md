@@ -33,7 +33,9 @@ If the backend won't start, press **Look around with sample patients** on the si
 
 ## Numbers you can quote
 
-- **Rule:** the score (averaged over 3 seconds) reaches 5.5, and the alert goes out half a second later. After an alert there is no new one for one minute.
+- **Rule:** the score (averaged over 3 seconds) reaches 5.5, and the alert goes out half a second later. It goes out again every time the score has fallen below 5 and passes 5.5 once more. While the score stays high, it comes again after one minute.
+- **Raised hand:** a hand held up beside the head for one second calls the nurse, whatever the score.
+- **Help board ("Ask for help"):** the patient asks for water, the toilet or a nurse, or shows on a body map where it hurts, by touch or with slow blinks. Idea: Maheendran.
 - **Rule met → alert on the nurse's screen:** well under a second without voice. With ElevenLabs the voice clip gets at most 2.5 seconds; after that the alert goes out and the browser reads it.
 - **The question never delays the alert.** The patient has 8 seconds to answer after the question.
 - **False alarms from a single grimace:** none in the demo, by the rule above.

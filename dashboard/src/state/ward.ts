@@ -216,11 +216,14 @@ export function wardReducer(state: WardState, action: WardAction): WardState {
 
 // ---- selectors ----
 
-/** Open alerts, oldest first: the one waiting longest is handled first. */
+/** Water or the toilet is a wish. Pain and a raised hand go first. */
+export const isWish = (a: Alert) => Boolean(a.request && a.request.need !== 'pain' && a.request.need !== 'hand')
+
+/** Open alerts: pain before wishes, and in each the one waiting longest first. */
 export function openAlerts(state: WardState): Alert[] {
   return Object.values(state.alerts)
     .filter((a) => a.status === 'open')
-    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .sort((a, b) => Number(isWish(a)) - Number(isWish(b)) || Date.parse(a.created_at) - Date.parse(b.created_at))
 }
 
 const newestAckFirst = (a: Alert, b: Alert) =>

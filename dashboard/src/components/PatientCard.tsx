@@ -1,8 +1,8 @@
 import { BellRing } from 'lucide-react'
 import { patientHref } from '../hooks/useHashRoute'
-import { CONDITION_LABEL } from '../lib/labels'
+import { CONDITION_LABEL, NEED_LABEL } from '../lib/labels'
 import { since } from '../lib/time'
-import { connectivity, type PatientLive } from '../state/ward'
+import { isWish, connectivity, type PatientLive } from '../state/ward'
 import type { Alert } from '../types'
 import { BedsideStatus } from './BedsideStatus'
 import { MissingSenses, nothingSensed } from './MissingSenses'
@@ -29,15 +29,15 @@ export function PatientCard({ live, alert, now }: Props) {
   return (
     <a
       href={patientHref(patient.patient_id)}
-      aria-label={`${patient.name}, ${patient.bed}${alert ? ', open pain alert' : ''}. Open details`}
+      aria-label={`${patient.name}, ${patient.bed}${alert ? alert.request ? ', asked for help' : ', open pain alert' : ''}. Open details`}
       className={`flex flex-col overflow-hidden rounded-2xl bg-card transition-shadow duration-150 ${
-        alert ? 'ring-[3px] ring-pain' : 'ring-1 ring-line hover:ring-2 hover:ring-accent-text'
+        alert ? `ring-[3px] ${isWish(alert) ? 'ring-bar' : 'ring-pain'}` : 'ring-1 ring-line hover:ring-2 hover:ring-accent-text'
       }`}
     >
       {alert && (
-        <p className="flex items-center justify-between gap-3 bg-pain px-5 py-2 text-[15px] font-semibold text-on-pain">
+        <p className={`flex items-center justify-between gap-3 px-5 py-2 text-[15px] font-semibold ${isWish(alert) ? 'bg-bar text-on-bar' : 'bg-pain text-on-pain'}`}>
           <span className="inline-flex items-center gap-2">
-            <BellRing size={18} strokeWidth={2} aria-hidden="true" /> Needs help
+            <BellRing size={18} strokeWidth={2} aria-hidden="true" /> {alert.request?.need === 'hand' ? 'Hand raised' : alert.request ? `Asks: ${NEED_LABEL[alert.request.need]}` : 'Needs help'}
           </span>
           <span className="tabular-nums">{since(alert.created_at, now)}</span>
         </p>

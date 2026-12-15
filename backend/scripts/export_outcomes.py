@@ -36,7 +36,7 @@ async def main() -> None:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
     repo = await create_repository(get_settings())
-    rows = [training_row(a) for a in await repo.list_alerts(limit=100_000) if a.outcome and not a.practice]
+    rows = [training_row(a) for a in await repo.list_alerts(limit=100_000) if a.outcome and not a.practice and not a.request]
     if not rows:
         raise SystemExit("No nurse has answered Real pain or False alarm yet.")
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -239,6 +239,20 @@
         "practice": {
           "type": "boolean"
         },
+        "request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["need", "place"],
+              "properties": {
+                "need": { "enum": ["water", "position", "pain", "temperature", "toilet", "nurse", "hand"] },
+                "place": { "enum": ["head", "chest", "belly", "arms", "legs", "back", "unsure", null] }
+              },
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
         "explanation_local": {
           "type": "string"
         },

@@ -70,6 +70,14 @@
         </section>
       </div>
 
+      <section class="step ask-help">
+        <div>
+          <h2>Help board</h2>
+          <p>The patient asks for water, the toilet or a nurse, or shows where it hurts. It works without the camera.</p>
+        </div>
+        <button class="quiet strong" id="board-setup" disabled>Open the help board</button>
+      </section>
+
       <footer class="setup-foot">
         <label class="check consent"><input type="checkbox" id="consent" /> The patient, or their family, agreed to the camera and microphone</label>
         <p class="start-note" id="start-note" role="status"></p>
@@ -86,6 +94,7 @@
           <span id="patient-bed"></span>
         </div>
         <span class="net" id="backend" role="status"></span>
+        <button class="quiet strong" id="board-watch">Ask for help</button>
         <button class="quiet" id="dim-btn">Dim screen</button>
         <button class="quiet" id="stop-btn">Stop</button>
       </header>
@@ -163,6 +172,29 @@
       <button class="quiet" id="login-back" type="button" hidden>Back</button>
       <p class="private">Video and sound are checked on this phone and never leave it.</p>
     </form>
+
+    <!-- The help board: the patient asks for something. The pain question opens on top of it. -->
+    <section class="board" id="board" aria-labelledby="board-title" hidden>
+      <div class="board-top">
+        <button class="quiet" id="board-eyes"></button>
+        <button class="quiet" id="board-close"></button>
+      </div>
+      <h1 id="board-title" aria-live="polite"></h1>
+      <p class="board-picked" id="board-picked"></p>
+      <div class="board-main">
+        <svg id="board-body" viewBox="0 0 220 220" aria-hidden="true" hidden>
+          <circle data-place="head" cx="60" cy="24" r="18" />
+          <path data-place="chest" d="M38 48h44v36H38z" />
+          <path data-place="belly" d="M38 88h44v34H38z" />
+          <g data-place="arms"><rect x="18" y="48" width="16" height="76" rx="8" /><rect x="86" y="48" width="16" height="76" rx="8" /></g>
+          <g data-place="legs"><rect x="38" y="126" width="20" height="86" rx="9" /><rect x="62" y="126" width="20" height="86" rx="9" /></g>
+          <g class="from-behind"><circle cx="166" cy="24" r="18" /><rect x="124" y="48" width="16" height="76" rx="8" /><rect x="192" y="48" width="16" height="76" rx="8" /><rect x="144" y="126" width="20" height="86" rx="9" /><rect x="168" y="126" width="20" height="86" rx="9" /></g>
+          <path data-place="back" d="M144 48h44v74H144z" />
+        </svg>
+        <div class="board-choices" id="board-choices"></div>
+      </div>
+      <p class="board-hint" id="board-hint"></p>
+    </section>
 
     <!-- The question to the patient. The nurse is being called at the same time. -->
     <div class="ask" id="ask" hidden>

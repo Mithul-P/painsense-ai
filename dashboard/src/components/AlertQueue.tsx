@@ -24,12 +24,12 @@ export function AlertQueue({ open, unanswered, acked, patientFor, now, onAck, on
     <div className="flex flex-col gap-8">
       {/* Screen readers hear new alerts as they arrive. */}
       <div aria-live="assertive" className="sr-only">
-        {open.length ? `${open.length} open pain alert${open.length > 1 ? 's' : ''}. Longest wait: ${name(open[0])}` : ''}
+        {open.length ? `${open.length} open alert${open.length > 1 ? 's' : ''}. First: ${name(open[0])}` : ''}
       </div>
 
       <section aria-labelledby="queue-title" className="flex flex-col gap-4">
         <h2 id="queue-title" className="text-xl leading-7 font-semibold">
-          {open.length > 1 ? 'Needs help, longest wait first' : 'Needs help'}
+          {open.length > 1 ? 'Needs help, pain first' : 'Needs help'}
         </h2>
         {open.length === 0 ? (
           <p className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">Nobody right now. A new alert appears here and is read aloud.</p>

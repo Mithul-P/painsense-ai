@@ -49,7 +49,7 @@ score         = the highest of the three, smoothed over 3 s
 
 Rules come first because every alert can be explained ("brow lowering + groaning for 40 s"), and nurses trust an explanation more than a bare number. The trained classifier (Part 5) replaces the fixed weights later.
 
-**Alert rule:** the alert goes out as soon as the smoothed score (the average of 3 seconds) has been ≥ 5.5 for half a second, then nothing new for one minute. A ward that wants fewer alerts can ask for more seconds in `bedside/src/config.ts`; they are added up over the last 20 seconds, because pain comes in waves.
+**Alert rule:** the alert goes out as soon as the smoothed score (the average of 3 seconds) has been ≥ 5.5 for half a second, and again every time it has fallen below 5 and rises above 5.5. While it stays high, the nurse is called again after one minute. A hand held up for one second calls the nurse too. A ward that wants fewer alerts can ask for more seconds in `bedside/src/config.ts`; they are added up over the last 20 seconds, because pain comes in waves.
 
 **Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then asks "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no." in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
 

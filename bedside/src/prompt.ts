@@ -60,7 +60,7 @@ export async function playHelpComing(ctx: AudioContext | null, base: string, m: 
   return speak(m.text, m.language);
 }
 
-function speak(text: string, language: Language): Promise<VoiceUsed> {
+export function speak(text: string, language: Language): Promise<VoiceUsed> {
   return new Promise((resolve) => {
     if (!("speechSynthesis" in window)) return void setTimeout(() => resolve("none"), 3000);
     const u = new SpeechSynthesisUtterance(text);

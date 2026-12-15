@@ -9,7 +9,7 @@ import { CONFIG } from "./config";
 import type { Answer } from "./types";
 import { clamp01, TimeWindow } from "./util";
 
-type BlinkConfig = typeof CONFIG.blink;
+type BlinkConfig = Record<keyof typeof CONFIG.blink, number>;
 
 export class BlinkCounter {
   private closedSince: number | null = null;

@@ -65,6 +65,15 @@ export interface Alert {
   outcome_at: Timestamp | null
   /** Made with the "Try the alert" button on the phone, not by a patient. */
   practice?: boolean
+  /** Set when the patient asked for something on the help board. Then nothing was detected. */
+  request?: CareRequest | null
+}
+
+export type Need = 'water' | 'position' | 'pain' | 'temperature' | 'toilet' | 'nurse' | 'hand'
+export type Place = 'head' | 'chest' | 'belly' | 'arms' | 'legs' | 'back' | 'unsure'
+export interface CareRequest {
+  need: Need
+  place: Place | null
 }
 
 // ---- WebSocket /ws/dashboard messages ----

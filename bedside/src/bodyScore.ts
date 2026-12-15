@@ -45,6 +45,43 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const visible = (p: Point | undefined) => !!p && (p.visibility ?? 1) >= 0.5;
 
+/** One hand is held up: above the shoulder, the forearm pointing up, and not touching the head. */
+export function handUp(pts: Point[]): boolean {
+  const [nose, ls, rs] = [pts[POSE.nose], pts[POSE.leftShoulder], pts[POSE.rightShoulder]];
+  if (![nose, ls, rs].every(visible)) return false;
+  const width = Math.max(dist(ls, rs), 0.02);
+  return (
+    [
+      [ls, pts[POSE.leftElbow], pts[POSE.leftWrist]],
+      [rs, pts[POSE.rightElbow], pts[POSE.rightWrist]],
+    ] as const
+  ).some(([shoulder, elbow, wrist]) => {
+    if (!visible(wrist) || wrist.y > shoulder.y - 0.25 * width) return false;
+    if (visible(elbow) && wrist.y > elbow.y - 0.3 * width) return false;
+    return dist(wrist, nose) > 0.55 * width; // scratching the face is not a call
+  });
+}
+
+/** Turns a raised hand into one call, however long it stays up. */
+export class HandRaise {
+  private since: number | null = null;
+  private seenAt = -Infinity;
+  private called = false;
+
+  /** True on the one picture where the hand has been up long enough. */
+  feed(pts: Point[], t: number): boolean {
+    if (handUp(pts)) {
+      if (this.since === null || t - this.seenAt > 700) this.since = t;
+      this.seenAt = t;
+      if (this.called || t - this.since < CONFIG.hand.holdMs) return false;
+      this.called = true;
+      return true;
+    }
+    if (t - this.seenAt > CONFIG.hand.lowerMs) this.called = false;
+    return false;
+  }
+}
+
 export class BodyAnalyzer {
   private frames: TimeWindow<Frame>;
   private torsoHistory: TimeWindow<Point>;
