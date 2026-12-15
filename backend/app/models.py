@@ -135,9 +135,26 @@ class Alert(ContractModel):
     status: AlertStatus
     acked_at: Timestamp | None
     acked_by: str | None
+    source: Literal["patient_request"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    need: Literal["water", "position", "discomfort", "temperature", "restroom", "caregiver"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    location: Literal["head", "chest", "abdomen", "arms", "legs", "back", "unsure"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    selection_method: Literal["blink", "touch", "assisted"] | None = Field(default=None, exclude_if=lambda value: value is None)
     feedback: Literal["supported", "false_alarm", "uncertain"] | None = Field(default=None, exclude_if=lambda value: value is None)
     feedback_by: str | None = Field(default=None, exclude_if=lambda value: value is None)
     feedback_at: Timestamp | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+Need = Literal["water", "position", "discomfort", "temperature", "restroom", "caregiver"]
+PainLocation = Literal["head", "chest", "abdomen", "arms", "legs", "back", "unsure"]
+SelectionMethod = Literal["blink", "touch", "assisted"]
+
+
+class AssistanceRequest(ContractModel):
+    patient_id: PatientId
+    request_id: Annotated[str, Field(pattern=r"^[0-9a-fA-F-]{36}$")]
+    need: Need
+    location: PainLocation | None = None
+    selection_method: SelectionMethod
 
 
 class AckRequest(ContractModel):
