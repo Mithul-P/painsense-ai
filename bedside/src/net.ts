@@ -2,7 +2,6 @@
 // so every call here fails quietly and reports "offline" instead of throwing.
 
 import { CONFIG } from "./config";
-import mockPatients from "./data/patients.json";
 import type { PainEvent, Patient, Tick } from "./types";
 
 /**
@@ -30,7 +29,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
-/** Patient list from the backend, or the bundled copy of shared/mock/patients.json. */
+/** Patient list from the authenticated backend; never substitutes mock patients. */
 export async function loadPatients(base: string): Promise<{ patients: Patient[]; fromBackend: boolean }> {
   try {
     const res = await fetchWithTimeout(`${base}/api/patients`);
@@ -38,7 +37,7 @@ export async function loadPatients(base: string): Promise<{ patients: Patient[];
   } catch {
     /* offline: fall through */
   }
-  return { patients: mockPatients as Patient[], fromBackend: false };
+  return { patients: [], fromBackend: false };
 }
 
 /** The spoken question as audio bytes, or null when the backend has no voice (204) or is down. */
