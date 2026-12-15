@@ -99,7 +99,8 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
                                ("GET", "/api/patients"), ("GET", "/api/tts/prompt"),
                                ("POST", "/api/events"), ("GET", "/api/fusion/model")}
                     is_confirmation = request.method == "POST" and path.startswith("/api/events/") and path.endswith("/confirmation")
-                    if (request.method, path) not in allowed and not is_confirmation:
+                    is_receipt = request.method == "GET" and path == f"/api/patients/{user['patient_id']}/care-receipt"
+                    if (request.method, path) not in allowed and not is_confirmation and not is_receipt:
                         return JSONResponse({"detail": "Caregiver access required"}, status_code=403)
         response = await call_next(request)
         if path.startswith("/api/"):
