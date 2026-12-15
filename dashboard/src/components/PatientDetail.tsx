@@ -32,6 +32,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
   const live = state.patients[patientId]
   const [history, setHistory] = useState<Alert[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   // Refetch the history whenever an alert for this patient appears or is acked.
   const alertKey = Object.values(state.alerts)
@@ -41,15 +42,19 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
 
   useEffect(() => {
     let cancelled = false
+    let expired = false
     setError(null)
+    const timer = window.setTimeout(() => { expired = true; if (!cancelled) setError('Care requests could not be retrieved. Check your connection and try again.') }, 10000)
     backend
       .getAlerts({ patient_id: patientId, limit: 50 })
-      .then((rows) => !cancelled && setHistory(rows))
-      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load alerts'))
+      .then((rows) => { if (!cancelled && !expired) setHistory(rows) })
+      .catch(() => { if (!cancelled && !expired) setError('Care requests could not be retrieved. Check your connection and try again.') })
+      .finally(() => window.clearTimeout(timer))
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
-  }, [backend, patientId, alertKey])
+  }, [backend, patientId, alertKey, attempt])
 
   // Chart only needs a point per second; window it to the last 10 minutes.
   const points = useMemo(() => (live ? live.history.filter((p) => p.t >= now - HISTORY_MS) : []), [live, now])
@@ -121,9 +126,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
           )}
         </div>
         {error ? (
-          <p role="alert" className="rounded-2xl bg-card p-5 text-secondary ring-1 ring-line">
-            Could not load alert history: {error}
-          </p>
+          <div role="alert" className="rounded-xl bg-card p-5 text-secondary ring-1 ring-line"><p>{error}</p><button className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-sm text-primary" onClick={() => setAttempt(a=>a+1)}>Try again</button></div>
         ) : history === null ? (
           <p className="text-secondary">Retrieving care requests…</p>
         ) : history.length === 0 ? (
