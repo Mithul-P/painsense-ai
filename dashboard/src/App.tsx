@@ -2,6 +2,7 @@ import { Activity, BellRing, HeartPulse, ShieldCheck, Users, Timer } from 'lucid
 import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { AuthGate, type User } from './components/AuthGate'
+import { IntegrationPanel } from './components/IntegrationPanel'
 import { PatientRegistration } from './components/PatientRegistration'
 import { AlertQueue } from './components/AlertQueue'
 import { Header } from './components/Header'
@@ -103,6 +104,7 @@ function WardApp({ user, logout }: { user: User; logout: () => Promise<void> }) 
           <AlertQueue open={open} acked={acked} patientFor={patientFor} now={now} onAck={(id) => ack(id, user.name)} />
         </aside>
         </div>
+        {!patientId && mode.kind === 'live' && <IntegrationPanel />}
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line py-4 text-xs text-muted">
           <span>PainSense AI · Hack Nexus · Caregiver decision support</span>
           <span>Experimental cue score, not a diagnosis. A low score does not rule out pain.</span>
