@@ -54,6 +54,9 @@ export interface Alert {
   status: AlertStatus
   acked_at: Timestamp | null
   acked_by: string | null
+  feedback?: "supported" | "false_alarm" | "uncertain"
+  feedback_by?: string
+  feedback_at?: Timestamp
 }
 
 // ---- WebSocket /ws/dashboard messages ----
