@@ -5,6 +5,7 @@
 //   ?debug=1          draw face/pose landmarks on the video and show raw cue values
 //   ?camera=back      use the back camera instead of the front one
 
+import { CommunicationBoard } from "./communication";
 import { attachTrainingCapture } from "./trainingCapture";
 import { ObservationWindow, type Assessment } from "./assessment";
 import { BlinkCounter, decideConfirmation } from "./blink";
@@ -142,6 +143,7 @@ let lastFace: FaceLandmarkerResult | null = null;
 let lastPose: PoseLandmarkerResult | null = null;
 let frameCount = 0;
 let fps = 0;
+const communication = new CommunicationBoard(BACKEND,()=>PATIENT_ID,()=>language,()=>!stopped && !!vision && phase!=="starting" && phase!=="asking");
 
 // ----- startup -----
 async function init(): Promise<void> {
@@ -184,10 +186,12 @@ async function init(): Promise<void> {
       if (p) {
         language = p.language;
         ui.patient.textContent = p.name + " · " + p.bed + " · " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
+        $("communication-ready").hidden = false;
         $("ready-patient").hidden = false;
         $("ready-patient").textContent = p.name + " · Bed " + p.bed + " · " + ({en:"English",ta:"Tamil",hi:"Hindi"}[language]);
         ui.startNote.textContent = "";
       } else {
+        $("communication-ready").hidden = true;
         $("ready-patient").hidden = true;
         ui.patient.textContent = "No patient selected";
         ui.startNote.textContent = patients.length ? "Choose a registered patient." : "No patients registered. Add one on the caregiver dashboard and reload.";
@@ -214,7 +218,7 @@ async function init(): Promise<void> {
     } finally { submit.disabled = false; }
   };
   logout.onclick = async () => {
-    stopped = true; sound.stop();
+    stopped = true; communication.destroy(); sound.stop();
     activeStream?.getTracks().forEach(t => t.stop());
     monitoringSocket?.close();
     try {
@@ -359,8 +363,9 @@ function frameLoop(overlay: Overlay | null): void {
     // Never calibrate away a persistent expression during the initial observation.
     const combined = Object.fromEntries(FACE_REASONS.map(k => [k,Math.max(raw[k]*.75, calibrated?.[k]??0)])) as Record<FaceReason,number>;
     faceCueHistory.push(now, combined);
+    communication.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now);
     if (listeningForBlinks && blinks.feed(shapes["eyeBlinkLeft"] ?? 0, shapes["eyeBlinkRight"] ?? 0, now)) renderBlinks();
-  }
+  } else communication.faceMissing();
 
   if (frameCount % CONFIG.body.poseEveryNFrames === 0) {
     lastPose = vision.pose.detectForVideo(video, now);
@@ -380,14 +385,14 @@ function scoreLoop(): void {
   const faceCues: Cues = {};
   for (const k of FACE_REASONS) faceCues[k] = mean(faceFrames.map((f) => f[k]));
   // No face frames in the window = no face in view; fusion then leans on body and sound.
-  const faceVisible = faceFrames.length > 0 && Boolean(lastFace?.faceLandmarks?.length) && now - lastFrameAt < 1000;
+  const faceVisible = !communication.scanning && faceFrames.length > 0 && Boolean(lastFace?.faceLandmarks?.length) && now - lastFrameAt < 1000;
   const face = faceVisible ? faceSignal(faceCues) : 0;
 
   const bodyCues = body.cues(now);
   const bodySig = body.signal(now);
 
   // Ignore a sound result older than 2 s (e.g. the mic stopped).
-  const soundFresh = soundReady && now - sound.latest.at < 2000;
+  const soundFresh = !communication.speaking && soundReady && now - sound.latest.at < 2000;
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
@@ -430,11 +435,12 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
   phase = "asking";
   observation.reset();
   const id = crypto.randomUUID();
+  const boardActive=communication.active;
   receiptId=id; receiptAcknowledged=false; receiptFailures=0;
   $("care-receipt").hidden=true;
   const event = buildPainEvent(PATIENT_ID,new Date(),assessment.score,assessment.signals,sortReasons(assessment.reasons),assessment.duration,"pending");
   ui.askText.textContent = PROMPT_TEXT[language];
-  ui.ask.hidden = false;
+  ui.ask.hidden = boardActive;
   blinks.reset();
   renderBlinks();
   $("voice-status").textContent = "Preparing your care question…";
@@ -445,6 +451,13 @@ async function confirmAndAlert(assessment: Assessment): Promise<void> {
     .then(ok=>{ $("alert-delivery").textContent=ok?"Care request recorded.":"Delivery not confirmed. Contact the care team directly if needed."; void syncCareReceipt(); return ok; });
   let confirmed: "yes"|"no_response" = "no_response";
   try {
+    if(boardActive){
+      const ok=await delivery;
+      if(ok && !stopped)await submitConfirmation(BACKEND,id,"no_response");
+      statusNote=ok?"care request recorded; communication board in use":"care request delivery not confirmed";
+      if(!ok)lastAlertAt=-Infinity;
+      return;
+    }
     const voice = await playPrompt(audioCtx,BACKEND,PATIENT_ID,language);
     $("voice-status").textContent = voice==="elevenlabs" ? "Personalized voice · blink twice for yes" : voice==="browser" ? "Device voice · blink twice for yes" : "Read the question above · voice unavailable";
     listeningForBlinks = true;
@@ -487,6 +500,7 @@ const sortReasons = (rs: ReasonCode[]): ReasonCode[] => ALL_REASONS.filter((r) =
 
 // ----- rendering -----
 function render(now: number): void {
+  $<HTMLButtonElement>("communication-open").disabled=inFlight;
   const s = lastAssessment?.score ?? 0;
   ui.score.textContent = lastAssessment && lastAssessment.status !== "uncertain" ? s.toFixed(1) : "—";
   ui.score.className = `score ${s >= CONFIG.alert.scoreThreshold ? "high" : s >= 3 ? "mid" : "low"}`;
