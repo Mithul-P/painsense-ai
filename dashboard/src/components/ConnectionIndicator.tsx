@@ -7,15 +7,15 @@ export function ConnectionIndicator({ conn, now }: { conn: ConnectionState; now:
   let live = false
   switch (conn.kind) {
     case 'live':
-      label = 'Live'
+      label = 'Ward connected'
       live = true
       break
     case 'connecting':
-      label = 'Connecting'
+      label = 'Connecting to ward'
       break
     case 'reconnecting': {
       const s = Math.max(0, Math.ceil((conn.retryAt - now) / 1000))
-      label = s > 0 ? `Reconnecting in ${s} s` : 'Reconnecting'
+      label = s > 0 ? `Restoring ward connection in ${s} s` : 'Restoring ward connection'
       break
     }
     case 'mock':
