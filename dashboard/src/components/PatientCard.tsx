@@ -22,6 +22,9 @@ export function PatientCard({ live, alert, now }: Props) {
   const { patient, lastTick } = live
   const status = connectivity(live, now)
   const quiet = status !== 'online'
+  const outcome = !quiet ? lastTick?.assessment : undefined
+  const incomplete = outcome?.status === 'uncertain'
+  const visibleScore = !quiet && lastTick && !incomplete ? lastTick.score : null
 
   return (
     <a
@@ -35,7 +38,7 @@ export function PatientCard({ live, alert, now }: Props) {
       {alert && (
         <div className="flex h-10 items-center justify-between gap-3 bg-attention px-5 text-on-attention">
           <span className="inline-flex items-center gap-2 text-sm font-semibold">
-            <BellRing size={16} strokeWidth={2} aria-hidden="true" /> Pain alert
+            <BellRing size={16} strokeWidth={2} aria-hidden="true" /> Care review requested
           </span>
           <span className="font-mono text-sm tabular-nums">{since(alert.created_at, now)}</span>
         </div>
@@ -56,13 +59,17 @@ export function PatientCard({ live, alert, now }: Props) {
         </div>
 
         <div className={quiet ? 'opacity-50' : undefined}>
-          <ScoreGauge score={!quiet && lastTick ? lastTick.score : null} />
+          <ScoreGauge score={visibleScore} />
         </div>
 
+        <div className={`rounded-xl border p-3 text-sm ${outcome?.status === 'review' ? 'border-attention bg-attention-soft text-attention-text' : 'border-line bg-raised text-secondary'}`}>
+          <p className="font-semibold">{quiet ? 'No current observation' : outcome?.status === 'review' ? 'Possible discomfort · review' : incomplete ? 'Observation incomplete' : outcome?.status === 'low' ? 'No strong cues observed' : 'Awaiting completed observation'}</p>
+          <p className="mt-1 text-xs">{outcome ? '10-second assessment · ' + Math.round(outcome.coverage*100) + '% sample coverage' : 'Check bedside connection and patient positioning.'}</p>
+        </div>
         <div className="grid grid-cols-3 gap-2">
-          <Signal label="Face" value={!quiet ? lastTick?.signals.face : undefined} icon={<ScanFace size={15} />} />
-          <Signal label="Movement" value={!quiet ? lastTick?.signals.body : undefined} icon={<Activity size={15} />} />
-          <Signal label="Sound" value={!quiet ? lastTick?.signals.sound : undefined} icon={<AudioLines size={15} />} />
+          <Signal label="Face" value={!quiet && outcome?.available.face !== false ? lastTick?.signals.face : undefined} icon={<ScanFace size={15} />} />
+          <Signal label="Movement" value={!quiet && outcome?.available.body !== false ? lastTick?.signals.body : undefined} icon={<Activity size={15} />} />
+          <Signal label="Sound" value={!quiet && outcome?.available.sound !== false ? lastTick?.signals.sound : undefined} icon={<AudioLines size={15} />} />
         </div>
         <div className="min-h-[60px]">
           <Reasons codes={!quiet ? lastTick?.reasons ?? [] : []} empty={quiet ? 'No current readings' : lastTick ? 'No cues detected' : 'No readings yet'} />
