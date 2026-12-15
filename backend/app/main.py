@@ -97,7 +97,8 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
                 if user["role"] == "patient":
                     allowed = {("GET", "/api/auth/me"), ("POST", "/api/auth/logout"),
                                ("GET", "/api/patients"), ("GET", "/api/tts/prompt"),
-                               ("POST", "/api/events"), ("GET", "/api/fusion/model")}
+                               ("POST", "/api/events"), ("GET", "/api/fusion/model"),
+                               ("POST", "/api/assistance"), ("GET", "/api/communication/voice")}
                     is_confirmation = request.method == "POST" and path.startswith("/api/events/") and path.endswith("/confirmation")
                     is_receipt = request.method == "GET" and path == f"/api/patients/{user['patient_id']}/care-receipt"
                     if (request.method, path) not in allowed and not is_confirmation and not is_receipt:
