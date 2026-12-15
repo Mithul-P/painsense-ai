@@ -102,6 +102,8 @@ async function init(): Promise<void> {
   const consent = $<HTMLInputElement>("monitor-consent");
   const consentWrap = $("monitor-consent-wrap");
   const caregiverMode = $<HTMLInputElement>("caregiver-mode");
+  const switchAccount = $<HTMLButtonElement>("switch-account");
+  caregiverMode.onchange = () => { $("login-role-label").textContent = caregiverMode.checked ? "Caregiver login email" : "Patient login email"; };
   ui.startBtn.disabled = true;
   const showPatients = async () => {
     const { patients, fromBackend } = await loadPatients(BACKEND);
@@ -110,7 +112,8 @@ async function init(): Promise<void> {
       return;
     }
     loginForm.hidden = true;
-    try { const response = await fetch(BACKEND + "/api/fusion/model"); fusionModel = response.ok ? validateFusion(await response.json()) : null; } catch { fusionModel = null; }
+    switchAccount.hidden = false;
+    try { const response = await fetch(BACKEND + "/api/fusion/model", {credentials:"same-origin",signal:AbortSignal.timeout(4000)}); fusionModel = response.ok ? validateFusion(await response.json()) : null; } catch { fusionModel = null; }
     picker.hidden = patients.length === 1;
     consentWrap.hidden = false;
     consent.checked = false;
@@ -163,6 +166,7 @@ async function init(): Promise<void> {
     }
   };
   loginForm.hidden = false;
+  switchAccount.onclick = () => logout.click();
   try {
     const me = await fetch(BACKEND + "/api/auth/me");
     if (me.ok) await showPatients();
