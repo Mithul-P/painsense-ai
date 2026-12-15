@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     # Total time budget for creating an alert (explanation + voice), in seconds.
     alert_budget_s: float = 2.8
 
+    # Private, single-ward deployment; invite codes are supplied via environment.
+    auth_required: bool = True
+    registration_code: str = ""
+    session_secure: bool = True
+    demo_seed_patients: bool = False
+    use_memory_storage: bool = False
+    data_dir: Path = BACKEND_DIR / "data"
+
     audio_dir: Path = BACKEND_DIR / "audio_cache"
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"
 
@@ -52,7 +60,13 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        import os
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        name = os.getenv("CODESPACE_NAME")
+        domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN")
+        if name and domain:
+            origins.extend(f"https://{name}-{port}.{domain}" for port in (5173, 5174, 8000))
+        return origins
 
 
 @lru_cache
