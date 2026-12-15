@@ -6,12 +6,14 @@
 /ws/dashboard: a caregiver screen. Gets a snapshot first, then live messages.
 """
 
+import asyncio
 import json
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from ..auth import ws_authorized
 from ..models import BedsideStatusMessage, SnapshotMessage, Tick, utc_now
 
 log = logging.getLogger("painsense.ws")
@@ -26,6 +28,9 @@ CLOSE_UNKNOWN_PATIENT = 4404
 async def bedside_ws(websocket: WebSocket, patient_id: str):
     state = websocket.app.state
     manager = state.manager
+    if not await ws_authorized(websocket):
+        await websocket.close(code=4401)
+        return
     await websocket.accept()  # accept first, so the phone sees the close code below
     if await state.repo.get_patient(patient_id) is None:
         await websocket.close(code=CLOSE_UNKNOWN_PATIENT, reason=f"Unknown patient: {patient_id}")
@@ -37,7 +42,16 @@ async def bedside_ws(websocket: WebSocket, patient_id: str):
 
     try:
         while True:
-            text = await websocket.receive_text()
+            try:
+                text = await asyncio.wait_for(websocket.receive_text(), timeout=30)
+            except TimeoutError:
+                if not await ws_authorized(websocket):
+                    await websocket.close(code=4401)
+                    break
+                continue
+            if not await ws_authorized(websocket):
+                await websocket.close(code=4401)
+                break
             try:
                 data = json.loads(text)
                 tick = Tick.model_validate(data)
@@ -77,7 +91,13 @@ async def dashboard_ws(websocket: WebSocket):
     try:
         while True:
             # Dashboards send nothing in v1; reading just notices when they leave.
-            await websocket.receive_text()
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=15)
+            except TimeoutError:
+                pass
+            if not await ws_authorized(websocket):
+                await websocket.close(code=4401)
+                break
     except WebSocketDisconnect:
         pass
     finally:
