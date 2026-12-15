@@ -101,3 +101,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 
 .training-card{margin-top:20px}.training-consent{display:flex!important;align-items:flex-start;gap:8px!important}.training-consent input{width:auto!important}
 .training-actions{display:flex;flex-wrap:wrap;gap:8px}.training-actions button{background:var(--surface);border:1px solid var(--line);color:var(--deep);padding:10px 12px;border-radius:8px;font-weight:600}.training-actions button:hover{background:var(--soft)}
+
+/* Keep all hidden controls hidden, including grid-based forms and overlays. */
+[hidden]{display:none!important}
+.caregiver-toggle{display:flex!important;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin:12px 0;line-height:1.45}.caregiver-toggle input{width:18px!important;height:18px;flex:none;accent-color:var(--teal)}
+.start-intro{background:linear-gradient(145deg,#0d4e55,#0a7776 70%,#0d5e68)}.start-card{box-shadow:0 24px 80px #0d4e5526}.start-features{grid-template-columns:repeat(2,minmax(0,1fr))}.feature{padding:10px;border:1px solid var(--line);border-radius:12px}.start-content{padding:32px}.score-box{border-top:3px solid var(--teal)}
+@media(max-width:640px){.start-content{padding:20px}.start-features{grid-template-columns:1fr}}
