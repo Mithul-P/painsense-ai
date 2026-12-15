@@ -51,10 +51,8 @@ class Settings(BaseSettings):
     # Total time budget for creating an alert (explanation + voice), in seconds.
     alert_budget_s: float = 2.8
 
-    # Sign-in for nurses. New accounts need the ward's invite code; if none is set here, the
-    # backend makes one and keeps it in data/invite_code.txt.
+    # Sign-in for nurses. Anyone who can open the dashboard can create an account.
     auth_required: bool = True
-    registration_code: str = ""
     session_secure: bool = True
 
     # The sample patients (shared/mock/patients.json) the demo page plays. Off for a real ward.
@@ -72,7 +70,7 @@ class Settings(BaseSettings):
     seed_patients_path: Path = REPO_DIR / "shared" / "mock" / "patients.json"
 
     @field_validator(
-        "gemini_api_key", "elevenlabs_api_key", "adaption_api_key", "firebase_credentials", "registration_code", mode="before"
+        "gemini_api_key", "elevenlabs_api_key", "adaption_api_key", "firebase_credentials", mode="before"
     )
     @classmethod
     def _strip(cls, value: str | None) -> str:

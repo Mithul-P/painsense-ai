@@ -73,7 +73,7 @@ export function PatientAccount({ patientId, name }: { patientId: string; name: s
       {open && !account.email && (
         <form onSubmit={submit} className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
           <Field label="Email for this phone" name="email" type="email" required maxLength={254} autoFocus autoComplete="off" />
-          <Field label="Password" name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" hint="At least 12 characters" />
+          <Field label="Password" name="password" type="password" required minLength={6} maxLength={128} autoComplete="new-password" hint="At least 6 characters" />
           <div className="flex gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy}>
               {busy ? 'Saving' : 'Save sign-in'}

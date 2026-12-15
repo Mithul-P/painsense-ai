@@ -3,9 +3,8 @@
 ## First start
 
 1. Start the backend, the dashboard and the phone page (see the README).
-2. The backend makes an **invite code** on its first start and keeps it in `backend/data/invite_code.txt`. Set `REGISTRATION_CODE` in `backend/.env` to choose your own (at least 16 characters). Give it only to your team.
-3. Open the dashboard, choose **Create an account**, and use the invite code.
-4. Open the phone page, sign in with the same account and choose the patient.
+2. Open the dashboard and choose **Create an account**: your name, an email and a password of at least 6 characters. No invite code is needed, so anyone who can open the dashboard can sign up.
+3. Open the phone page, sign in with the same account and choose the patient.
 
 `backend/scripts/configure_live.py` asks for the Gemini, ElevenLabs and Adaption keys without showing them, and writes `backend/.env`. Never put keys in chat, in the web pages or in Git.
 

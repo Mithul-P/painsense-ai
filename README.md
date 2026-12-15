@@ -21,7 +21,7 @@ Team **Hack Nexus**, Rajalakshmi Engineering College. Unscripted HealthTech Buil
 - **Alerts in order of need:** bed, patient, the reason in plain words (in English and the patient's language), the patient's blink answer, and one Acknowledge button. Patient requests from SilentVoice show as such, without a score.
 - **Outcome after each alert:** "real pain" or "false alarm". These answers are the training data for improving the model later.
 - **Patient history and a shift handover note** for each patient.
-- **Sign-in for nurses** (with an invite code), **patient registration**, and an optional sign-in for each patient's phone that opens only that patient's page.
+- **Sign-in for nurses** (anyone can create an account; passwords of at least 6 characters), **patient registration**, and an optional sign-in for each patient's phone that opens only that patient's page.
 - **Demo page** (`#/demo`) that plays a full scenario without a phone, for presenting.
 
 **On the server** ([`backend/`](backend/))
@@ -89,7 +89,7 @@ npm run dev
 ```
 
 Copy `backend/.env.example` to `backend/.env` and fill in the keys you have; every key is optional.
-Open the dashboard and choose **Create an account**. The invite code is in `backend/data/invite_code.txt`.
+Open the dashboard and choose **Create an account** (name, email and a password of at least 6 characters).
 For a real phone use `npm run dev:https` in `bedside`: phone browsers allow the camera only on https.
 
 | Part | URL |

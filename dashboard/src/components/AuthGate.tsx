@@ -126,14 +126,11 @@ function SignIn({ offline, onUser, onSample }: { offline: boolean; onUser: (user
               name="password"
               type="password"
               required
-              minLength={12}
+              minLength={6}
               maxLength={128}
               autoComplete={creating ? 'new-password' : 'current-password'}
-              hint={creating && 'At least 12 characters'}
+              hint={creating && 'At least 6 characters'}
             />
-            {creating && (
-              <Field label="Invite code" name="invite_code" type="password" required autoComplete="off" hint="From the person who runs the backend: it is in backend/data/invite_code.txt" />
-            )}
             {error && (
               <p role="alert" className="text-[15px] font-medium text-pain-text">
                 {error}

@@ -8,10 +8,9 @@ from conftest import make_settings
 
 def test_patient_isolation(tmp_path):
     settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False,
-                             use_memory_storage=False, session_secure=False,
-                             registration_code="test-private-invite-code")
+                             use_memory_storage=False, session_secure=False)
     caregiver = {"email":"staff@example.test","password":"caregiver-demo-password",
-                 "name":"Caregiver","invite_code":"test-private-invite-code"}
+                 "name":"Caregiver"}
     credentials = {"email":"volunteer@example.test","password":"patient-demo-password"}
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/auth/register",json=caregiver).status_code == 201

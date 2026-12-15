@@ -10,11 +10,11 @@ from app.main import create_app
 from app.routes import ws
 from conftest import make_settings
 
-ACCOUNT = {"email":"caregiver@example.test", "password":"a-long-demo-password", "name":"Caregiver Test", "invite_code":"test-invite-code-only"}
+ACCOUNT = {"email":"caregiver@example.test", "password":"a-long-demo-password", "name":"Caregiver Test"}
 
 
 def test_live_auth_and_persistence(tmp_path):
-    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False, use_memory_storage=False, session_secure=False, registration_code=ACCOUNT["invite_code"])
+    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False, use_memory_storage=False, session_secure=False)
     with TestClient(create_app(settings)) as c:
         assert c.get("/api/patients").status_code == 401
         for path in ("/ws/dashboard", "/ws/bedside/bed-01"):
@@ -22,7 +22,6 @@ def test_live_auth_and_persistence(tmp_path):
                 with pytest.raises(WebSocketDisconnect) as closed:
                     ws.receive_json()
                 assert closed.value.code == 4401
-        assert c.post("/api/auth/register", json={**ACCOUNT, "invite_code":"wrong"}).status_code == 403
         assert c.post("/api/auth/register", json=ACCOUNT).status_code == 201
         assert c.get("/api/auth/me").json()["name"] == ACCOUNT["name"]
         assert c.get("/api/patients").json() == []
@@ -41,7 +40,7 @@ def test_live_auth_and_persistence(tmp_path):
 
 
 def live_app(tmp_path, **overrides):
-    values = dict(auth_required=True, use_memory_storage=False, registration_code=ACCOUNT["invite_code"])
+    values = dict(auth_required=True, use_memory_storage=False)
     return create_app(make_settings(tmp_path, **{**values, **overrides}))
 
 
@@ -94,12 +93,12 @@ def test_phone_on_the_wifi_address_can_sign_in(tmp_path):
         assert local.status_code == 200 and "Secure" not in local.headers["set-cookie"]
 
 
-def test_the_backend_makes_an_invite_code_when_none_is_set(tmp_path):
-    with TestClient(live_app(tmp_path, registration_code="")) as c:
-        code = (tmp_path / "data" / "invite_code.txt").read_text(encoding="utf-8").strip()
-        assert len(code) >= 16
-        assert c.post("/api/auth/register", json=ACCOUNT).status_code == 403
-        assert c.post("/api/auth/register", json={**ACCOUNT, "invite_code": code}).status_code == 201
+def test_anyone_can_sign_up_with_a_six_character_password(tmp_path):
+    with TestClient(live_app(tmp_path)) as c:
+        short = {**ACCOUNT, "password": "12345"}
+        assert c.post("/api/auth/register", json=short).status_code == 422
+        assert c.post("/api/auth/register", json={**ACCOUNT, "password": "123456"}).status_code == 201
+        assert not (tmp_path / "data" / "invite_code.txt").exists()
 
 
 def test_sign_in_can_be_switched_off(tmp_path):

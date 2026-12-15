@@ -7,7 +7,6 @@ from starlette.websockets import WebSocketDisconnect
 from app.main import create_app
 from conftest import make_settings
 
-CODE = "test-private-invite-code"
 NURSE = {"email": "nurse@example.test", "password": "nurse-demo-password"}
 PHONE = {"email": "phone@example.test", "password": "phone-demo-password"}
 EVENT = {"ts": "2026-12-15T00:00:00Z", "score": 7, "signals": {"face": 0.8, "body": 0.5, "sound": 0.7}, "reasons": ["brow_lowering"], "duration_s": 10, "confirmed": "pending"}
@@ -20,9 +19,9 @@ def closed_with(client, url):
 
 
 def test_patient_sees_only_the_own_phone_page(tmp_path):
-    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False, use_memory_storage=False, session_secure=False, registration_code=CODE)
+    settings = make_settings(tmp_path, auth_required=True, demo_seed_patients=False, use_memory_storage=False, session_secure=False)
     with TestClient(create_app(settings)) as client:
-        assert client.post("/api/auth/register", json={**NURSE, "name": "Nurse", "invite_code": CODE}).json()["role"] == "caregiver"
+        assert client.post("/api/auth/register", json={**NURSE, "name": "Nurse"}).json()["role"] == "caregiver"
         for bed in ("bed-a", "bed-b"):
             client.post("/api/patients", json={"patient_id": bed, "name": f"Patient {bed}", "bed": bed, "language": "en", "condition": "other"})
         account = "/api/patients/bed-a/account"

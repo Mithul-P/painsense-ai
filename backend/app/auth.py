@@ -1,4 +1,4 @@
-"""Invite-only shared-ward caregiver accounts and expiring server-side sessions.
+"""Open sign-up shared-ward caregiver accounts and expiring server-side sessions.
 A nurse can also make one sign-in per patient, which opens only that patient's own phone page.
 Single-deployment demo, not a multi-tenant clinical identity provider.
 """
@@ -31,12 +31,11 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 class Login(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=6, max_length=128)
 
 
 class Register(Login):
     name: str = Field(min_length=2, max_length=80)
-    invite_code: str = Field(min_length=1, max_length=256)
 
 
 def public_user(row) -> dict:
@@ -133,18 +132,6 @@ class Accounts:
                 db.execute("DELETE FROM sessions WHERE token=?", (digest(token),))
 
 
-def ward_invite_code(settings) -> str:
-    """REGISTRATION_CODE, or a code made once and kept in the private data folder."""
-    if settings.registration_code:
-        return settings.registration_code
-    path = settings.data_dir / "invite_code.txt"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(secrets.token_urlsafe(12) + "\n", encoding="utf-8")
-    log.info("The invite code for new nurse accounts is in %s", path)
-    return path.read_text(encoding="utf-8").strip()
-
-
 def origin_ok(connection) -> bool:
     origin = connection.headers.get("origin")
     if origin is None:
@@ -212,11 +199,7 @@ async def sign_in(request: Request, response: Response, user: dict):
 @router.post("/register", status_code=201)
 async def register(body: Register, request: Request, response: Response):
     throttle(request)
-    code = request.app.state.invite_code
-    if len(code) < 16:
-        raise HTTPException(503, "REGISTRATION_CODE in the backend settings is too short (at least 16 characters)")
-    if not hmac.compare_digest(body.invite_code.encode(), code.encode()):
-        raise HTTPException(403, "Invalid ward invitation code")
+    # Anyone who can open the dashboard may create a nurse account (no invite code).
     name = body.name.strip()
     if len(name) < 2:
         raise HTTPException(422, "Enter your name")

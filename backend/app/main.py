@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .auth import Accounts, origin_ok, patient_may, principal, router as auth_router, ward_invite_code
+from .auth import Accounts, origin_ok, patient_may, principal, router as auth_router
 from .config import REPO_DIR, Settings, get_settings
 from .connections import ConnectionManager
 from .routes import api, ws
@@ -40,7 +40,6 @@ def create_app(settings: Settings | None = None, *, voice_transport=None) -> Fas
     async def lifespan(app: FastAPI):
         app.state.settings = settings
         app.state.accounts = Accounts(settings.data_dir / "accounts.sqlite3")
-        app.state.invite_code = ward_invite_code(settings) if settings.auth_required else ""
         app.state.auth_attempts = {}
         app.state.integration_results = {}
         app.state.adaption_progress = {}
