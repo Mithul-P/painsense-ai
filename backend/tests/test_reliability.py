@@ -20,6 +20,7 @@ def test_operational_status(client, event):
         "elevenlabs_configured": False,
         "external_services_verified": False,
         "clinical_validation": False,
+        "verified_integrations": {},
     }
     alert = client.post("/api/events", json=event).json()
     assert client.get("/api/status").json()["open_alerts"] == 1
