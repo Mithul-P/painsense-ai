@@ -39,7 +39,7 @@ export interface Patient {
 }
 
 export interface AssessmentSummary {
-  status: 'review' | 'low' | 'uncertain'
+  status: 'review' | 'watch' | 'low' | 'uncertain'
   coverage: number
   available: {face:boolean; body:boolean; sound:boolean}
 }
