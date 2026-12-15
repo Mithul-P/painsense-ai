@@ -16,7 +16,7 @@ describe("levelled", () => {
   it("raises a faint sound, and leaves loud sound and silence alone", () => {
     expect(peakOf(levelled(tone(0.05)))).toBeCloseTo(0.5, 1);
     expect(peakOf(levelled(tone(0.8)))).toBeCloseTo(0.8, 1);
-    expect(peakOf(levelled(tone(0.002)))).toBeLessThan(0.003);
+    expect(peakOf(levelled(tone(0.001)))).toBeLessThan(0.0015);
   });
 });
 

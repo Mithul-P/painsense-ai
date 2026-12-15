@@ -110,8 +110,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .signal b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .track { height: 8px; background: var(--card); border-radius: 4px; overflow: hidden; }
 .track > div { height: 100%; width: 0; border-radius: 4px; background: #8fd0dc; transition: width 0.25s; }
-.reasons { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
-.reasons li { padding: 5px 11px; font-size: 14px; background: var(--raised); border-radius: 8px; }
+.signal small { grid-column: 2 / -1; margin-top: -8px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.live h2 { margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.live ol { display: grid; gap: 2px; min-height: 148px; align-content: start; }
+.live li { display: grid; grid-template-columns: 78px 52px 1fr; gap: 10px; padding: 2px 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.live li:first-child { color: var(--text); }
+.live time { font-variant-numeric: tabular-nums; }
+.live b { font-weight: 500; }
 .test-alert { align-self: flex-start; }
 .debug { margin: 0; padding: 10px; font-size: 11px; line-height: 1.4; background: #04171b; border-radius: 8px; color: var(--text-2); white-space: pre-wrap; }
 

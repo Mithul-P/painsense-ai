@@ -39,6 +39,28 @@ export const YAMNET_NUM_CLASSES = 521;
  *  sobbing to YAMNet, so when laughter is the stronger of the two it is not counted as pain. */
 const LAUGHTER = [13, 14, 15, 16, 17, 18];
 
+/** Ordinary sounds worth naming on the screen. They never count as pain. */
+const ORDINARY: [name: string, indices: number[]][] = [
+  ["Talking", [0, 1, 2, 3]],
+  ["Laughing", LAUGHTER],
+  ["Snoring", [38]],
+  ["Coughing", [42]],
+  ["Sneezing", [44]],
+  ["Music", [132]],
+];
+
+/** The clearest ordinary sound in one window, or "" when there is none. */
+export function heardNow(frameScores: ArrayLike<number>, threshold = 0.3): string {
+  let best = "";
+  let top = threshold;
+  for (const [name, indices] of ORDINARY) {
+    for (let f = 0; f < frameScores.length; f += YAMNET_NUM_CLASSES) {
+      for (const i of indices) if (frameScores[f + i] > top) [best, top] = [name, frameScores[f + i]];
+    }
+  }
+  return best;
+}
+
 /**
  * Raises quiet audio to a normal level. YAMNet misses faint sounds, and a groan heard by a phone
  * one metre away is faint. Near-silence is left alone so that room noise is not blown up.

@@ -97,11 +97,14 @@
           </div>
 
           <div class="signals">
-            <div class="signal"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0%</b></div>
-            <div class="signal"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0%</b></div>
-            <div class="signal"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0%</b></div>
+            <div class="signal"><span>Face</span><div class="track"><div id="bar-face"></div></div><b id="val-face">0%</b><small id="now-face"></small></div>
+            <div class="signal"><span>Body</span><div class="track"><div id="bar-body"></div></div><b id="val-body">0%</b><small id="now-body"></small></div>
+            <div class="signal"><span>Sound</span><div class="track"><div id="bar-sound"></div></div><b id="val-sound">0%</b><small id="now-sound"></small></div>
           </div>
-          <ul class="reasons" id="reasons" aria-label="Signs seen now"></ul>
+          <section class="live" aria-labelledby="live-title">
+            <h2 id="live-title">Live analysis</h2>
+            <ol id="live-log"></ol>
+          </section>
 
           <!-- Only with ?training=1: volunteers act, an observer labels. Numbers only, kept in this tab. -->
           <section class="training" id="training-capture" aria-label="Training data from volunteers" hidden>

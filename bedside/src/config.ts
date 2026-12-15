@@ -122,8 +122,12 @@ export const CONFIG = {
     // Quiet sound is raised to this peak level (full scale is 1), by at most this factor. Sound
     // below silencePeak is left as it is.
     targetPeak: 0.5,
-    maxGain: 20,
-    silencePeak: 0.004,
+    maxGain: 40,
+    silencePeak: 0.0015,
+    // A microphone that stays below this for `mutedAfterMs` is muted or not connected. Even an empty
+    // room is louder.
+    mutedPeak: 0.0002,
+    mutedAfterMs: 15_000,
     // Breathing, gasping and wheezing are as common in calm people as in people in pain
     // (research/results/sound.json on main), so they add only a little: somebody asleep with a
     // hand on the chest must not call the nurse.

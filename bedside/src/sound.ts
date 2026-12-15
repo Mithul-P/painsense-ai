@@ -3,7 +3,7 @@
 
 import * as tf from "@tensorflow/tfjs";
 import { CONFIG } from "./config";
-import { levelled, resample, soundCues } from "./soundScore";
+import { heardNow, levelled, resample, soundCues } from "./soundScore";
 import type { SoundReason } from "./types";
 
 // Official YAMNet TF.js model, published by Google on Kaggle Models (formerly TF Hub).
@@ -31,6 +31,8 @@ registerProcessor("painsense-capture", Capture);
 export interface SoundResult {
   signal: number;
   cues: Record<SoundReason, number>;
+  /** An ordinary sound, such as "Talking", or "". */
+  heard: string;
   at: number;
 }
 
@@ -42,7 +44,10 @@ export class SoundAnalyzer {
   private pending = new Float32Array(0);
   private timer: number | undefined;
   private busy = false;
-  latest: SoundResult = { signal: 0, cues: { groaning: 0, crying: 0, screaming: 0, heavy_breathing: 0 }, at: 0 };
+  /** Loudest moment of the last second (0 to 1), and when the microphone last gave anything at all. */
+  level = 0;
+  private lastHeardAt = 0;
+  latest: SoundResult = { signal: 0, cues: { groaning: 0, crying: 0, screaming: 0, heavy_breathing: 0 }, heard: "", at: 0 };
   onResult: ((r: SoundResult) => void) | null = null;
 
   async load(): Promise<void> {
@@ -69,6 +74,7 @@ export class SoundAnalyzer {
     const mute = this.ctx.createGain();
     mute.gain.value = 0;
     node.connect(mute).connect(this.ctx.destination);
+    this.lastHeardAt = performance.now();
     this.timer = window.setInterval(() => void this.classify(), CONFIG.sound.hopMs);
   }
 
@@ -95,6 +101,8 @@ export class SoundAnalyzer {
   private async classify(): Promise<void> {
     if (!this.model || this.busy || this.filled < this.ring.length) return;
     this.busy = true;
+    this.level = this.ring.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+    if (this.level >= CONFIG.sound.mutedPeak) this.lastHeardAt = performance.now();
     try {
       const input = tf.tensor1d(levelled(this.ring).slice());
       const out = this.model.execute(input) as tf.Tensor[];
@@ -102,13 +110,18 @@ export class SoundAnalyzer {
       input.dispose();
       out.forEach((t) => t.dispose());
       const { cues, signal } = soundCues(scores);
-      this.latest = { signal, cues, at: performance.now() };
+      this.latest = { signal, cues, heard: heardNow(scores), at: performance.now() };
       this.onResult?.(this.latest);
     } catch (err) {
       console.warn("This second of sound could not be checked", err);
     } finally {
       this.busy = false;
     }
+  }
+
+  /** True when nothing at all came from the microphone for a while: muted, or the wrong one. */
+  muted(now: number): boolean {
+    return this.latest.at > 0 && now - this.lastHeardAt > CONFIG.sound.mutedAfterMs;
   }
 
   stop(): void {

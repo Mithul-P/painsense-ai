@@ -12,13 +12,14 @@ import { BodyAnalyzer } from "./bodyScore";
 import { CONFIG } from "./config";
 import { FaceBaseline, faceSignal, rawFaceCues } from "./faceScore";
 import { clearPainFace, fuseScore, pickReasons, ScoreSmoother } from "./fusion";
+import { describeSenses, LiveLog, SENSES } from "./live";
 import { buildPainEvent, buildTick } from "./messages";
 import { getSession, loadPatients, signIn, signOut, TickSocket, wsUrlFor } from "./net";
 import { Outbox } from "./outbox";
 import { Overlay } from "./overlay";
 import { playHelpComing, playPrompt, type VoiceUsed } from "./prompt";
 import { SoundAnalyzer } from "./sound";
-import { LANGUAGE_NAME, PROMPT_TEXT, REASON_LABEL, REPLY_TEXT } from "./text";
+import { LANGUAGE_NAME, PROMPT_TEXT, REPLY_TEXT } from "./text";
 import {
   ALL_REASONS,
   FACE_REASONS,
@@ -66,7 +67,6 @@ const ui = {
   score: $("score"),
   scoreMark: $("score-mark"),
   scoreBand: $("score-band"),
-  reasons: $("reasons"),
   debug: $("debug"),
   ask: $("ask"),
   askText: $("ask-text"),
@@ -155,6 +155,24 @@ async function init(): Promise<void> {
   await findPatients();
 }
 
+/** Loads the sound model, and keeps trying on a bad connection. The watch goes on meanwhile. */
+let soundLoading = false;
+async function loadSound(): Promise<void> {
+  if (soundLoading) return;
+  soundLoading = true;
+  while (!soundReady) {
+    try {
+      await sound.load();
+      soundReady = true;
+      soundUnavailable = false;
+    } catch (err) {
+      console.error("The sound model failed to load, trying again", err);
+      soundUnavailable = true;
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+}
+
 /** Who is signed in, then the patient list. While the backend is down it keeps trying. */
 async function findPatients(): Promise<void> {
   while (phase === "setup") {
@@ -166,6 +184,8 @@ async function findPatients(): Promise<void> {
     if (loaded) {
       $("account").hidden = !session.name;
       $("account-name").textContent = `Signed in as ${session.name}`;
+      $("who").textContent = session.isPatient ? "This phone watches" : "Who is this phone for?";
+      if (session.isPatient && loaded[0]) patientId = loaded[0].patient_id; // never the bed used before
       return showPatients(loaded);
     }
     await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -299,8 +319,9 @@ async function start(): Promise<void> {
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: frontCamera ? "user" : "environment", width: { ideal: 640 }, height: { ideal: 480 } },
-      // Noise suppression and auto gain would hide exactly the groans we are listening for.
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+      // These clean up speech for phone calls, and remove exactly the groans we are listening for.
+      // (voiceIsolation is too new for the TypeScript types.)
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } as MediaTrackConstraints,
     });
   } catch (err) {
     fail(`The camera or microphone is blocked (${(err as Error).message}). Allow both and try again. On a phone the address must start with https.`);
@@ -326,13 +347,7 @@ async function start(): Promise<void> {
   }
   void keepScreenAwake();
 
-  sound
-    .load()
-    .then(() => (soundReady = true))
-    .catch((err) => {
-      console.error("YAMNet failed to load; sound will read 0", err);
-      soundUnavailable = true;
-    });
+  void loadSound();
   try {
     vision = await loadVision();
   } catch (err) {
@@ -459,7 +474,7 @@ function scoreLoop(): void {
   const bodySig = body.signal(now);
 
   // Ignore a sound result older than 2 s (e.g. the mic stopped).
-  const soundFresh = soundReady && now - sound.latest.at < 2000;
+  const soundFresh = soundReady && now - sound.latest.at < 2000 && !sound.muted(now);
   const soundCues: Cues = soundFresh ? sound.latest.cues : {};
   const soundSig = soundFresh ? sound.latest.signal : 0;
 
@@ -555,6 +570,8 @@ async function askPatient(): Promise<Answer> {
 const sortReasons = (rs: ReasonCode[]): ReasonCode[] => ALL_REASONS.filter((r) => rs.includes(r));
 
 // ----- rendering -----
+const SENSE_LABEL = { face: "Face", body: "Body", sound: "Sound" } as const;
+const liveLog = new LiveLog();
 const BANDS = { calm: "Calm", watch: "Watch", pain: "Pain" } as const;
 // Same bands as the nurse dashboard (shared/CONTRACT.md).
 const bandFor = (score: number): keyof typeof BANDS =>
@@ -579,10 +596,10 @@ function render(now: number): void {
     $(`bar-${k}`).style.width = pct;
     $(`val-${k}`).textContent = available[k] ? pct : "–";
   }
-  ui.reasons.innerHTML = current.reasons.map((r) => `<li>${REASON_LABEL[r]}</li>`).join("");
+  renderLive();
   $("check-face").classList.toggle("on", faceInView());
   $("check-body").classList.toggle("on", Boolean(lastPose?.landmarks?.length));
-  $("check-sound").classList.toggle("on", soundReady && now - sound.latest.at < 2000);
+  $("check-sound").classList.toggle("on", available.sound);
   renderStatus();
 
   if (DEBUG) {
@@ -590,7 +607,7 @@ function render(now: number): void {
     const fmt = (keys: string[]) => keys.map((k) => `${k.padEnd(17)} ${((c as Record<string, number>)[k] ?? 0).toFixed(2)}`).join("\n");
     const neutral = baseline.neutral;
     ui.debug.textContent =
-      `fps ${fps} · delegate ${vision?.delegate ?? "-"} · sound ${soundReady ? "on" : "loading"} · backend ${BACKEND}\n` +
+      `fps ${fps} · delegate ${vision?.delegate ?? "-"} · sound ${soundReady ? "on" : "loading"} · mic level ${sound.level.toFixed(3)} · backend ${BACKEND}\n` +
       `alert: ${alertRule.inCooldown(now) ? "cooldown" : alertRule.episodeStart !== null ? `${Math.round(alertRule.progress(now) * 100)}% of the time needed` : "idle"}\n` +
       `-- face --\n${fmt([...FACE_REASONS])}\n` +
       `-- body --\n${fmt(["restlessness", "guarding", "rocking"])}\n` +
@@ -600,6 +617,30 @@ function render(now: number): void {
           `highest rise: ${FACE_REASONS.map((k) => baseline.highestRise[k].toFixed(2)).join(" / ")}`
         : "neutral face: calibrating");
   }
+}
+
+/** What each sense notices right now, and the last changes with their time. */
+function renderLive(): void {
+  const lines = describeSenses({
+    cues: current.cues,
+    available,
+    faceLearned: baseline.calibrated,
+    soundReady: soundReady && sound.latest.at > 0,
+    heard: sound.latest.heard,
+  });
+  for (const sense of SENSES) setText($(`now-${sense}`), lines[sense]);
+  if (!liveLog.update(lines, Date.now())) return;
+  $("live-log").replaceChildren(
+    ...liveLog.entries.map((e) => {
+      const row = document.createElement("li");
+      const time = document.createElement("time");
+      time.textContent = new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const what = document.createElement("b");
+      what.textContent = SENSE_LABEL[e.sense];
+      row.append(time, what, e.text);
+      return row;
+    }),
+  );
 }
 
 /** One plain sentence about what is happening, one line of detail, and a progress bar if it helps. */
@@ -656,7 +697,12 @@ function renderStatus(): void {
   const now = performance.now();
   const { title, note, progress } = describe(now);
   setText(ui.status, title);
-  setText(ui.statusNote, soundUnavailable ? `${note} Sound could not be loaded.` : note);
+  const soundNote = soundUnavailable
+    ? " Sound could not be loaded. Trying again."
+    : sound.muted(now)
+      ? " The microphone is silent. Check that it is not muted."
+      : "";
+  setText(ui.statusNote, note + soundNote);
   ui.progress.hidden = progress === undefined;
   if (progress !== undefined) (ui.progress.firstElementChild as HTMLElement).style.width = `${Math.round(progress * 100)}%`;
 
