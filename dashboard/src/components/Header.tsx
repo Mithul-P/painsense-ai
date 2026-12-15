@@ -25,7 +25,7 @@ export function Header({ conn, now, soundOn, onToggleSound, needsUnlock, onUnloc
       <div className="mx-auto flex min-h-16 max-w-[1600px] flex-wrap items-center gap-2 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
         <a href={wardHref} className="flex items-center gap-3 rounded-md">
           <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
-            <rect width="32" height="32" rx="8" className="fill-accent" />
+            <rect width="32" height="32" rx="8" fill="#315e6b" />
             <path d="M6 17h5l3-7 4 13 3-6h5" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="text-[19px] font-semibold tracking-tight">PainSense AI</span>
