@@ -36,7 +36,7 @@ Copy each block into the matching slide of the template. Everything here matches
 | Voice for the question, the alert and "help is coming" | ElevenLabs |
 | Training data from nurses' answers, after the demo | Adaption |
 
-**Alert rule:** score 6 or more for 10 seconds, or 8 or more for 5 seconds.
+**Alert rule:** score 6 or more for 10 seconds, or 8 or more for 5 seconds, counted over the last 20 seconds.
 
 **Boxes for the architecture picture:** Phone (camera, microphone, AI, score) → Backend (alert, Gemini, ElevenLabs, database) → Nurse dashboard. One arrow back to the phone: "help is coming". Next to it, with a dotted line: Adaption (training only).
 

@@ -20,13 +20,16 @@ export const CONFIG = {
   },
 
   alert: {
+    // Pain comes in waves, so the high seconds are added up over this long instead of having to
+    // come without a break.
+    windowMs: 20_000,
     // Smoothed score at or above this...
     scoreThreshold: 6,
-    // ...for this long fires the alert.
+    // ...for this long in total fires the alert.
     sustainMs: 10_000,
     // Severe pain does not have to wait that long: at or above this score...
     severeThreshold: 8,
-    // ...this long is enough.
+    // ...this long in total is enough.
     severeSustainMs: 5000,
     // After an alert, no new alert for this long (per patient, i.e. per phone).
     cooldownMs: 5 * 60_000,

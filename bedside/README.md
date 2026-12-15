@@ -75,13 +75,13 @@ camera ─→ Face Landmarker ─→ 52 blendshapes ─→ change from neutral f
 camera ─→ Pose Landmarker ─→ 33 body points ─→ restless / guarding / rocking ─→ body 0–1 ─┼─→ score 0–10 (see below)
 mic    ─→ 16 kHz mono ─→ YAMNet ─→ groan / cry / scream / gasp ─→ sound 0–1 ────────────┘         │  averaged over 3 s
                                                                                                    ├─ every 1 s: tick → ws /ws/bedside/{id}
-                                                                                                   └─ ≥ 6 for 10 s, or ≥ 8 for 5 s → POST /api/events → ask → count blinks → send the answer
+                                                                                                   └─ ≥ 6 for 10 s, or ≥ 8 for 5 s, in the last 20 s → POST /api/events → ask → count blinks → send the answer
 ```
 
 1. **Every video frame** (about 30 per second) goes to the face model; every second frame also goes to the pose model.
 2. **Four times a second** the page averages the last second of cues into the three signals, computes the raw score, and averages the last 3 seconds of raw scores into the **smoothed score** you see.
 3. **Once a second** it sends that score as a `tick` over the WebSocket, so the caregiver dashboard's gauge moves.
-4. When the smoothed score stays **≥ 6 for 10 seconds, or ≥ 8 for 5 seconds**, it sends a `pain_event` with `confirmed: "pending"`, so the nurse is called straight away. At the same time it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language and watches for **two deliberate blinks within 8 seconds**. The answer (`"yes"` or `"no_response"`) follows through `POST /api/alerts/{id}/confirmation`. Then there are **no new alerts for 5 minutes**.
+4. When the smoothed score was **≥ 6 for 10 seconds in total, or ≥ 8 for 5 seconds in total, within the last 20 seconds**, it sends a `pain_event` with `confirmed: "pending"`, so the nurse is called straight away. At the same time it shows and speaks *"Are you in pain? Blink twice for yes"* in the patient's language and watches for **two deliberate blinks within 8 seconds**. The answer (`"yes"` or `"no_response"`) follows through `POST /api/alerts/{id}/confirmation`. Then there are **no new alerts for 5 minutes**.
 
 If the backend is down the page says **"Nurse station offline"**, keeps scoring and reconnects by itself (waits 1 s, 2 s, 4 s … up to 30 s). An alert that cannot be delivered is kept in the phone's storage and retried until it gets through, also after a reload. Meanwhile the phone shows *"The alert has not reached the nurse station. Please call a nurse."* An alert older than an hour is dropped, because "possible pain now" would no longer be true.
 
@@ -161,8 +161,9 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `fusion.signalWindowMs` | 1000 | Each signal is the average of the last 1 s of frames |
 | `fusion.reasonThreshold` | 0.4 | A cue at this strength or above is listed as a reason |
 | `alert.scoreThreshold` | 6 | Score that starts the alert countdown |
-| `alert.sustainMs` | 10 000 | The score must stay ≥ 6 this long before alerting |
-| `alert.severeThreshold` / `severeSustainMs` | 8 / 5000 | Severe pain: a score ≥ 8 needs only this long |
+| `alert.windowMs` | 20 000 | The high seconds are added up over this long, because pain comes in waves |
+| `alert.sustainMs` | 10 000 | The score must be ≥ 6 for this long in total before alerting |
+| `alert.severeThreshold` / `severeSustainMs` | 8 / 5000 | Severe pain: a score ≥ 8 needs only this long in total |
 | `alert.cooldownMs` | 300 000 | 5 minutes without a new alert after one is sent |
 | `face.calibrationMs` / `calibrationMinFrames` | 20 000 / 60 | How long the neutral face is learned |
 | `face.deadZone` | 0.05, nose 0.03 | Rise above neutral that is ignored |
@@ -195,7 +196,7 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 | `src/config.ts` | **Every threshold and timing**, in one place |
 | `src/types.ts` | TypeScript versions of the contract's messages and the reason-code lists |
 | `src/fusion.ts` | The score formula, reason picking, the 3 s smoother, and the cue-combining rule. Pure functions |
-| `src/alertRule.ts` | "≥ 6 for 10 s, or ≥ 8 for 5 s, then 5 min cooldown" |
+| `src/alertRule.ts` | "≥ 6 for 10 s, or ≥ 8 for 5 s, within the last 20 s, then 5 min cooldown" |
 | `src/blink.ts` | Deliberate-blink counter and the yes / no-response decision |
 | `src/faceScore.ts` | Blendshapes → five face cues; the neutral-face baseline |
 | `src/bodyScore.ts` | Pose points → restlessness, guarding, rocking |
@@ -232,10 +233,10 @@ The question is spoken with the backend's natural voice (`GET /api/tts/prompt`, 
 
 ## Tests
 
-`npm test` runs 75 tests:
+`npm test` runs 78 tests:
 
 - **fusion**: the formula, that a strong face alone or strong body and sound pass the alert level while sound alone does not, clamping, reason order, the smoother, and that a single 1 s spike cannot reach 6.
-- **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a dip restarts the count; the 5 min cooldown; can fire again after.
+- **alert rule**: fires at exactly 10 s, not at 9.75 s, and after 5 s at 8 or more; a short dip does not restart the count, pain that comes and goes still alerts, and short moments far apart do not; the 5 min cooldown; can fire again after.
 - **outbox**: alert before answer, retries for as long as the backend is down, survives a reload, stops when the backend rejects the message, drops alerts older than an hour, works without storage.
 - **blink counter**: fed synthetic 30 fps `eyeBlink` sequences. Normal blinks are ignored, deliberate ones counted, long closures and one-eye winks ignored, flicker not double-counted; two blinks in 8 s give `yes`, otherwise `no_response`.
 - **face, body, sound scoring**: baseline calibration; a naturally frowning face does not score; an ordinary pain face passes the alert level while laughing, talking, frowning and sleeping do not; synthetic poses for stillness, flailing, swaying and hand-on-belly; YAMNet class mapping; resampling accuracy.

@@ -49,7 +49,7 @@ score         = the highest of the three, smoothed over 3 s
 
 Rules come first because every alert can be explained ("brow lowering + groaning for 40 s"), and nurses trust an explanation more than a bare number. The trained classifier (Part 5) replaces the fixed weights later.
 
-**Alert rule:** the smoothed score must stay ≥ 6 for 10 seconds, or ≥ 8 for 5 seconds, so severe pain does not wait as long. A 5-minute cooldown per patient follows. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
+**Alert rule:** within the last 20 seconds, the smoothed score must be ≥ 6 for 10 seconds in total, or ≥ 8 for 5 seconds in total, so severe pain does not wait as long. The seconds are added up because pain comes in waves: a short pause does not start the count again. A 5-minute cooldown per patient follows. One grimace or sneeze must not wake a nurse at 3 a.m. This rule directly controls the "false alarms per night" measure.
 
 **Alert first, ask second:** the alert goes out the moment the rule fires, marked `pending`. The phone then asks "Are you in pain? Blink twice for yes. Close your eyes for two seconds for no." in the patient's language. Face Landmarker's `eyeBlink` scores count deliberate blinks, meaning eyes closed for 0.2 s or longer, which is longer than a normal blink. Two blinks within 8 s means **confirmed**, and the answer is added to the alert on the dashboard. Asking first would delay every alert by about 10 seconds, also for patients who cannot answer.
 

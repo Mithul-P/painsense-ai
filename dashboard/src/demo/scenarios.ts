@@ -61,7 +61,7 @@ export const SCENARIOS: Scenario[] = [
     title: 'A grimace is not an alarm',
     summary: 'Ramesh had a stroke. He winces once while coughing. That is not ongoing pain.',
     takeaway:
-      'The score jumped above 6, but it must stay there for 10 seconds. No false alarm, so nurses keep trusting the alerts they do get.',
+      'The score jumped above 6, but that needs 10 seconds to become an alert. No false alarm, so nurses keep trusting the alerts they do get.',
     segments: [
       {
         seconds: 6,
@@ -85,7 +85,7 @@ export const SCENARIOS: Scenario[] = [
         rampS: 2,
         reasons: [],
         caption:
-          'It passes. The score is averaged over 3 seconds and must stay above 6 for 10 seconds, so one wince never calls a nurse at 3 a.m.',
+          'It passes. The score is averaged over 3 seconds and must be above 6 for 10 of the last 20 seconds, so one wince never calls a nurse at 3 a.m.',
         area: 'impact',
       },
     ],

@@ -1,6 +1,7 @@
-// The alert rule: the smoothed score must stay at or above 6 for 10 seconds, or at or above 8
-// for 5 seconds. Then nothing new for 5 minutes. One grimace or sneeze must not wake a nurse
-// at 3 a.m., but severe pain should not wait as long as mild pain.
+// The alert rule: within the last 20 seconds, the smoothed score was at or above 6 for 10 seconds
+// in total, or at or above 8 for 5 seconds in total. Then nothing new for 5 minutes. Pain comes in
+// waves, so a short pause does not start the count again. One grimace or sneeze must not wake a
+// nurse at 3 a.m., but severe pain should not wait as long as mild pain.
 
 import { CONFIG } from "./config";
 
@@ -10,13 +11,20 @@ export interface AlertUpdate {
   state: AlertState;
   /** True only on the single update where the alert fires. */
   fired: boolean;
-  /** Seconds the score has been at or above the threshold in the current episode. */
+  /** Seconds in total the score has been at or above the threshold in the current episode. */
   aboveForS: number;
 }
 
+/** A stretch of time between two readings that were both high. `score` is the lower of the two. */
+interface HighSpan {
+  from: number;
+  to: number;
+  score: number;
+}
+
 export class AlertRule {
-  private aboveSince: number | null = null;
-  private severeSince: number | null = null;
+  private spans: HighSpan[] = [];
+  private last: { t: number; score: number } | null = null;
   private cooldownUntil = -Infinity;
 
   constructor(
@@ -25,42 +33,50 @@ export class AlertRule {
     private cooldownMs: number = CONFIG.alert.cooldownMs,
     private severeThreshold: number = CONFIG.alert.severeThreshold,
     private severeSustainMs: number = CONFIG.alert.severeSustainMs,
+    private windowMs: number = CONFIG.alert.windowMs,
   ) {}
 
   update(score: number, now: number): AlertUpdate {
     if (now < this.cooldownUntil) {
-      this.clear();
+      this.spans = [];
+      this.last = null;
       return { state: "cooldown", fired: false, aboveForS: 0 };
     }
-    if (score < this.threshold) {
-      this.clear();
-      return { state: "idle", fired: false, aboveForS: 0 };
-    }
-    if (this.aboveSince === null) this.aboveSince = now;
-    if (score < this.severeThreshold) this.severeSince = null;
-    else this.severeSince ??= now;
-    const aboveMs = now - this.aboveSince;
+    const both = this.last ? Math.min(this.last.score, score) : -Infinity;
+    if (this.last && both >= this.threshold) this.spans.push({ from: this.last.t, to: now, score: both });
+    this.last = { t: now, score };
+    this.spans = this.spans.filter((s) => s.to > now - this.windowMs);
+
+    if (this.episodeStart === null) return { state: "idle", fired: false, aboveForS: 0 };
+    const aboveForS = this.totalMs(this.threshold, now) / 1000;
     if (this.progress(now) >= 1) {
       this.cooldownUntil = now + this.cooldownMs;
-      return { state: "fired", fired: true, aboveForS: aboveMs / 1000 };
+      return { state: "fired", fired: true, aboveForS };
     }
-    return { state: "building", fired: false, aboveForS: aboveMs / 1000 };
+    return { state: "building", fired: false, aboveForS };
+  }
+
+  /** Milliseconds at or above `level` within the window, including the time since the last reading. */
+  private totalMs(level: number, now: number): number {
+    const start = now - this.windowMs;
+    let total = 0;
+    for (const s of this.spans) if (s.score >= level) total += Math.max(0, s.to - Math.max(s.from, start));
+    if (this.last && this.last.score >= level) total += now - this.last.t;
+    return total;
   }
 
   /** How close the current episode is to firing, 0 to 1. */
   progress(now: number): number {
-    const part = (since: number | null, needed: number) => (since === null ? 0 : (now - since) / needed);
-    return Math.min(1, Math.max(part(this.aboveSince, this.sustainMs), part(this.severeSince, this.severeSustainMs)));
+    return Math.min(
+      1,
+      Math.max(this.totalMs(this.threshold, now) / this.sustainMs, this.totalMs(this.severeThreshold, now) / this.severeSustainMs),
+    );
   }
 
-  private clear(): void {
-    this.aboveSince = null;
-    this.severeSince = null;
-  }
-
-  /** Time (ms) when the current episode started, or null when the score is below the threshold. */
+  /** Time (ms) when the current episode started, or null when the score was not high lately. */
   get episodeStart(): number | null {
-    return this.aboveSince;
+    if (this.spans.length) return this.spans[0].from;
+    return this.last && this.last.score >= this.threshold ? this.last.t : null;
   }
 
   inCooldown(now: number): boolean {

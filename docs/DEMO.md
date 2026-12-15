@@ -33,7 +33,7 @@ If the backend won't start, press **Look around with sample patients** on the si
 
 ## Numbers you can quote
 
-- **Rule:** the score, averaged over 3 seconds, stays at 6 or more for 10 seconds, or at 8 or more for 5 seconds.
+- **Rule:** within the last 20 seconds, the score (averaged over 3 seconds) was at 6 or more for 10 seconds in total, or at 8 or more for 5 seconds. Pain comes in waves, so a short pause does not start the count again.
 - **Rule met → alert on the nurse's screen:** well under a second without voice. With ElevenLabs the voice clip gets at most 2.5 seconds; after that the alert goes out and the browser reads it.
 - **The question never delays the alert.** The patient has 8 seconds to answer after the question.
 - **False alarms from a single grimace:** none in the demo, by the rule above.

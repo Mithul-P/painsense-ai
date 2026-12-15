@@ -8,7 +8,7 @@ function run(rule: AlertRule, scoreAt: (t: number) => number, untilMs: number, s
   return fired;
 }
 
-describe("AlertRule (score >= 6 for 10 s, or >= 8 for 5 s, then 5 min cooldown)", () => {
+describe("AlertRule (score >= 6 for 10 s, or >= 8 for 5 s, within 20 s, then 5 min cooldown)", () => {
   it("fires after exactly 10 s at or above 6", () => {
     const rule = new AlertRule(6, 10_000, 300_000);
     expect(run(rule, () => 6, 20_000)).toEqual([10_000]);
@@ -19,10 +19,33 @@ describe("AlertRule (score >= 6 for 10 s, or >= 8 for 5 s, then 5 min cooldown)"
     expect(run(rule, (t) => (t < 9_750 ? 7 : 2), 30_000)).toEqual([]);
   });
 
-  it("restarts the 10 s count when the score dips below 6", () => {
+  it("a short dip below 6 does not start the count again", () => {
     const rule = new AlertRule(6, 10_000, 300_000);
-    // Above for 8 s, dips at 8 s, above again from 8.25 s -> fires at 18.25 s.
-    expect(run(rule, (t) => (t === 8_000 ? 5.9 : 7), 25_000)).toEqual([18_250]);
+    // Above for 7.75 s, one dip at 8 s, above again from 8.25 s: 2.25 s more are needed.
+    expect(run(rule, (t) => (t === 8_000 ? 5.9 : 7), 25_000)).toEqual([10_500]);
+  });
+
+  it("fires when pain comes and goes: 10 s in total within 20 s", () => {
+    const rule = new AlertRule(6, 10_000, 300_000);
+    // 4 s high, then 2 s low, again and again.
+    const fired = run(rule, (t) => (t % 6_000 < 4_000 ? 7 : 3), 60_000);
+    expect(fired[0]).toBeGreaterThan(10_000);
+    expect(fired[0]).toBeLessThanOrEqual(20_000);
+  });
+
+  it("does not add up short moments that are far apart", () => {
+    const rule = new AlertRule(6, 10_000, 300_000);
+    // 3 s high in every 10 s, for five minutes: at most 6 s in any 20 s.
+    expect(run(rule, (t) => (t % 10_000 < 3_000 ? 7.5 : 1), 300_000)).toEqual([]);
+  });
+
+  it("forgets one grimace after 20 s", () => {
+    const rule = new AlertRule(6, 10_000, 300_000);
+    run(rule, (t) => (t < 3_000 ? 7 : 1), 22_000);
+    expect(rule.episodeStart).not.toBeNull();
+    rule.update(1, 23_000);
+    expect(rule.episodeStart).toBeNull();
+    expect(rule.progress(23_000)).toBe(0);
   });
 
   it("stays quiet during the 5 minute cooldown, then can fire again", () => {
@@ -39,7 +62,7 @@ describe("AlertRule (score >= 6 for 10 s, or >= 8 for 5 s, then 5 min cooldown)"
     expect(run(rule, () => 8, 20_000)).toEqual([5_000]);
   });
 
-  it("counts the severe time only while the score stays at 8 or more", () => {
+  it("counts the severe time only while the score is at 8 or more", () => {
     const rule = new AlertRule(6, 10_000, 300_000, 8, 5_000);
     // 4 s severe, then 7: the normal 10 s rule decides.
     expect(run(rule, (t) => (t < 4_000 ? 9 : 7), 20_000)).toEqual([10_000]);

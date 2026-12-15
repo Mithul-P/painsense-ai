@@ -515,7 +515,7 @@ function render(now: number): void {
     const neutral = baseline.neutral;
     ui.debug.textContent =
       `fps ${fps} · delegate ${vision?.delegate ?? "-"} · sound ${soundReady ? "on" : "loading"} · backend ${BACKEND}\n` +
-      `alert: ${alertRule.inCooldown(now) ? "cooldown" : alertRule.episodeStart !== null ? `above ${((now - alertRule.episodeStart) / 1000).toFixed(1)} s` : "idle"}\n` +
+      `alert: ${alertRule.inCooldown(now) ? "cooldown" : alertRule.episodeStart !== null ? `${Math.round(alertRule.progress(now) * 100)}% of the time needed` : "idle"}\n` +
       `-- face --\n${fmt([...FACE_REASONS])}\n` +
       `-- body --\n${fmt(["restlessness", "guarding", "rocking"])}\n` +
       `-- sound --\n${fmt(["groaning", "crying", "screaming", "heavy_breathing"])}\n` +
@@ -538,7 +538,12 @@ function describe(now: number): { title: string; note: string; progress?: number
       : { title: "Looking for the face", note: "Turn the phone until the face is in the picture.", progress };
   }
   if (alertRule.episodeStart !== null) {
-    return { title: "Signs of pain", note: "Checking that they last before calling a nurse.", progress: alertRule.progress(now) };
+    const paused = current.score < CONFIG.alert.scoreThreshold;
+    return {
+      title: "Signs of pain",
+      note: paused ? "Less right now. Checking if they come back." : "Checking that they last before calling a nurse.",
+      progress: alertRule.progress(now),
+    };
   }
   if (lastAlert && now - lastAlert.at < ALERT_STATUS_MS) {
     const told = outbox.delivery(lastAlert.id) === "delivered";

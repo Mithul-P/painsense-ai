@@ -441,7 +441,7 @@ function Timeline({ frames }: { frames: Frame[] }) {
       <figcaption className="mt-1 flex flex-wrap gap-4 text-xs text-muted">
         <span><span className="text-accent-text">━</span> smoothed score</span>
         <span>─ raw score</span>
-        <span><span className="text-pain-text">┄</span> alert line (6, held 10 s)</span>
+        <span><span className="text-pain-text">┄</span> alert line (6, for 10 s)</span>
       </figcaption>
     </figure>
   )
