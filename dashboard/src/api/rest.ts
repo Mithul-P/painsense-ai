@@ -1,4 +1,4 @@
-import type { AckRequest, Alert, HealthResponse, Patient } from '../types'
+import type { AckRequest, Alert, HealthResponse, Outcome, OutcomeRequest, Patient } from '../types'
 
 // Thin fetch wrappers for the REST endpoints in CONTRACT.md section 3.
 // Errors surface the FastAPI { detail } message when there is one.
@@ -40,6 +40,11 @@ export function createRestClient(base: string) {
       request<Alert>(base, `/api/alerts/${encodeURIComponent(alertId)}/ack`, {
         method: 'POST',
         body: JSON.stringify({ acked_by: ackedBy } satisfies AckRequest),
+      }),
+    outcome: (alertId: string, outcome: Outcome) =>
+      request<Alert>(base, `/api/alerts/${encodeURIComponent(alertId)}/outcome`, {
+        method: 'POST',
+        body: JSON.stringify({ outcome } satisfies OutcomeRequest),
       }),
     health: () => request<HealthResponse>(base, '/api/health'),
   }

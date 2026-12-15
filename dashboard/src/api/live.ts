@@ -21,6 +21,7 @@ export function createLiveBackend(base: string, opts: { onUnreachable?: () => vo
     getPatients: rest.getPatients,
     getAlerts: rest.getAlerts,
     ack: rest.ack,
+    outcome: rest.outcome,
     audioSrc: (u) => backendAsset(u, base),
   }
 }

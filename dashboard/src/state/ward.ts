@@ -41,7 +41,11 @@ export const initialWardState: WardState = {
   ready: false,
 }
 
-export type WardAction = DashboardMessage | { type: 'reset' }
+export type WardAction =
+  | DashboardMessage
+  | { type: 'reset' }
+  /** Past alerts from GET /api/alerts, so a reloaded page still knows what was handled. */
+  | { type: 'history'; alerts: Alert[] }
 
 function placeholderPatient(patient_id: string): Patient {
   return { patient_id, name: patient_id, bed: 'Not registered', language: 'en', condition: 'other' }
@@ -133,6 +137,14 @@ export function wardReducer(state: WardState, action: WardAction): WardState {
       }
     }
 
+    case 'history': {
+      // Open alerts come from the snapshot and live messages only.
+      const past = action.alerts.filter((a) => a.status === 'acked')
+      if (!past.length) return state
+      return { ...state, alerts: { ...state.alerts, ...Object.fromEntries(past.map((a) => [a.alert_id, a])) } }
+    }
+
+    case 'alert_update':
     case 'alert': {
       const s = ensurePatient(state, action.alert.patient_id)
       return { ...s, alerts: { ...s.alerts, [action.alert.alert_id]: action.alert } }
@@ -192,12 +204,45 @@ export function openAlerts(state: WardState): Alert[] {
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
 }
 
+const newestAckFirst = (a: Alert, b: Alert) =>
+  Date.parse(b.acked_at ?? b.created_at) - Date.parse(a.acked_at ?? a.created_at)
+
 /** Acknowledged alerts, newest acknowledgement first. */
 export function recentlyAcked(state: WardState, limit = 5): Alert[] {
   return Object.values(state.alerts)
     .filter((a) => a.status === 'acked')
-    .sort((a, b) => Date.parse(b.acked_at ?? b.created_at) - Date.parse(a.acked_at ?? a.created_at))
+    .sort(newestAckFirst)
     .slice(0, limit)
+}
+
+/** How long after an ack the dashboard keeps asking what the nurse found. */
+export const ASK_OUTCOME_MS = 60 * 60 * 1000
+
+/** A nurse went to the bedside, but nobody has said yet whether it was real pain. */
+export function awaitingOutcome(state: WardState, now: number): Alert[] {
+  return Object.values(state.alerts)
+    .filter((a) => a.status === 'acked' && !a.outcome && now - Date.parse(a.acked_at ?? a.created_at) < ASK_OUTCOME_MS)
+    .sort(newestAckFirst)
+}
+
+export interface AlertStats {
+  /** Mean time from alert to "on my way", or null when nothing was acknowledged. */
+  avgResponseMs: number | null
+  responses: number
+  /** Alerts a nurse judged, and how many of those were real pain. */
+  judged: number
+  real: number
+}
+
+export function alertStats(alerts: Alert[]): AlertStats {
+  const times = alerts.filter((a) => a.acked_at).map((a) => Date.parse(a.acked_at!) - Date.parse(a.created_at))
+  const judged = alerts.filter((a) => a.outcome)
+  return {
+    avgResponseMs: times.length ? times.reduce((s, x) => s + x, 0) / times.length : null,
+    responses: times.length,
+    judged: judged.length,
+    real: judged.filter((a) => a.outcome === 'real_pain').length,
+  }
 }
 
 export function openAlertFor(state: WardState, patient_id: string): Alert | undefined {

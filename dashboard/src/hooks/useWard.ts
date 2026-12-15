@@ -4,6 +4,7 @@ import { createLiveBackend } from '../api/live'
 import { BACKEND_URL, USE_MOCK } from '../lib/config'
 import { MockBackend } from '../mock/mockBackend'
 import { initialWardState, wardReducer } from '../state/ward'
+import type { Outcome } from '../types'
 
 export type Mode =
   | { kind: 'live' }
@@ -38,6 +39,21 @@ export function useWard() {
     return backend.connect(dispatch, setConn)
   }, [backend])
 
+  // Once connected, load past alerts. The snapshot lists open ones only.
+  useEffect(() => {
+    if (conn.kind !== 'live' && conn.kind !== 'mock') return
+    let cancelled = false
+    backend
+      .getAlerts({ limit: 100 })
+      .then((alerts) => !cancelled && dispatch({ type: 'history', alerts }))
+      .catch(() => {
+        /* the live ward still works without it */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [backend, conn.kind])
+
   const ack = useCallback(
     async (alertId: string, ackedBy: string) => {
       const alert = await backend.ack(alertId, ackedBy)
@@ -51,7 +67,16 @@ export function useWard() {
     [backend],
   )
 
+  const recordOutcome = useCallback(
+    async (alertId: string, outcome: Outcome) => {
+      const alert = await backend.outcome(alertId, outcome)
+      dispatch({ type: 'alert_update', alert })
+      return alert
+    },
+    [backend],
+  )
+
   const retryLive = useCallback(() => setMode({ kind: 'live' }), [])
 
-  return { state, conn, mode, backend, ack, retryLive }
+  return { state, conn, mode, backend, ack, recordOutcome, retryLive }
 }

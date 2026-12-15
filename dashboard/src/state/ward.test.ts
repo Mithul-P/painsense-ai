@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Alert, Patient, TickMessage } from '../types'
 import {
+  alertStats,
+  awaitingOutcome,
   connectivity,
   HISTORY_MS,
   initialWardState,
@@ -31,6 +33,8 @@ function alert(id: string, patient_id: string, created_at: string, extra: Partia
     status: 'open',
     acked_at: null,
     acked_by: null,
+    outcome: null,
+    outcome_at: null,
     ...extra,
   }
 }
@@ -221,5 +225,45 @@ describe('wardReducer: patient', () => {
     expect(s.patients['bed-02'].patient.name).toBe(P2.name)
     expect(s.patients['bed-02'].lastTick).not.toBeNull()
     expect(s.order).toEqual(['bed-01', 'bed-02'])
+  })
+})
+
+describe('wardReducer: alert_update', () => {
+  it("replaces the alert with the patient's answer", () => {
+    const a = alert('a1', 'bed-01', '2026-12-15T21:04:15.400Z', { confirmed: 'pending' })
+    let s = wardReducer(snap(), { type: 'alert', alert: a })
+    s = wardReducer(s, { type: 'alert_update', alert: { ...a, confirmed: 'yes', explanation: 'Possible pain. Patient confirmed by blinking.' } })
+    expect(openAlerts(s)).toHaveLength(1)
+    expect(s.alerts.a1.confirmed).toBe('yes')
+  })
+})
+
+describe('outcomes and history', () => {
+  const now = Date.parse('2026-12-15T21:30:00Z')
+  const acked = (id: string, extra: Partial<Alert> = {}) =>
+    alert(id, 'bed-01', '2026-12-15T21:20:00Z', { status: 'acked', acked_at: '2026-12-15T21:21:00Z', acked_by: 'Nurse Priya', ...extra })
+
+  it('history adds past alerts but never an open one', () => {
+    const s = wardReducer(snap(), { type: 'history', alerts: [acked('done'), alert('open', 'bed-02', '2026-12-15T21:25:00Z')] })
+    expect(recentlyAcked(s).map((a) => a.alert_id)).toEqual(['done'])
+    expect(openAlerts(s)).toEqual([])
+  })
+
+  it('asks what was found until someone says so, for one hour', () => {
+    let s = wardReducer(snap(), { type: 'history', alerts: [acked('a1')] })
+    expect(awaitingOutcome(s, now).map((a) => a.alert_id)).toEqual(['a1'])
+    expect(awaitingOutcome(s, now + 2 * 60 * 60 * 1000)).toEqual([])
+    s = wardReducer(s, { type: 'alert_update', alert: acked('a1', { outcome: 'real_pain', outcome_at: '2026-12-15T21:22:00Z' }) })
+    expect(awaitingOutcome(s, now)).toEqual([])
+  })
+
+  it('counts response time and how many alerts were real', () => {
+    const stats = alertStats([
+      acked('a', { outcome: 'real_pain' }),
+      acked('b', { outcome: 'false_alarm', acked_at: '2026-12-15T21:23:00Z' }),
+      alert('c', 'bed-02', '2026-12-15T21:25:00Z'),
+    ])
+    expect(stats).toEqual({ avgResponseMs: 120_000, responses: 2, judged: 2, real: 1 })
+    expect(alertStats([])).toEqual({ avgResponseMs: null, responses: 0, judged: 0, real: 0 })
   })
 })

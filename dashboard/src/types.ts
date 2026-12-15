@@ -4,7 +4,9 @@
 
 export type Language = 'en' | 'ta' | 'hi'
 export type Condition = 'stroke' | 'dementia' | 'autism' | 'icu' | 'other'
-export type Confirmation = 'yes' | 'no' | 'no_response'
+export type Confirmation = 'yes' | 'no' | 'no_response' | 'pending'
+/** What the caregiver found at the bedside. */
+export type Outcome = 'real_pain' | 'false_alarm'
 export type AlertStatus = 'open' | 'acked'
 
 export type ReasonCode =
@@ -54,6 +56,8 @@ export interface Alert {
   status: AlertStatus
   acked_at: Timestamp | null
   acked_by: string | null
+  outcome: Outcome | null
+  outcome_at: Timestamp | null
 }
 
 // ---- WebSocket /ws/dashboard messages ----
@@ -92,6 +96,12 @@ export interface AlertMessage {
   alert: Alert
 }
 
+/** The patient answered, or a caregiver recorded the outcome. */
+export interface AlertUpdateMessage {
+  type: 'alert_update'
+  alert: Alert
+}
+
 export interface AlertAckMessage {
   type: 'alert_ack'
   alert_id: string
@@ -110,6 +120,7 @@ export type DashboardMessage =
   | SnapshotMessage
   | TickMessage
   | AlertMessage
+  | AlertUpdateMessage
   | AlertAckMessage
   | PatientMessage
   | BedsideStatusMessage
@@ -118,6 +129,10 @@ export type DashboardMessage =
 
 export interface AckRequest {
   acked_by: string
+}
+
+export interface OutcomeRequest {
+  outcome: Outcome
 }
 
 export interface HealthResponse {

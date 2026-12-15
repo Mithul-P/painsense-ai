@@ -1,4 +1,4 @@
-import type { Condition, Confirmation, Language } from '../types'
+import type { Condition, Confirmation, Language, Outcome } from '../types'
 
 export const CONDITION_LABEL: Record<Condition, string> = {
   stroke: 'Stroke',
@@ -18,4 +18,10 @@ export const CONFIRMATION_LABEL: Record<Confirmation, string> = {
   yes: 'Patient confirmed by blinking',
   no: 'Patient answered no',
   no_response: 'No response',
+  pending: 'Asking the patient now',
+}
+
+export const OUTCOME_LABEL: Record<Outcome, string> = {
+  real_pain: 'Real pain',
+  false_alarm: 'False alarm',
 }

@@ -50,6 +50,9 @@ describe('mock backend output matches the contract schema', () => {
     const created = seen.filter((m) => m.type === 'alert')
     expect(created.length).toBeGreaterThanOrEqual(3) // about one every 45 s
     expect(seen.some((m) => m.type === 'bedside_status')).toBe(true)
+    // Each alert starts unanswered; the patient's answer follows as an update.
+    expect(created.every((m) => m.type === 'alert' && m.alert.confirmed === 'pending')).toBe(true)
+    expect(seen.some((m) => m.type === 'alert_update' && m.alert.confirmed !== 'pending')).toBe(true)
 
     // Acking broadcasts alert_ack to connected listeners.
     mock.connect((m) => seen.push(m), () => {})
@@ -58,6 +61,11 @@ describe('mock backend output matches the contract schema', () => {
     expectValid('alert', acked)
     expect(acked.status).toBe('acked')
     expect(seen.some((m) => m.type === 'alert_ack' && m.alert_id === target!.alert_id)).toBe(true)
+
+    const judged = await mock.outcome(target!.alert_id, 'real_pain')
+    expectValid('alert', judged)
+    expect(judged).toMatchObject({ outcome: 'real_pain', acked_by: 'Nurse Priya' })
+    expectValid('outcome_request', { outcome: 'false_alarm' })
 
     for (const m of seen) expectValid('ws_dashboard_message', m)
     for (const m of seen) if (m.type === 'alert') expectValid('alert', m.alert)

@@ -2,7 +2,7 @@ import mockAlerts from '@shared/mock/alerts.json'
 import mockPatients from '@shared/mock/patients.json'
 import mockTicks from '@shared/mock/ticks.json'
 import type { Backend, ConnectionState } from '../api/backend'
-import type { Alert, Confirmation, DashboardMessage, Language, Patient, ReasonCode, Signals, TickMessage } from '../types'
+import type { Alert, Confirmation, DashboardMessage, Language, Outcome, Patient, ReasonCode, Signals, TickMessage } from '../types'
 
 // In-browser stand-in for the backend, used when VITE_USE_MOCK=true or when
 // the real backend cannot be reached. It starts from the contract's own
@@ -11,7 +11,8 @@ import type { Alert, Confirmation, DashboardMessage, Language, Patient, ReasonCo
 //   - every ~45 s one patient (taking turns) rises above 6, holds for 10 s
 //     like the real bedside rule, and an alert is created
 //   - one bedside phone drops offline for a few seconds now and then
-//   - acknowledging works and broadcasts alert_ack like the backend does
+//   - like the real bedside, an alert arrives first and the patient's answer a few seconds later
+//   - acknowledging and recording the outcome work and are broadcast like the backend does
 
 export const SEED_PATIENTS = mockPatients as Patient[]
 export const SEED_ALERTS = mockAlerts as Alert[]
@@ -22,6 +23,8 @@ const FIRST_EPISODE_AT_MS = 12_000
 const RISE_STEPS = 6
 const HOLD_STEPS = 10
 const FALL_STEPS = 30
+/** Seconds between the alert and the patient's answer. */
+const ANSWER_STEPS = 9
 
 interface Profile {
   base: number
@@ -67,14 +70,15 @@ export function buildExplanation(
   duration: number,
   confirmed: Confirmation,
 ): { explanation: string; explanation_local: string } {
+  const pending = confirmed === 'pending'
   const yes = confirmed === 'yes'
-  const explanation = `Possible pain: ${profile.en} for ${duration} seconds. ${yes ? 'Patient confirmed by blinking.' : 'No blink response.'}`
+  const explanation = `Possible pain: ${profile.en} for ${duration} seconds.${pending ? '' : yes ? ' Patient confirmed by blinking.' : ' No blink response.'}`
   const phrase = profile.local[language]
   let explanation_local = explanation
   if (language === 'ta' && phrase) {
-    explanation_local = `சாத்தியமான வலி: ${duration} விநாடிகள் ${phrase}. ${yes ? 'நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.' : 'கண் சிமிட்டல் பதில் இல்லை.'}`
+    explanation_local = `சாத்தியமான வலி: ${duration} விநாடிகள் ${phrase}.${pending ? '' : yes ? ' நோயாளி கண் சிமிட்டி உறுதிப்படுத்தினார்.' : ' கண் சிமிட்டல் பதில் இல்லை.'}`
   } else if (language === 'hi' && phrase) {
-    explanation_local = `संभावित दर्द: ${duration} सेकंड तक ${phrase}। ${yes ? 'मरीज़ ने पलकें झपकाकर पुष्टि की।' : 'पलकों से कोई जवाब नहीं।'}`
+    explanation_local = `संभावित दर्द: ${duration} सेकंड तक ${phrase}।${pending ? '' : yes ? ' मरीज़ ने पलकें झपकाकर पुष्टि की।' : ' पलकों से कोई जवाब नहीं।'}`
   }
   return { explanation, explanation_local }
 }
@@ -142,6 +146,8 @@ export class MockBackend implements Backend {
   private nextEpisodeAt: number
   private rotation = 0
   private elapsedTicks = 0
+  /** Alerts whose patient is still being asked, with the tick at which the answer comes. */
+  private asking = new Map<string, { at: number; sim: SimPatient }>()
   private opts: Required<Pick<MockOptions, 'tickMs' | 'latencyMs' | 'backfillS'>>
 
   constructor(options: MockOptions = {}) {
@@ -156,7 +162,7 @@ export class MockBackend implements Backend {
     const newestSample = Math.max(...SEED_ALERTS.map((a) => Date.parse(a.created_at)))
     const shift = this.startedAt - 95_000 - newestSample
     const move = (iso: string | null) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : null)
-    this.alerts = SEED_ALERTS.map((a) => ({ ...a, created_at: move(a.created_at)!, acked_at: move(a.acked_at) }))
+    this.alerts = SEED_ALERTS.map((a) => ({ ...a, created_at: move(a.created_at)!, acked_at: move(a.acked_at), outcome_at: move(a.outcome_at) }))
 
     const lastSample = new Map<string, number>()
     for (const t of SEED_TICKS) lastSample.set(t.patient_id, t.score)
@@ -244,7 +250,7 @@ export class MockBackend implements Backend {
   }
 
   private createAlert(sim: SimPatient, duration: number): Alert {
-    const confirmed: Confirmation = this.random() < 0.6 ? 'yes' : 'no_response'
+    const confirmed: Confirmation = 'pending'
     const { signals, reasons } = describe(sim)
     const text = buildExplanation(sim.profile, sim.patient.language, duration, confirmed)
     const alert: Alert = {
@@ -262,9 +268,31 @@ export class MockBackend implements Backend {
       status: 'open',
       acked_at: null,
       acked_by: null,
+      outcome: null,
+      outcome_at: null,
     }
     this.alerts.push(alert)
+    this.asking.set(alert.alert_id, { at: this.elapsedTicks + ANSWER_STEPS, sim })
     return alert
+  }
+
+  private change(alertId: string, patch: Partial<Alert>): Alert {
+    const i = this.alerts.findIndex((a) => a.alert_id === alertId)
+    if (i < 0) throw new Error('Alert not found')
+    return (this.alerts[i] = { ...this.alerts[i], ...patch })
+  }
+
+  /** The patients who were asked and have now answered (or not). */
+  private answers(): DashboardMessage[] {
+    const out: DashboardMessage[] = []
+    for (const [id, { at, sim }] of this.asking) {
+      if (this.elapsedTicks < at) continue
+      this.asking.delete(id)
+      const confirmed: Confirmation = this.random() < 0.6 ? 'yes' : 'no_response'
+      const text = buildExplanation(sim.profile, sim.patient.language, HOLD_STEPS + 2, confirmed)
+      out.push({ type: 'alert_update', alert: this.change(id, { confirmed, ...text }) })
+    }
+    return out
   }
 
   private tickMessage(sim: SimPatient, ts: number): TickMessage {
@@ -300,6 +328,7 @@ export class MockBackend implements Backend {
       out.push(this.tickMessage(sim, t))
       if (alert) out.push({ type: 'alert', alert })
     }
+    out.push(...this.answers())
     return out
   }
 
@@ -357,14 +386,19 @@ export class MockBackend implements Backend {
 
   ack(alertId: string, ackedBy: string) {
     return this.later(() => {
-      const i = this.alerts.findIndex((a) => a.alert_id === alertId)
-      if (i < 0) throw new Error('Alert not found')
-      const current = this.alerts[i]
+      const current = this.change(alertId, {})
       if (current.status === 'acked') return current
-      const acked: Alert = { ...current, status: 'acked', acked_at: new Date(this.now()).toISOString(), acked_by: ackedBy }
-      this.alerts[i] = acked
+      const acked = this.change(alertId, { status: 'acked', acked_at: new Date(this.now()).toISOString(), acked_by: ackedBy })
       this.emit({ type: 'alert_ack', alert_id: alertId, acked_at: acked.acked_at!, acked_by: ackedBy })
       return acked
+    })
+  }
+
+  outcome(alertId: string, outcome: Outcome) {
+    return this.later(() => {
+      const alert = this.change(alertId, { outcome, outcome_at: new Date(this.now()).toISOString() })
+      this.emit({ type: 'alert_update', alert })
+      return alert
     })
   }
 
