@@ -87,6 +87,18 @@ class Signals(ContractModel):
     sound: Unit
 
 
+class ModalityAvailability(ContractModel):
+    face: bool
+    body: bool
+    sound: bool
+
+
+class AssessmentSummary(ContractModel):
+    status: Literal["review", "low", "uncertain"]
+    coverage: Unit
+    available: ModalityAvailability
+
+
 class Tick(ContractModel):
     type: Literal["tick"] = "tick"
     patient_id: PatientId
@@ -94,6 +106,7 @@ class Tick(ContractModel):
     score: Score
     signals: Signals
     reasons: Reasons
+    assessment: AssessmentSummary | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PainEvent(ContractModel):
