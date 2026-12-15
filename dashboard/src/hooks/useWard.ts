@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import type { Backend, ConnectionState } from '../api/backend'
 import { createLiveBackend } from '../api/live'
 import { BACKEND_URL, USE_MOCK } from '../lib/config'
@@ -18,18 +18,12 @@ export function useWard() {
   const [mode, setMode] = useState<Mode>(USE_MOCK ? { kind: 'mock', reason: 'configured' } : { kind: 'live' })
   const [conn, setConn] = useState<ConnectionState>({ kind: 'connecting' })
   const [state, dispatch] = useReducer(wardReducer, initialWardState)
-  const modeRef = useRef(mode)
-  modeRef.current = mode
 
   const backend: Backend = useMemo(
     () =>
       mode.kind === 'mock'
         ? new MockBackend()
-        : createLiveBackend(BACKEND_URL, {
-            onUnreachable: () => {
-              if (modeRef.current.kind === 'live') setMode({ kind: 'mock', reason: 'unreachable' })
-            },
-          }),
+        : createLiveBackend(BACKEND_URL),
     [mode],
   )
 
