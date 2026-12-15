@@ -2,6 +2,8 @@
 
 from typing import Annotated, Literal
 import asyncio
+import httpx
+from uuid import UUID
 
 from ..models import utc_now, Signals
 
@@ -27,6 +29,8 @@ class ServiceStatus(BaseModel):
     external_services_verified: bool = False
     clinical_validation: bool = False
     verified_integrations: dict[str, bool] = {}
+    adaption_configured: bool = False
+    adaption_progress: dict[str, str] = {}
 
 
 
@@ -54,19 +58,34 @@ async def service_status(request: Request) -> ServiceStatus:
         gemini_configured=s.explainer.enabled,
         elevenlabs_configured=s.voice.enabled,
         verified_integrations=dict(s.integration_results),
+        adaption_configured=bool(s.settings.adaption_api_key),
+        adaption_progress=dict(s.adaption_progress),
         external_services_verified=s.integration_results.get("gemini", False) and all(s.integration_results.get("elevenlabs_" + lang, False) for lang in ("en","ta","hi")),
     )
 
 
 @router.post("/integrations/check/{provider}", summary="Test an external API with fictional non-patient input")
-async def check_integration(request: Request, provider: Literal["gemini", "elevenlabs_en", "elevenlabs_ta", "elevenlabs_hi"]):
+async def check_integration(request: Request, provider: Literal["gemini", "elevenlabs_en", "elevenlabs_ta", "elevenlabs_hi", "adaption"]):
     s = _state(request)
     ok = False
-    configured = s.explainer.enabled if provider == "gemini" else s.voice.enabled
+    configured = bool(s.settings.adaption_api_key) if provider == "adaption" else s.explainer.enabled if provider == "gemini" else s.voice.enabled
     # Explicit, paid API check only; no patient identifiers or records are sent.
     if configured:
         try:
-            if provider == "gemini":
+            if provider == "adaption":
+                async with httpx.AsyncClient(base_url="https://api.prod.adaptionlabs.ai", headers={"Authorization": "Bearer " + s.settings.adaption_api_key}, timeout=10) as client:
+                    models = await client.get("/api/v1/autoscientist/models")
+                    models.raise_for_status()
+                    ok = True
+                    progress = {}
+                    if s.settings.adaption_dataset_id:
+                        ds = await client.get(f"/api/v1/datasets/{UUID(s.settings.adaption_dataset_id)}/status")
+                        progress["dataset_status"] = str(ds.json().get("status", "unknown")) if ds.is_success else f"unavailable ({ds.status_code})"
+                    if s.settings.adaption_experiment_id:
+                        run = await client.get(f"/api/v1/autoscientist/{UUID(s.settings.adaption_experiment_id)}")
+                        progress["run_status"] = str(run.json().get("status", "unknown")) if run.is_success else f"unavailable ({run.status_code})"
+                    s.adaption_progress = progress
+            elif provider == "gemini":
                 event = PainEvent(patient_id="integration-test", ts=utc_now(), score=7.0,
                                   signals=Signals(face=.8, body=.5, sound=.7), reasons=["brow_lowering"],
                                   duration_s=10, confirmed="no_response")
