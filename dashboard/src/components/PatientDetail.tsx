@@ -84,9 +84,9 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
           </div>
           <div className="flex items-center gap-6">
             <div className="max-w-[260px]">
-              <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No pain cues right now' : 'No readings yet'} />
+              <Reasons codes={lastTick?.reasons ?? []} empty={lastTick ? 'No cues detected in last reading' : 'No readings yet'} />
             </div>
-            <ScoreGauge score={lastTick ? lastTick.score : null} size="md" />
+            <ScoreGauge score={lastTick && connectivity(live, now) === 'online' ? lastTick.score : null} size="md" />
           </div>
         </div>
       </div>
@@ -167,7 +167,7 @@ export function PatientDetail({ patientId, state, backend, now }: Props) {
           </h2>
           {avgResponse !== null && (
             <p className="text-sm text-secondary">
-              Average response <span className="font-mono tabular-nums text-primary">{formatDuration(avgResponse)}</span> over{' '}
+              Average acknowledgement <span className="font-mono tabular-nums text-primary">{formatDuration(avgResponse)}</span> over{' '}
               {responses.length} acknowledged
             </p>
           )}
